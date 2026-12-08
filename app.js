@@ -422,17 +422,29 @@ async function syncToCloud(){
   if(error){record(supabaseClient,"sync_failed",error);console.error(error);setSyncStatus("同步失败 · 本机数据仍已保存","bad");}
   else setSyncStatus("已同步 · 学习记录已保存到云端","good");
 }
+function authErrorMessage(error){
+  const raw=String(error?.message||"").toLowerCase(),code=String(error?.code||"");
+  if(code==="over_email_send_rate_limit"||raw.includes("rate limit"))return "注册邮件发送太频繁，请稍后再试；管理员可关闭邮箱验证或配置独立邮件服务";
+  if(raw.includes("already registered")||raw.includes("user already"))return "该邮箱已注册，请直接登录";
+  if(raw.includes("invalid email"))return "邮箱格式不正确";
+  if(raw.includes("password"))return "密码不符合要求（至少 6 位）";
+  if(raw.includes("email not confirmed"))return "邮箱还未完成验证，请在邮箱中点击验证链接";
+  if(raw.includes("invalid login credentials"))return "邮箱或密码不正确";
+  if(raw.includes("signups not allowed")||raw.includes("signup is disabled"))return "当前暂未开放注册";
+  return error?.message||"服务暂时不可用，请稍后重试";
+}
 async function signIn(){
   const email=$("#account-email").value.trim(),password=$("#account-password").value;
   if(!email||!password){toast("请输入邮箱和密码");return;}
   const {error}=await supabaseClient.auth.signInWithPassword({email,password});
-  if(error){setSyncStatus(error.message,"bad");toast("登录失败，请检查邮箱和密码");}else toast("登录成功");
+  if(error){const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}else toast("登录成功");
 }
 async function signUp(){
   const email=$("#account-email").value.trim(),password=$("#account-password").value;
   if(!email||password.length<6){toast("请输入邮箱，并设置至少 6 位密码");return;}
   const {data:result,error}=await supabaseClient.auth.signUp({email,password});
-  if(error){record(supabaseClient,"signup_failed",error);setSyncStatus(error.message,"bad");toast("注册失败");}
+  if(error){record(supabaseClient,"signup_failed",error);const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}
+  else if(!result.user?.identities?.length){setSyncStatus("该邮箱已注册，请直接登录","bad");toast("该邮箱已注册，请直接登录");}
   else if(!result.session){setSyncStatus("注册成功，请查收邮箱完成验证","good");toast("验证邮件已发送");}
   else toast("注册成功");
 }

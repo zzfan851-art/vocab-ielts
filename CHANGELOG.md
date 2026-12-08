@@ -1,3 +1,11 @@
+# Vocab IELTS · 0.9.1
+
+- 修复账号注册/登录的错误提示：把 Supabase 英文错误翻译为中文，明确区分「注册邮件发送太频繁」「邮箱已注册」「邮箱未验证」「密码不符合要求」等情况。
+- 注册遇到限流（Supabase 内置邮件服务 `over_email_send_rate_limit`）时不再只提示“注册失败”，而是提示稍后重试；该情况需要在 Supabase 侧关闭邮箱验证或配置自定义 SMTP。
+- 补充上线前的邮件服务与 Site URL 配置检查项（见 RELEASE-CHECKLIST）。
+
+---
+
 # Vocab IELTS · 0.9.0
 
 ## 合并与统一

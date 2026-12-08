@@ -27,6 +27,8 @@
 - [ ] Confirm `supabase-schema.sql` and `operations.sql` are executed in the Supabase SQL Editor
 - [ ] Insert the operator account into `vocab_ops.admins`
 - [ ] Configure email confirmation and allowed redirect URLs
+- [ ] Email delivery: beta can turn confirmation off, but public launch needs a custom SMTP (Supabase built-in email has a strict project-wide rate limit: signups fail with 429 `over_email_send_rate_limit`)
+- [ ] Set Site URL and Redirect URLs to the deployed HTTPS domain so confirmation links do not point at localhost
 - [ ] Deploy the `dist/` folder to the HTTPS domain (preview environment first)
 - [ ] Verify sign-up, sign-in, sign-out and cross-device merge with two devices
 - [ ] Verify iPhone Safari Add to Home Screen and Android Chrome install
