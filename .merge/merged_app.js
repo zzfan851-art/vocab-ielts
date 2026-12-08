@@ -1,0 +1,656 @@
+import {record, flush, showOperations} from "./operations.js";
+import {createClock, minimumMs, quizPool} from "./study-session.js";
+import "./supabase-config.js";
+import "./vocabulary-extra.js";
+import { localDateKey, isAnswerCorrect, calculateNextReview, isDateDue, mergeTimestampedItems } from "./learning-engine.js";
+const CORE_WORDS = [{"id": "sustainable", "word": "sustainable", "phonetic": "/səˈsteɪnəbl/", "meaning": "可持续的；能长期维持的", "type": "adjective", "category": "environment", "example": "A sustainable lifestyle can reduce our impact on the environment.", "status": "new"}, {"id": "biodiversity", "word": "biodiversity", "phonetic": "/ˌbaɪəʊdaɪˈvɜːsəti/", "meaning": "生物多样性", "type": "noun", "category": "environment", "example": "Protecting biodiversity is essential for a healthy ecosystem.", "status": "new"}, {"id": "emission", "word": "emission", "phonetic": "/ɪˈmɪʃn/", "meaning": "排放物；排放", "type": "noun", "category": "environment", "example": "Governments need to reduce carbon emissions.", "status": "new"}, {"id": "renewable", "word": "renewable", "phonetic": "/rɪˈnjuːəbl/", "meaning": "可再生的", "type": "adjective", "category": "environment", "example": "Solar power is a renewable source of energy.", "status": "new"}, {"id": "conservation", "word": "conservation", "phonetic": "/ˌkɒnsəˈveɪʃn/", "meaning": "保护；保存", "type": "noun", "category": "environment", "example": "Wildlife conservation requires long-term planning.", "status": "new"}, {"id": "ecosystem", "word": "ecosystem", "phonetic": "/ˈiːkəʊsɪstəm/", "meaning": "生态系统", "type": "noun", "category": "environment", "example": "Plastic pollution can damage the marine ecosystem.", "status": "new"}, {"id": "contamination", "word": "contamination", "phonetic": "/kənˌtæmɪˈneɪʃn/", "meaning": "污染；弄脏", "type": "noun", "category": "environment", "example": "Industrial activity may lead to water contamination.", "status": "new"}, {"id": "degradation", "word": "degradation", "phonetic": "/ˌdeɡrəˈdeɪʃn/", "meaning": "恶化；退化", "type": "noun", "category": "environment", "example": "Soil degradation threatens agricultural productivity.", "status": "new"}, {"id": "habitat", "word": "habitat", "phonetic": "/ˈhæbɪtæt/", "meaning": "栖息地", "type": "noun", "category": "environment", "example": "Deforestation destroys the natural habitat of many species.", "status": "new"}, {"id": "scarce", "word": "scarce", "phonetic": "/skeəs/", "meaning": "稀缺的；不足的", "type": "adjective", "category": "environment", "example": "Fresh water is becoming scarce in some regions.", "status": "new"}, {"id": "curriculum", "word": "curriculum", "phonetic": "/kəˈrɪkjələm/", "meaning": "课程；课程体系", "type": "noun", "category": "education", "example": "Schools should update their curriculum to meet modern needs.", "status": "new"}, {"id": "literacy", "word": "literacy", "phonetic": "/ˈlɪtərəsi/", "meaning": "读写能力；素养", "type": "noun", "category": "education", "example": "Digital literacy is increasingly important for young people.", "status": "new"}, {"id": "compulsory", "word": "compulsory", "phonetic": "/kəmˈpʌlsəri/", "meaning": "义务的；强制的", "type": "adjective", "category": "education", "example": "Some people believe that physical education should be compulsory.", "status": "new"}, {"id": "pedagogy", "word": "pedagogy", "phonetic": "/ˈpedəɡɒdʒi/", "meaning": "教学法；教育学", "type": "noun", "category": "education", "example": "Modern pedagogy often encourages active participation.", "status": "new"}, {"id": "assessment", "word": "assessment", "phonetic": "/əˈsesmənt/", "meaning": "评估；评价", "type": "noun", "category": "education", "example": "Continuous assessment can provide a fuller picture of student progress.", "status": "new"}, {"id": "attainment", "word": "attainment", "phonetic": "/əˈteɪnmənt/", "meaning": "成就；学业成绩", "type": "noun", "category": "education", "example": "Family income can influence educational attainment.", "status": "new"}, {"id": "scholarship", "word": "scholarship", "phonetic": "/ˈskɒləʃɪp/", "meaning": "奖学金；学术研究", "type": "noun", "category": "education", "example": "A scholarship can make higher education more accessible.", "status": "new"}, {"id": "vocational", "word": "vocational", "phonetic": "/vəʊˈkeɪʃənəl/", "meaning": "职业的；职业教育的", "type": "adjective", "category": "education", "example": "Vocational training can prepare students for practical careers.", "status": "new"}, {"id": "discipline", "word": "discipline", "phonetic": "/ˈdɪsəplɪn/", "meaning": "纪律；学科", "type": "noun", "category": "education", "example": "A supportive environment can help children develop self-discipline.", "status": "new"}, {"id": "comprehension", "word": "comprehension", "phonetic": "/ˌkɒmprɪˈhenʃn/", "meaning": "理解力；理解", "type": "noun", "category": "education", "example": "Reading widely can improve comprehension skills.", "status": "new"}, {"id": "inequality", "word": "inequality", "phonetic": "/ˌɪnɪˈkwɒləti/", "meaning": "不平等；不公平", "type": "noun", "category": "society", "example": "Education can play a role in reducing social inequality.", "status": "new"}, {"id": "urbanisation", "word": "urbanisation", "phonetic": "/ˌɜːbənaɪˈzeɪʃn/", "meaning": "城市化", "type": "noun", "category": "society", "example": "Rapid urbanisation can put pressure on public services.", "status": "new"}, {"id": "demographic", "word": "demographic", "phonetic": "/ˌdeməˈɡræfɪk/", "meaning": "人口统计的；人口群体", "type": "adjective", "category": "society", "example": "Demographic changes are reshaping many societies.", "status": "new"}, {"id": "migration", "word": "migration", "phonetic": "/maɪˈɡreɪʃn/", "meaning": "迁移；移居", "type": "noun", "category": "society", "example": "Rural-to-urban migration has increased in recent decades.", "status": "new"}, {"id": "cohesion", "word": "cohesion", "phonetic": "/kəʊˈhiːʒn/", "meaning": "凝聚力；团结", "type": "noun", "category": "society", "example": "Community activities can strengthen social cohesion.", "status": "new"}, {"id": "welfare", "word": "welfare", "phonetic": "/ˈwelfeə/", "meaning": "福利；福祉", "type": "noun", "category": "society", "example": "Public welfare programmes can support vulnerable families.", "status": "new"}, {"id": "diversity", "word": "diversity", "phonetic": "/daɪˈvɜːsəti/", "meaning": "多样性；差异", "type": "noun", "category": "society", "example": "Cultural diversity can enrich a community.", "status": "new"}, {"id": "marginalised", "word": "marginalised", "phonetic": "/ˈmɑːdʒɪnəlaɪzd/", "meaning": "边缘化的", "type": "adjective", "category": "society", "example": "Public policy should address the needs of marginalised groups.", "status": "new"}, {"id": "infrastructure", "word": "infrastructure", "phonetic": "/ˈɪnfrəstrʌktʃə/", "meaning": "基础设施", "type": "noun", "category": "society", "example": "Investment in infrastructure can improve regional development.", "status": "new"}, {"id": "voluntary", "word": "voluntary", "phonetic": "/ˈvɒləntri/", "meaning": "自愿的；志愿的", "type": "adjective", "category": "society", "example": "Voluntary work can help people build valuable skills.", "status": "new"}, {"id": "innovation", "word": "innovation", "phonetic": "/ˌɪnəˈveɪʃn/", "meaning": "创新；革新", "type": "noun", "category": "technology", "example": "Technological innovation has transformed the way we work.", "status": "new"}, {"id": "artificial", "word": "artificial", "phonetic": "/ˌɑːtɪˈfɪʃl/", "meaning": "人工的；人造的", "type": "adjective", "category": "technology", "example": "Artificial intelligence is changing many industries.", "status": "new"}, {"id": "automation", "word": "automation", "phonetic": "/ˌɔːtəˈmeɪʃn/", "meaning": "自动化", "type": "noun", "category": "technology", "example": "Automation may replace some routine tasks.", "status": "new"}, {"id": "privacy", "word": "privacy", "phonetic": "/ˈprɪvəsi/", "meaning": "隐私；隐私权", "type": "noun", "category": "technology", "example": "People are increasingly concerned about online privacy.", "status": "new"}, {"id": "accessible", "word": "accessible", "phonetic": "/əkˈsesəbl/", "meaning": "可获得的；易使用的", "type": "adjective", "category": "technology", "example": "Online courses make education more accessible.", "status": "new"}, {"id": "digital", "word": "digital", "phonetic": "/ˈdɪdʒɪtl/", "meaning": "数字的；数码的", "type": "adjective", "category": "technology", "example": "Digital platforms allow teams to collaborate remotely.", "status": "new"}, {"id": "efficient", "word": "efficient", "phonetic": "/ɪˈfɪʃnt/", "meaning": "高效的；效率高的", "type": "adjective", "category": "technology", "example": "New software can make public services more efficient.", "status": "new"}, {"id": "cybersecurity", "word": "cybersecurity", "phonetic": "/ˌsaɪbəsɪˈkjʊərəti/", "meaning": "网络安全", "type": "noun", "category": "technology", "example": "Cybersecurity has become a major concern for businesses.", "status": "new"}, {"id": "device", "word": "device", "phonetic": "/dɪˈvaɪs/", "meaning": "设备；装置", "type": "noun", "category": "technology", "example": "Mobile devices have changed how people access information.", "status": "new"}, {"id": "proliferation", "word": "proliferation", "phonetic": "/prəˌlɪfəˈreɪʃn/", "meaning": "激增；扩散", "type": "noun", "category": "technology", "example": "The proliferation of smartphones has changed communication.", "status": "new"}, {"id": "wellbeing", "word": "wellbeing", "phonetic": "/ˌwelˈbiːɪŋ/", "meaning": "幸福；身心健康", "type": "noun", "category": "health", "example": "Regular exercise can improve physical and mental wellbeing.", "status": "new"}, {"id": "sedentary", "word": "sedentary", "phonetic": "/ˈsedntri/", "meaning": "久坐的；缺乏运动的", "type": "adjective", "category": "health", "example": "A sedentary lifestyle may increase the risk of illness.", "status": "new"}, {"id": "prevention", "word": "prevention", "phonetic": "/prɪˈvenʃn/", "meaning": "预防；防止", "type": "noun", "category": "health", "example": "Prevention is often more effective than treatment.", "status": "new"}, {"id": "nutrition", "word": "nutrition", "phonetic": "/njuˈtrɪʃn/", "meaning": "营养；营养学", "type": "noun", "category": "health", "example": "Good nutrition is essential for children's development.", "status": "new"}, {"id": "obesity", "word": "obesity", "phonetic": "/əʊˈbiːsəti/", "meaning": "肥胖", "type": "noun", "category": "health", "example": "Public education can help address childhood obesity.", "status": "new"}, {"id": "mental", "word": "mental", "phonetic": "/ˈmentl/", "meaning": "精神的；心理的", "type": "adjective", "category": "health", "example": "Schools should pay attention to students' mental health.", "status": "new"}, {"id": "diagnosis", "word": "diagnosis", "phonetic": "/ˌdaɪəɡˈnəʊsɪs/", "meaning": "诊断；判断", "type": "noun", "category": "health", "example": "Early diagnosis can improve treatment outcomes.", "status": "new"}, {"id": "outbreak", "word": "outbreak", "phonetic": "/ˈaʊtbreɪk/", "meaning": "（疾病等）爆发", "type": "noun", "category": "health", "example": "Public health systems need to respond quickly to an outbreak.", "status": "new"}, {"id": "chronic", "word": "chronic", "phonetic": "/ˈkrɒnɪk/", "meaning": "慢性的；长期的", "type": "adjective", "category": "health", "example": "Chronic stress can affect both sleep and concentration.", "status": "new"}, {"id": "preventive", "word": "preventive", "phonetic": "/prɪˈventɪv/", "meaning": "预防性的", "type": "adjective", "category": "health", "example": "Preventive healthcare can reduce long-term costs.", "status": "new"}, {"id": "allocate", "word": "allocate", "phonetic": "/ˈæləkeɪt/", "meaning": "分配；拨出（资源、时间等）", "type": "verb", "category": "economy", "example": "The government should allocate more funds to public transport.", "status": "new"}, {"id": "consumption", "word": "consumption", "phonetic": "/kənˈsʌmpʃn/", "meaning": "消费；消耗量", "type": "noun", "category": "economy", "example": "Reducing energy consumption is a key environmental goal.", "status": "new"}, {"id": "expenditure", "word": "expenditure", "phonetic": "/ɪkˈspendɪtʃə/", "meaning": "支出；花费", "type": "noun", "category": "economy", "example": "Public expenditure on education has increased.", "status": "new"}, {"id": "incentive", "word": "incentive", "phonetic": "/ɪnˈsentɪv/", "meaning": "激励；鼓励措施", "type": "noun", "category": "economy", "example": "Tax incentives may encourage companies to invest in research.", "status": "new"}, {"id": "productivity", "word": "productivity", "phonetic": "/ˌprɒdʌkˈtɪvəti/", "meaning": "生产力；生产率", "type": "noun", "category": "economy", "example": "Flexible working arrangements may improve productivity.", "status": "new"}, {"id": "affluent", "word": "affluent", "phonetic": "/ˈæfluənt/", "meaning": "富裕的；丰富的", "type": "adjective", "category": "economy", "example": "Affluent societies often have higher levels of consumption.", "status": "new"}, {"id": "subsidy", "word": "subsidy", "phonetic": "/ˈsʌbsədi/", "meaning": "补贴；津贴", "type": "noun", "category": "economy", "example": "A subsidy can make public transport more affordable.", "status": "new"}, {"id": "entrepreneur", "word": "entrepreneur", "phonetic": "/ˌɒntrəprəˈnɜː/", "meaning": "企业家；创业者", "type": "noun", "category": "economy", "example": "An entrepreneur may create jobs through a new business.", "status": "new"}, {"id": "revenue", "word": "revenue", "phonetic": "/ˈrevənjuː/", "meaning": "收入；税收", "type": "noun", "category": "economy", "example": "Tourism can generate significant revenue for local communities.", "status": "new"}, {"id": "inflation", "word": "inflation", "phonetic": "/ɪnˈfleɪʃn/", "meaning": "通货膨胀", "type": "noun", "category": "economy", "example": "High inflation can reduce household purchasing power.", "status": "new"}, {"id": "significant", "word": "significant", "phonetic": "/sɪɡˈnɪfɪkənt/", "meaning": "重要的；显著的", "type": "adjective", "category": "society", "example": "There has been a significant increase in the cost of living.", "status": "new"}, {"id": "conventional", "word": "conventional", "phonetic": "/kənˈvenʃənl/", "meaning": "传统的；常规的", "type": "adjective", "category": "education", "example": "Some students prefer conventional classroom learning.", "status": "new"}, {"id": "contribute", "word": "contribute", "phonetic": "/kənˈtrɪbjuːt/", "meaning": "贡献；促成", "type": "verb", "category": "society", "example": "Public transport can contribute to lower urban pollution.", "status": "new"}, {"id": "consequence", "word": "consequence", "phonetic": "/ˈkɒnsɪkwəns/", "meaning": "结果；后果", "type": "noun", "category": "society", "example": "Every policy decision may have unintended consequences.", "status": "new"}, {"id": "considerable", "word": "considerable", "phonetic": "/kənˈsɪdərəbl/", "meaning": "相当大的；可观的", "type": "adjective", "category": "economy", "example": "The project requires considerable financial investment.", "status": "new"}, {"id": "crucial", "word": "crucial", "phonetic": "/ˈkruːʃl/", "meaning": "至关重要的", "type": "adjective", "category": "education", "example": "Parental support is crucial to a child's development.", "status": "new"}, {"id": "demonstrate", "word": "demonstrate", "phonetic": "/ˈdemənstreɪt/", "meaning": "证明；展示", "type": "verb", "category": "education", "example": "The findings demonstrate the value of early intervention.", "status": "new"}, {"id": "enhance", "word": "enhance", "phonetic": "/ɪnˈhɑːns/", "meaning": "提高；增强", "type": "verb", "category": "technology", "example": "Technology can enhance the learning experience.", "status": "new"}, {"id": "establish", "word": "establish", "phonetic": "/ɪˈstæblɪʃ/", "meaning": "建立；确立", "type": "verb", "category": "society", "example": "Governments should establish clear environmental standards.", "status": "new"}, {"id": "inevitable", "word": "inevitable", "phonetic": "/ɪnˈevɪtəbl/", "meaning": "不可避免的", "type": "adjective", "category": "technology", "example": "Some changes in the workplace may be inevitable.", "status": "new"}, {"id": "maintain", "word": "maintain", "phonetic": "/meɪnˈteɪn/", "meaning": "维持；保持", "type": "verb", "category": "health", "example": "It is important to maintain a balanced diet.", "status": "new"}, {"id": "obtain", "word": "obtain", "phonetic": "/əbˈteɪn/", "meaning": "获得；取得", "type": "verb", "category": "education", "example": "Students can obtain useful information from reliable sources.", "status": "new"}, {"id": "prioritise", "word": "prioritise", "phonetic": "/praɪˈɒrətaɪz/", "meaning": "优先考虑", "type": "verb", "category": "society", "example": "Cities should prioritise safe and affordable transport.", "status": "new"}];
+const BUILTIN_WORDS = [...CORE_WORDS, ...(window.VOCAB_EXTRA_WORDS || [])];
+const CATEGORY = {environment:"环境与生态",education:"教育与学习",society:"社会与城市",technology:"科技与创新",health:"健康与生活",economy:"经济与消费"};
+
+const DIFFICULTY_LABEL={beginner:"入门",intermediate:"进阶",advanced:"高阶"};
+const DIFFICULTY_GROUPS={
+  beginner:["significant","contribute","consequence","considerable","crucial","demonstrate","enhance","establish","maintain","obtain","prioritise","digital","device","efficient","mental","nutrition","prevention","migration","diversity","welfare","allocate","consumption","revenue","inflation","incentive"],
+  intermediate:["sustainable","emission","renewable","conservation","ecosystem","habitat","scarce","curriculum","literacy","compulsory","assessment","scholarship","discipline","inequality","urbanisation","cohesion","infrastructure","voluntary","innovation","artificial","automation","privacy","accessible","cybersecurity","wellbeing","sedentary","obesity","diagnosis","outbreak","chronic","expenditure","productivity"],
+  advanced:["biodiversity","contamination","degradation","pedagogy","attainment","vocational","comprehension","demographic","marginalised","proliferation","preventive","affluent","subsidy","entrepreneur","conventional","inevitable"]
+};
+for(const w of BUILTIN_WORDS){w.difficulty=Object.entries(DIFFICULTY_GROUPS).find(([,ids])=>ids.includes(w.id))?.[0]||"intermediate";}
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const todayKey = () => localDateKey();
+const STORAGE_KEY = "vocab-ielts-data-v2";
+let data = loadData();
+let WORDS = [...BUILTIN_WORDS, ...(data.customWords || [])];
+let editingWordId = null;
+let currentView = "home", sessionWords = [], sessionIndex = 0, studyMode = "recognition", toastTimer, answerAttempts = 0, answerPending = false, answerCommitted = false;
+let supabaseClient = null, currentUser = null, syncTimer = null, cloudInit = null, syncQueue = Promise.resolve();
+
+let studyClock = null, extraPractice = false, studyGeneration = 0;
+function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],updatedAt:new Date().toISOString()};}
+function loadData(){
+  try { const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}"); return {...freshData(),...saved,words:saved.words||{},customWords:Array.isArray(saved.customWords)?saved.customWords:[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[]}; }
+  catch(e){return freshData();}
+}
+function saveData(sync=true){
+  data.updatedAt=new Date().toISOString();
+  data.customWords = Array.isArray(data.customWords) ? data.customWords : [];
+  try{
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+  }catch(error){
+    console.error("Unable to persist Vocab IELTS data",error);
+    const toastNode=document.querySelector("#toast");
+    if(toastNode){toastNode.textContent="本机存储空间不足，请先导出备份";toastNode.classList.add("show");}
+  }
+  if(sync) scheduleCloudSync();
+}
+const EMPTY_WORD_STATE = Object.freeze({status:"new",saved:false,seen:0,repetitions:0,intervalDays:0,ease:2.5,dueAt:null,updatedAt:""});
+function wordState(w){return data.words[w.id]||EMPTY_WORD_STATE;}
+function updateWord(id,patch){
+  const old=data.words[id]||{status:"new",saved:false,seen:0,repetitions:0,intervalDays:0,ease:2.5,dueAt:null};
+  data.words[id]={...old,...patch,updatedAt:new Date().toISOString()};saveData();renderAll();
+}
+function markStudy(w,rating){
+  const old=wordState(w), now=new Date();
+  const next=calculateNextReview(old,rating,now);
+  data.words[w.id]={...old,...next};
+  const today=todayKey();
+  data.daily[today]=data.daily[today]||[];
+  if(!data.daily[today].includes(w.id))data.daily[today].push(w.id);
+  if(data.lastStudy!==today){
+    const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);
+    data.streak=data.lastStudy===localDateKey(yesterday)?(data.streak||0)+1:1;
+    data.lastStudy=today;
+  }
+  data.history=[w.id,...(data.history||[]).filter(x=>x!==w.id)].slice(0,10);
+  saveData();
+}
+function dueWords(){const now=new Date();return WORDS.filter(w=>{const due=wordState(w).dueAt;return due&&isDateDue(due,now);});}
+function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2200);}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function difficultyOf(w){return Object.prototype.hasOwnProperty.call(DIFFICULTY_LABEL,w.difficulty)?w.difficulty:"intermediate";}
+function difficultyText(w){return DIFFICULTY_LABEL[difficultyOf(w)]||"进阶";}
+function setView(view){
+  currentView=view;$$(".view").forEach(el=>el.classList.toggle("active",el.id===`view-${view}`));
+  $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
+  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计"};$("#crumb-current").textContent=names[view];
+  renderCurrentView(); window.scrollTo(0,0);
+}
+const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats};
+function renderCurrentView(){
+  renderers[currentView]?.();
+  if(currentView!=="home"&&currentView!=="review") updateReviewBadge();
+}
+function updateReviewBadge(count=dueWords().length){$("#review-count").textContent=count;}
+function renderAll(){renderCurrentView();}
+function renderHome(){
+  renderQuizEntry();
+  const today=data.daily[todayKey()]||[],learned=today.length,mastered=WORDS.filter(w=>wordState(w).status==="mastered").length;
+  $("#today-learned").textContent=learned;$("#goal-number").textContent=data.goal;$("#today-progress").style.width=Math.min(100,learned/data.goal*100)+"%";
+  $("#goal-hint").textContent=learned>=data.goal?"今日目标已达成，做得很好！":`距离今日目标还差 ${Math.max(0,data.goal-learned)} 个词`;
+  $("#mastered-total").textContent=mastered;$("#streak-total").textContent=data.streak||0;
+  const recent=(data.history||[]).map(id=>WORDS.find(w=>w.id===id)).filter(Boolean).slice(0,4);
+  $("#recent-list").innerHTML=recent.length?recent.map(w=>{const s=statusClass(wordState(w).status);return `<div class="recent-row"><span class="recent-word">${escapeHtml(w.word)}</span><span class="recent-meaning">${escapeHtml(w.meaning)}</span><span class="status-chip ${s}">${statusText(s)}</span></div>`}).join(""):`<div class="empty-state">你的学习记录会显示在这里。先从今天的第一个单词开始吧。</div>`;
+  updateReviewBadge();
+}
+function statusClass(s){return s==="mastered"||s==="learning"?s:"new";}
+function statusText(s){return s==="mastered"?"已掌握":s==="learning"?"学习中":"未学习";}
+function cardHTML(w){
+  const s=wordState(w);
+  const custom=(w.custom===true),id=escapeHtml(w.id),level=difficultyOf(w);
+  return `<article class="word-card" data-word="${id}"><div class="word-card-top"><span class="word-category">${custom?"我的词本":escapeHtml((CATEGORY[w.category]||"未分类").toUpperCase())}</span><div class="word-card-tools">${custom?`<button class="mini-tool" data-edit-word="${id}" aria-label="编辑">✎</button><button class="mini-tool danger" data-delete-word="${id}" aria-label="删除">×</button>`:""}<button class="favorite-button ${s.saved?"saved":""}" data-fav="${id}" aria-label="收藏">${s.saved?"♥":"♡"}</button></div></div><div class="word-card-level level-${level}">${difficultyText(w)}</div><h3>${escapeHtml(w.word)}</h3><div class="phonetic">${escapeHtml(w.phonetic||"")} · ${escapeHtml(w.type||"")}</div><div class="meaning">${escapeHtml(w.meaning)}</div><div class="word-card-bottom"><small>${statusText(s.status)}</small><span>查看详情 →</span></div></article>`;
+}
+const LIBRARY_PAGE_SIZE=24;
+let libraryPage=0, reviewPage=0, librarySearchTimer;
+const searchTextCache=new WeakMap();
+function filterLibrary(){
+  const q=$("#search-input").value.trim().toLowerCase(),cat=$("#category-filter").value,status=$("#status-filter").value,difficulty=$("#difficulty-filter").value;
+  return WORDS.filter(w=>{
+    if(cat!=="all"&&w.category!==cat||difficulty!=="all"&&difficultyOf(w)!==difficulty)return false;
+    if(status!=="all"){const state=wordState(w);if(status==="saved"?!state.saved:state.status!==status)return false;}
+    if(!q)return true;
+    if(!searchTextCache.has(w))searchTextCache.set(w,[w.word,w.meaning,CATEGORY[w.category]].join(" ").toLowerCase());
+    return searchTextCache.get(w).includes(q);
+  });
+}
+function renderPagedGrid(prefix,list,page,emptyText){
+  const grid=$(prefix==="library"?"#word-grid":"#review-grid");
+  const pages=Math.max(1,Math.ceil(list.length/LIBRARY_PAGE_SIZE));
+  page=Math.max(0,Math.min(page,pages-1));
+  const start=page*LIBRARY_PAGE_SIZE;
+  const focused=document.activeElement?.dataset.fav;
+  grid.innerHTML=list.length?list.slice(start,start+LIBRARY_PAGE_SIZE).map(cardHTML).join(""):`<div class="empty-state">${emptyText}</div>`;
+  if(focused&&document.activeElement===document.body){
+    [...grid.querySelectorAll("[data-fav]")].find(button=>button.dataset.fav===focused)?.focus({preventScroll:true});
+  }
+  $(`#${prefix}-pager`).classList.toggle("hidden",pages===1);
+  $(`#${prefix}-prev`).disabled=page===0;
+  $(`#${prefix}-next`).disabled=page===pages-1;
+  $(`#${prefix}-page`).textContent=`第 ${page+1} / ${pages} 页`;
+  return page;
+}
+function renderLibrary(){
+  const list=filterLibrary();
+  $("#library-count").textContent=`${list.length} / ${WORDS.length} 个词汇`;
+  libraryPage=renderPagedGrid("library",list,libraryPage,"没有找到符合条件的单词，试试其他关键词。");
+}
+function resetLibrarySearch(){
+  clearTimeout(librarySearchTimer);libraryPage=0;renderLibrary();
+}
+function renderReview(){
+  const list=dueWords(),upcoming=WORDS.filter(w=>{const s=wordState(w);return s.dueAt&&new Date(s.dueAt)>Date.now();}).length;
+  $("#review-total").textContent=list.length;$("#review-title").textContent=list.length?`今天有 ${list.length} 个词需要复习`:"今天暂时没有到期复习";
+  $("#review-desc").textContent=list.length?"按记忆间隔安排复习，先处理到期的词汇。":upcoming?`还有 ${upcoming} 个词已安排在之后复习。也可以继续学习新词。`:"开始学习并完成第一次练习，系统就会为你安排复习。";
+  reviewPage=renderPagedGrid("review",list,reviewPage,"当前没有到期词汇。你可以继续学习新单词，系统会自动安排下一次复习。");updateReviewBadge(list.length);
+}
+function renderStats(){
+  const counts={mastered:0,learning:0,new:0};WORDS.forEach(w=>counts[wordState(w).status]++);
+  $("#stat-total").textContent=WORDS.filter(w=>wordState(w).seen>0).length;$("#stat-mastered").textContent=counts.mastered;$("#stat-saved").textContent=WORDS.filter(w=>wordState(w).saved).length;
+  $("#bar-mastered-label").textContent=counts.mastered;$("#bar-learning-label").textContent=counts.learning;$("#bar-new-label").textContent=counts.new;
+  ["mastered","learning","new"].forEach(k=>$("#bar-"+k).style.width=(counts[k]/WORDS.length*100)+"%");
+}
+function openStudy(list,mode="recognition"){
+  record(supabaseClient,"study_started");
+  studyGeneration++; studyClock=createClock(); extraPractice=false; $("#switch-mode").disabled=false;
+  sessionWords=list.length?[...list]:[...WORDS];sessionIndex=0;studyMode=mode;$("#study-modal").classList.add("open");$("#study-modal").setAttribute("aria-hidden","false");showStudyCard(); trackFocus();
+}
+function showStudyCard(){
+  if(sessionIndex>=sessionWords.length){completeStudy();return;}
+  answerAttempts=0;answerPending=false;answerCommitted=false;
+  const w=sessionWords[sessionIndex];$("#session-count").textContent=`${sessionIndex+1} / ${sessionWords.length}`;$("#session-progress").style.width=(sessionIndex/sessionWords.length*100)+"%";
+  $("#card-category").textContent=escapeHtml((CATEGORY[w.category]||"未分类").toUpperCase());$("#card-difficulty").textContent=difficultyText(w);$("#card-sound").dataset.speak=w.word;
+  const isTyping=studyMode==="typing"||studyMode==="listening";
+  $("#card-answer").classList.add("hidden");$("#reveal-answer").classList.toggle("hidden",isTyping);$("#type-answer-wrap").classList.toggle("hidden",!isTyping);$("#study-actions").classList.toggle("hidden",isTyping);
+  $("#card-prompt").textContent=studyMode==="typing"?w.meaning:(studyMode==="listening"?"听发音，写出英文单词":w.word);
+  $("#card-phonetic").textContent=studyMode==="typing"?"根据中文释义，写出对应的英文单词":(studyMode==="listening"?"点击右上角喇叭可重新播放":w.phonetic);
+  $("#card-meaning").textContent=w.meaning;$("#card-example").textContent=w.example;
+  const hasExtras=!!(w.synonyms||w.collocations);
+  $("#card-extra").classList.toggle("hidden",!hasExtras);
+  $("#card-synonyms").textContent=w.synonyms||"—";
+  $("#card-collocations").textContent=w.collocations||"—";
+  $("#study-mode-label").textContent=studyMode==="recognition"?"看词记义 · RECOGNITION":studyMode==="typing"?"看义拼词 · ACTIVE RECALL":"听音拼词 · LISTENING";
+  $("#switch-mode").textContent=`切换模式 · ${["recognition","typing","listening"].indexOf(studyMode)+1}/3 ↔`;
+  $("#type-answer").value="";$("#answer-feedback").textContent="";$("#answer-feedback").className="answer-feedback";
+  $("#study-complete").classList.add("hidden");$("#flashcard").classList.remove("hidden");$("#study-actions").classList.toggle("hidden",isTyping);
+  if(studyMode==="listening")setTimeout(()=>{if($("#study-modal").classList.contains("open"))speak(w.word);},350);
+}
+function completeStudy(){
+  if(!studyClock)return;
+  if(studyClock.read()<minimumMs){
+    extraPractice=true;
+    sessionIndex=0;
+    toast("本组词已练完，继续巩固至 10 分钟");
+    showStudyCard();
+    return;
+  }
+  const duration=Math.floor(studyClock.read());
+  record(supabaseClient,"study_completed");
+  data.sessions[crypto.randomUUID()]={day:todayKey(),ms:duration};
+  studyClock=null;
+  $("#switch-mode").disabled=true;
+  $("#session-timer").textContent="本次有效背词 "+timerText(duration);
+  saveData();
+  $("#flashcard").classList.add("hidden");$("#study-actions").classList.add("hidden");$("#study-complete").classList.remove("hidden");$("#session-progress").style.width="100%";$("#session-count").textContent=`${sessionWords.length} / ${sessionWords.length}`;
+  $("#complete-copy").textContent=`你完成了 ${sessionWords.length} 个单词的练习。复习时间已自动安排。`;renderAll();
+  $("#finish-study").textContent=!$("#daily-test").disabled?"进入今日小测":"返回学习空间";
+}
+function closeStudy(){if(studyClock){toast("已结束本次练习，单词进度已保存");studyClock=null;} studyGeneration++;$("#study-modal").classList.remove("open");$("#study-modal").setAttribute("aria-hidden","true");renderAll();}
+function nextWord(rating){
+  if(answerCommitted||sessionIndex>=sessionWords.length)return;
+  answerCommitted=true;
+  const w=sessionWords[sessionIndex];if(!extraPractice)markStudy(w,rating);
+  sessionIndex++;
+  if(extraPractice && studyClock?.read()>=minimumMs)completeStudy();else showStudyCard();
+}
+function reveal(){$("#card-answer").classList.remove("hidden");$("#reveal-answer").classList.add("hidden");}
+function speak(word){if(!("speechSynthesis"in window)){toast("当前浏览器暂不支持语音播放");return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(word);u.lang="en-US";u.rate=.88;speechSynthesis.speak(u);}
+function toggleFavorite(id){const w=WORDS.find(x=>x.id===id);updateWord(id,{saved:!wordState(w).saved});toast(wordState(w).saved?"已加入收藏":"已取消收藏");}
+function openWordEditor(word=null){
+  editingWordId=word?.id||null;
+  $("#word-editor-title").textContent=word?"编辑我的单词":"添加到我的词本";
+  $("#edit-word").value=word?.word||"";$("#edit-meaning").value=word?.meaning||"";
+  $("#edit-phonetic").value=word?.phonetic||"";$("#edit-type").value=word?.type||"noun";
+  $("#edit-category").value=word?.category||"society";$("#edit-difficulty").value=word?.difficulty||"intermediate";$("#edit-example").value=word?.example||"";
+  $("#word-editor-hint").textContent=word?"修改后会保留这条单词的学习记录。":"单词会保存到本机词库，并参与复习计划。";
+  $("#word-editor-modal").classList.add("open");$("#word-editor-modal").setAttribute("aria-hidden","false");
+  setTimeout(()=>$("#edit-word").focus(),80);
+}
+function closeWordEditor(){$("#word-editor-modal").classList.remove("open");$("#word-editor-modal").setAttribute("aria-hidden","true");editingWordId=null;}
+function slugWord(word){return word.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"word";}
+function saveCustomWord(){
+  const word=$("#edit-word").value.trim(),meaning=$("#edit-meaning").value.trim();
+  if(!word||!meaning){toast("请填写英文单词和中文释义");return;}
+  const existing=WORDS.find(w=>w.word.toLowerCase()===word.toLowerCase()&&w.id!==editingWordId);
+  if(existing){toast("这个单词已经在词库中");return;}
+  let id=editingWordId||`custom-${slugWord(word)}`;
+  if(!editingWordId){let suffix=2;while(WORDS.some(w=>w.id===id)){id=`custom-${slugWord(word)}-${suffix++}`;}}
+  const wasEditing=!!editingWordId;
+  if(data.deletedCustomWords)delete data.deletedCustomWords[id];
+  const item={id,word,meaning,phonetic:$("#edit-phonetic").value.trim(),type:$("#edit-type").value,category:$("#edit-category").value,difficulty:$("#edit-difficulty").value,example:$("#edit-example").value.trim(),updatedAt:new Date().toISOString(),custom:true};
+  if(editingWordId){
+    data.customWords=(data.customWords||[]).map(w=>w.id===editingWordId?item:w);
+  }else{
+    data.customWords=[...(data.customWords||[]),item];
+  }
+  WORDS=[...BUILTIN_WORDS,...data.customWords];
+  saveData();closeWordEditor();renderAll();setView("library");toast(wasEditing?"单词已更新":"已添加到我的词本");
+}
+function deleteCustomWord(id){
+  const word=WORDS.find(w=>w.id===id);if(!word||!word.custom)return;
+  if(!confirm(`确定从我的词本删除“${word.word}”吗？`))return;
+  data.customWords=(data.customWords||[]).filter(w=>w.id!==id);
+  data.deletedCustomWords={...(data.deletedCustomWords||{}),[id]:new Date().toISOString()};
+  delete data.words[id];data.history=(data.history||[]).filter(x=>x!==id);
+  for(const day of Object.keys(data.daily||{}))data.daily[day]=(data.daily[day]||[]).filter(x=>x!==id);
+  WORDS=[...BUILTIN_WORDS,...data.customWords];saveData();renderAll();toast("单词已删除");
+}
+function csvCell(value){const s=String(value??"");return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+function exportWordsCSV(){
+  const header=["word","meaning","phonetic","type","category","difficulty","example","synonyms","collocations"];
+  const rows=WORDS.map(w=>header.map(k=>csvCell(w[k])).join(","));
+  downloadBlob("\uFEFF"+[header.join(","),...rows].join("\r\n"),"vocab-ielts-words.csv","text/csv;charset=utf-8");
+  toast("词库 CSV 已导出");
+}
+function downloadBlob(content,name,type){
+  const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+function parseCSV(text){
+  const rows=[];let row=[],cell="",quoted=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i],n=text[i+1];
+    if(quoted){if(c==='"'&&n==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}
+    else if(c==='"')quoted=true;
+    else if(c===","){row.push(cell);cell="";}
+    else if(c==="\n"){row.push(cell);rows.push(row);row=[];cell="";}
+    else if(c!=="\r")cell+=c;
+  }
+  if(cell.length||row.length){row.push(cell);rows.push(row);}
+  return rows.filter(r=>r.some(v=>v.trim()));
+}
+async function importWordsCSV(file){
+  if(file.size>5*1024*1024){toast("CSV 文件不能超过 5 MB");return;}
+  const text=await file.text(),rows=parseCSV(text.replace(/^\uFEFF/,""));
+  if(rows.length>10001){toast("单次最多导入 10,000 行");return;}
+  if(rows.length<2){toast("CSV 文件没有可导入的单词");return;}
+  const headers=rows[0].map(x=>x.trim().toLowerCase());
+  const col=(names)=>headers.findIndex(h=>names.includes(h));
+  const indexes={word:col(["word","英文","单词"]),meaning:col(["meaning","中文","释义"]),phonetic:col(["phonetic","音标"]),type:col(["type","pos","词性"]),category:col(["category","主题"]),difficulty:col(["difficulty","难度"]),example:col(["example","例句"]),synonyms:col(["synonyms","同义词","同义表达"]),collocations:col(["collocations","搭配","常见搭配"])};
+  if(indexes.word<0||indexes.meaning<0){toast("CSV 至少需要 word 和 meaning 两列");return;}
+  const catMap={"环境":"environment","教育":"education","社会":"society","科技":"technology","健康":"health","经济":"economy"};
+  let added=0,updated=0,skipped=0;
+  for(const row of rows.slice(1)){
+    const get=k=>indexes[k]>=0?(row[indexes[k]]||"").trim():"";
+    const word=get("word"),meaning=get("meaning");if(!word||!meaning){skipped++;continue;}
+    const existing=WORDS.find(w=>w.word.toLowerCase()===word.toLowerCase());
+    if(existing&&!existing.custom){skipped++;continue;}
+    let id=existing?.id||`custom-${slugWord(word)}`;
+    if(!existing){let suffix=2;while(WORDS.some(w=>w.id===id)||(data.customWords||[]).some(w=>w.id===id)){id=`custom-${slugWord(word)}-${suffix++}`;}}
+    const catRaw=get("category"),category=CATEGORY[catRaw]?catRaw:(catMap[catRaw]||({"环境与生态":"environment","教育与学习":"education","社会与城市":"society","科技与创新":"technology","健康与生活":"health","经济与消费":"economy"}[catRaw])||(["environment","education","society","technology","health","economy"].includes(catRaw)?catRaw:"society"));
+    const rawDifficulty=get("difficulty"),difficulty=({"入门":"beginner","基础":"beginner","进阶":"intermediate","高阶":"advanced"}[rawDifficulty]||(["beginner","intermediate","advanced"].includes(rawDifficulty)?rawDifficulty:"intermediate"));
+    const item={id,word,meaning,phonetic:get("phonetic"),type:get("type")||"noun",category,difficulty,example:get("example"),synonyms:get("synonyms"),collocations:get("collocations"),updatedAt:new Date().toISOString(),custom:true};
+    if(data.deletedCustomWords)delete data.deletedCustomWords[id];
+    if(existing){data.customWords=(data.customWords||[]).map(w=>w.id===id?item:w);updated++;}
+    else{data.customWords=[...(data.customWords||[]),item];added++;}
+  }
+  WORDS=[...BUILTIN_WORDS,...data.customWords];saveData();renderAll();setView("library");
+  toast(`导入完成：新增 ${added} 个，更新 ${updated} 个，跳过 ${skipped} 个`);
+}
+function backupData(){
+  const backup={app:"Vocab IELTS",version:4,exportedAt:new Date().toISOString(),data};
+  downloadBlob(JSON.stringify(backup,null,2),"vocab-ielts-backup.json","application/json");
+  toast("学习数据备份已导出");
+}
+async function restoreDataFile(file){
+  try{
+    const parsed=JSON.parse(await file.text()),incoming=parsed.data||parsed;
+    if(!incoming||typeof incoming!=="object"||!incoming.words){toast("备份文件格式不正确");return;}
+    if(!confirm("恢复备份会合并词本和学习记录，是否继续？"))return;
+    data={...data,...incoming,words:{...data.words,...incoming.words},daily:{...data.daily,...incoming.daily},
+      customWords:[...(data.customWords||[])],deletedCustomWords:{...(data.deletedCustomWords||{}),...(incoming.deletedCustomWords||{})},history:[...new Set([...(incoming.history||[]),...(data.history||[])])].slice(0,10)};
+    const customMap=new Map(data.customWords.map(w=>[w.id,w]));for(const w of (incoming.customWords||[]))customMap.set(w.id,w);
+    data.customWords=[...customMap.values()];WORDS=[...BUILTIN_WORDS,...data.customWords];
+    saveData();renderAll();toast("备份已恢复");
+  }catch(e){toast("无法读取备份文件");}
+}
+
+function showWordDetail(id){const w=WORDS.find(x=>x.id===id);if(w)openStudy([w]);}
+function toggleTheme(){document.body.classList.toggle("dark");try{localStorage.setItem("vocab-ielts-theme",document.body.classList.contains("dark")?"dark":"light");}catch{}}
+function openAccount(){$("#account-modal").classList.add("open");$("#account-modal").setAttribute("aria-hidden","false");if(supabaseClient||!hasCloudConfig())refreshAccountUI();else startCloud();}
+function closeAccount(){$("#account-modal").classList.remove("open");$("#account-modal").setAttribute("aria-hidden","true");}
+function setSyncStatus(msg,kind="muted"){const el=$("#sync-status");el.textContent=msg;el.className=`sync-status ${kind}`;$("#account-status").textContent=msg;}
+function refreshAccountUI(){
+  const configured=!!supabaseClient;
+  $("#account-config-note").classList.toggle("hidden",configured);
+  $("#account-auth-fields").classList.toggle("hidden",!configured||!!currentUser);
+  $("#account-signed-in").classList.toggle("hidden",!currentUser);
+  $("#account-email-label").textContent=currentUser?.email||"";
+  $("#account-login").disabled=!configured;$("#account-signup").disabled=!configured;
+  if(!configured)setSyncStatus("本机模式 · 尚未配置云端服务","muted");
+  else if(currentUser)setSyncStatus("已登录 · 云端同步已连接","good");
+  else setSyncStatus("云端服务已配置 · 请登录","muted");
+}
+function hasCloudConfig(){
+  const cfg=window.VOCAB_SUPABASE_CONFIG||{};
+  return !!(cfg.url&&cfg.anonKey);
+}
+function startCloud(){
+  if(cloudInit)return cloudInit;
+  if(!hasCloudConfig()){refreshAccountUI();return Promise.resolve();}
+  setSyncStatus("正在连接云端…");
+  cloudInit=initCloud().catch(error=>{
+    console.error("Vocab IELTS cloud initialization failed",error);
+    cloudInit=null;supabaseClient=null;refreshAccountUI();
+    $("#account-config-note").classList.add("hidden");
+    setSyncStatus("暂时无法连接云端，请联网后重试；仍可在本机学习","bad");
+  });
+  return cloudInit;
+}
+async function initCloud(){
+  const cfg=window.VOCAB_SUPABASE_CONFIG;
+  if(!window.supabase){
+    await new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      const timeout=setTimeout(()=>fail(),10000);
+      function fail(){clearTimeout(timeout);script.remove();reject(new Error("Cloud SDK could not load"));}
+      script.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+      script.async=true;
+      script.onload=()=>{clearTimeout(timeout);window.supabase?resolve():fail();};
+      script.onerror=fail;
+      document.head.append(script);
+    });
+  }
+  supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey);
+  const {data:sessionData,error}=await supabaseClient.auth.getSession();
+  if(error)throw error;
+  currentUser=sessionData.session?.user||null;
+  refreshAccountUI();
+  const initialId=currentUser?.id;
+  supabaseClient.auth.onAuthStateChange((_event,session)=>{
+    const nextUser=session?.user||null;
+    const changed=nextUser?.id!==currentUser?.id;
+    currentUser=nextUser;
+    if(changed)refreshAccountUI();
+    if(changed&&currentUser)setTimeout(syncFromCloud,0);
+  });
+  if(initialId)setTimeout(syncFromCloud,0);
+}
+function mergeCloudData(local,remote){
+  const merged={...local,words:{...local.words},daily:{...local.daily},history:[...(local.history||[])],
+    deletedCustomWords:Object.fromEntries(Object.entries({...local.deletedCustomWords,...remote.deletedCustomWords}).map(([id])=>[id,[local.deletedCustomWords?.[id],remote.deletedCustomWords?.[id]].filter(Boolean).sort().pop()]))};
+  for(const [id,r] of Object.entries(remote.words||{})){
+    const l=merged.words[id];
+    if(!l||new Date(r.updatedAt||0)>new Date(l.updatedAt||0))merged.words[id]=r;
+  }
+  for(const [day,ids] of Object.entries(remote.daily||{}))merged.daily[day]=[...new Set([...(merged.daily[day]||[]),...(ids||[])])];
+  merged.customWords=mergeTimestampedItems(local.customWords||[],remote.customWords||[],merged.deletedCustomWords);
+  merged.history=[...new Set([...(remote.history||[]),...(local.history||[])])].slice(0,10);
+  if(new Date(remote.updatedAt||0)>new Date(local.updatedAt||0)){
+    merged.goal=remote.goal||merged.goal;
+    merged.streak=Math.max(remote.streak||0,merged.streak||0);
+    merged.lastStudy=remote.lastStudy||merged.lastStudy;
+  }
+  merged.sessions={...remote.sessions,...local.sessions};
+  merged.quizzes={...remote.quizzes};
+  for(const [day,quiz] of Object.entries(local.quizzes||{})){
+    if(!merged.quizzes[day] || quiz.answers.length>=merged.quizzes[day].answers.length)merged.quizzes[day]=quiz;
+  }
+  return merged;
+}
+async function syncFromCloud(){
+  if(!supabaseClient||!currentUser)return;
+  if(!navigator.onLine){setSyncStatus("当前离线 · 学习记录已保存在本机","muted");return;}
+  setSyncStatus("正在同步学习记录…","muted");
+  const {data:row,error}=await supabaseClient.from("user_state").select("payload,updated_at").eq("user_id",currentUser.id).maybeSingle();
+<<<<<<< /Users/wangweiqi/Documents/deepseek-harness/default-workspace/vocab-ielts/app.js
+  if(error){record(supabaseClient,"sync_failed",error);console.error(error);setSyncStatus("同步失败 · 请检查数据库 SQL","bad");return;}
+  if(row?.payload)data=mergeCloudData(data,row.payload);
+=======
+  if(error){console.error(error);setSyncStatus("同步失败 · 请检查数据库 SQL","bad");return;}
+  if(row?.payload){data=mergeCloudData(data,row.payload);WORDS=[...BUILTIN_WORDS,...data.customWords];}
+>>>>>>> /Users/wangweiqi/Desktop/vocab-ielts-0.8.1/app.js
+  saveData(false);
+  const {error:upsertError}=await supabaseClient.from("user_state").upsert({user_id:currentUser.id,payload:data,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+  if(upsertError){record(supabaseClient,"sync_failed",upsertError);console.error(upsertError);setSyncStatus("云端写入失败","bad");return;}
+  setSyncStatus("已同步 · 学习记录已保存到云端","good");renderAll();
+}
+function scheduleCloudSync(){
+  if(!supabaseClient||!currentUser)return;
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(()=>{syncQueue=syncQueue.then(()=>syncToCloud()).catch(error=>{record(supabaseClient,"sync_failed",error);console.error(error);setSyncStatus("同步失败 · 请稍后重试","bad");});},900);
+}
+async function syncToCloud(){
+  if(!supabaseClient||!currentUser)return;
+  if(!navigator.onLine){setSyncStatus("当前离线 · 学习记录已保存在本机","muted");return;}
+  setSyncStatus("正在上传学习记录…","muted");
+  const snapshot=JSON.parse(JSON.stringify(data));
+  const {error}=await supabaseClient.from("user_state").upsert({user_id:currentUser.id,payload:snapshot,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+  if(error){record(supabaseClient,"sync_failed",error);console.error(error);setSyncStatus("同步失败 · 本机数据仍已保存","bad");}
+  else setSyncStatus("已同步 · 学习记录已保存到云端","good");
+}
+async function signIn(){
+  const email=$("#account-email").value.trim(),password=$("#account-password").value;
+  if(!email||!password){toast("请输入邮箱和密码");return;}
+  const {error}=await supabaseClient.auth.signInWithPassword({email,password});
+  if(error){setSyncStatus(error.message,"bad");toast("登录失败，请检查邮箱和密码");}else toast("登录成功");
+}
+async function signUp(){
+  const email=$("#account-email").value.trim(),password=$("#account-password").value;
+  if(!email||password.length<6){toast("请输入邮箱，并设置至少 6 位密码");return;}
+  const {data:result,error}=await supabaseClient.auth.signUp({email,password});
+  if(error){record(supabaseClient,"signup_failed",error);setSyncStatus(error.message,"bad");toast("注册失败");}
+  else if(!result.session){setSyncStatus("注册成功，请查收邮箱完成验证","good");toast("验证邮件已发送");}
+  else toast("注册成功");
+}
+async function signOut(){
+  if(!supabaseClient)return;const {error}=await supabaseClient.auth.signOut();
+  if(error){setSyncStatus("退出登录失败","bad");return;}currentUser=null;refreshAccountUI();toast("已退出登录");
+}
+
+let deferredInstallPrompt=null;
+function setupInstallPrompt(){
+  const button=$("#install-app-button");
+  if(isTemporaryPreview()){button.classList.add("hidden");return;}
+  const isAppleMobile=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  const isIOS=isAppleMobile&&!navigator.standalone&&!window.matchMedia("(display-mode: standalone)").matches;
+  if(isIOS)button.classList.remove("hidden");
+  window.addEventListener("beforeinstallprompt",event=>{
+    event.preventDefault();deferredInstallPrompt=event;button.classList.remove("hidden");
+  });
+  button.addEventListener("click",async()=>{
+    if(deferredInstallPrompt){
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt=null;button.classList.add("hidden");
+    }else if(isIOS){
+      alert("在 Safari 中点击「分享」图标，再选择「添加到主屏幕」。");
+    }else{
+      toast("请使用浏览器菜单中的「安装应用」或「添加到主屏幕」。");
+    }
+  });
+  window.addEventListener("appinstalled",()=>{button.classList.add("hidden");toast("Vocab IELTS 已安装");});
+}
+
+function timerText(ms){
+  const seconds=Math.floor(ms/1000);
+  return String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+}
+function trackFocus(){
+  if(!studyClock)return;
+  studyClock.active(!document.hidden && document.hasFocus());
+  $("#session-timer").textContent="本次背词 "+timerText(studyClock.read())+" / 至少 10:00";
+}
+function dailyPool(){
+  const yesterday=new Date();
+  yesterday.setDate(yesterday.getDate()-1);
+  const ids=new Set(WORDS.map(word=>word.id));
+  const studied=day=>(data.daily[day]||[]).filter(id=>ids.has(id));
+  return quizPool(studied(todayKey()),studied(localDateKey(yesterday)));
+}
+function quizReady(){
+  return Object.values(data.sessions||{}).some(s=>s.day===todayKey() && s.ms>=minimumMs)
+    && (data.daily[todayKey()]||[]).length>=data.goal;
+}
+function renderQuizEntry(){
+  const quiz=data.quizzes?.[todayKey()];
+  const ready=quizReady();
+  const count=ready&&!quiz?dailyPool().length:0;
+  $("#quiz-hint").textContent=quiz ? (quiz.answers.length===15?"已完成 · "+quiz.answers.filter(Boolean).length+" / 15":"已答 "+quiz.answers.length+" / 15")
+    : !ready?"完成今日词量目标和一次至少 10 分钟的背词后开启。"
+    : count<15?"还需学习 "+(15-count)+" 个不同的新词才能组成 15 道题。":"共 15 题，优先复习昨日 5 词，昨日不足时由今日词补齐。";
+  $("#daily-test").disabled=!quiz && (!ready || count<15);
+  $("#daily-test").textContent=quiz?(quiz.answers.length===15?"查看成绩":"继续小测"):"开始小测";
+}
+let quizDay="";
+function drawQuiz(){
+  const quiz=data.quizzes[quizDay], index=quiz.answers.length, done=index>=15;
+  $("#quiz-count").textContent=done?"今日小测 · 完成":"今日小测 · "+(index+1)+" / 15";
+  $("#quiz-question").textContent=done?"答对 "+quiz.answers.filter(Boolean).length+" / 15 题":quiz.questions[index].meaning;
+  $("#quiz-answer-form").hidden=done;
+  $("#quiz-results").replaceChildren();
+  if(done){
+    quiz.questions.forEach((q,i)=>{
+      if(quiz.answers[i])return;
+      const line=document.createElement("p");line.textContent=q.meaning+" · "+q.word;$("#quiz-results").append(line);
+    });
+  }else{$("#quiz-answer").value="";$("#quiz-answer").focus();}
+}
+function openQuiz(){
+  quizDay=todayKey();
+  if(!data.quizzes[quizDay]){
+    const pool=dailyPool();
+    if(!quizReady() || pool.length!==15){renderQuizEntry();return;}
+    data.quizzes[quizDay]={questions:pool.map(id=>{const {word,meaning}=WORDS.find(w=>w.id===id);return {word,meaning};}),answers:[]};
+    saveData();
+  }
+  $("#quiz-dialog").showModal();drawQuiz();
+}
+function setupStudyTracking(){
+  let displayedDay=todayKey();
+  document.addEventListener("visibilitychange",trackFocus);
+  window.addEventListener("focus",trackFocus);
+  window.addEventListener("blur",()=>studyClock?.active(false));
+  window.addEventListener("pagehide",()=>studyClock?.active(false));
+  window.addEventListener("pageshow",trackFocus);
+  setInterval(()=>{
+    if(studyClock)trackFocus();
+    if(displayedDay!==todayKey()){
+      displayedDay=todayKey();
+      $("#quiz-dialog").close();renderHome();
+    }
+  },500);
+  $("#daily-test").addEventListener("click",openQuiz);
+  $("#quiz-answer-form").addEventListener("submit",event=>{
+    event.preventDefault();
+    if(quizDay!==todayKey()){$("#quiz-dialog").close();renderHome();return;}
+    const quiz=data.quizzes[quizDay], question=quiz.questions[quiz.answers.length];
+    if(!question || !$("#quiz-answer").value.trim())return;
+    quiz.answers.push(isAnswerCorrect(question.word,$("#quiz-answer").value));
+    if(quiz.answers.length===15)record(supabaseClient,"quiz_completed");
+    saveData();renderQuizEntry();drawQuiz();
+  });
+}
+
+function init(){
+  setupStudyTracking();
+  $("#ops-open").classList.toggle("hidden",new URLSearchParams(location.search).get("ops")!=="1");
+  for(const id of ["ops-open","ops-refresh"])$("#"+id).onclick=()=>showOperations(supabaseClient);
+  const date=new Date();$("#today-date").textContent=date.toLocaleDateString("zh-CN",{month:"long",day:"numeric",weekday:"long"});
+  $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
+  $$("[data-go]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.go)));
+  $("#theme-toggle").addEventListener("click",toggleTheme);$("#top-theme").addEventListener("click",toggleTheme);
+  $("#start-learning").addEventListener("click",()=>{const fresh=WORDS.filter(w=>wordState(w).seen===0);openStudy(fresh.slice(0,10).length?fresh.slice(0,10):dueWords().slice(0,10));});
+  $("#edit-goal").addEventListener("click",()=>{const n=prompt("设置每日学习目标（5–100 个单词）",data.goal);if(n===null)return;data.goal=Math.max(5,Math.min(100,parseInt(n,10)||data.goal));saveData();renderHome();toast("每日目标已更新");});
+  $("#search-input").addEventListener("input",e=>{
+    if(e.isComposing)return;
+    clearTimeout(librarySearchTimer);librarySearchTimer=setTimeout(resetLibrarySearch,110);
+  });
+  $("#search-input").addEventListener("compositionend",resetLibrarySearch);
+  for(const id of ["category","status","difficulty"])$(`#${id}-filter`).addEventListener("change",resetLibrarySearch);
+  for(const [prefix,grid] of [["library","#word-grid"],["review","#review-grid"]]){
+    for(const [direction,delta] of [["prev",-1],["next",1]]){
+      $(`#${prefix}-${direction}`).addEventListener("click",()=>{
+        if(prefix==="library"){libraryPage+=delta;renderLibrary();}else{reviewPage+=delta;renderReview();}
+        $(grid).focus({preventScroll:true});
+        $(grid).scrollIntoView({block:"start"});
+      });
+    }
+  }
+  $("#start-filtered-study").addEventListener("click",()=>{
+    const list=filterLibrary();
+    if(!list.length){toast("当前筛选下没有可练习的单词");return;}openStudy(list.slice(0,20));
+  });
+  $("#add-word-button").addEventListener("click",()=>openWordEditor());
+  $("#word-editor-close").addEventListener("click",closeWordEditor);
+  $("#word-editor-modal").addEventListener("click",e=>{if(e.target.id==="word-editor-modal")closeWordEditor();});
+  $("#save-custom-word").addEventListener("click",saveCustomWord);
+  $("#edit-word").addEventListener("keydown",e=>{if(e.key==="Enter")$("#edit-meaning").focus();});
+  $("#import-words-button").addEventListener("click",()=>$("#import-words-file").click());
+  $("#import-words-file").addEventListener("change",async e=>{const f=e.target.files?.[0];if(f)await importWordsCSV(f);e.target.value="";});
+  $("#export-words-button").addEventListener("click",exportWordsCSV);
+  $("#backup-data-button").addEventListener("click",backupData);
+  $("#restore-data-button").addEventListener("click",()=>$("#restore-data-file").click());
+  $("#restore-data-file").addEventListener("change",async e=>{const f=e.target.files?.[0];if(f)await restoreDataFile(f);e.target.value="";});
+  document.addEventListener("click",e=>{
+    const edit=e.target.closest("[data-edit-word]");if(edit){e.stopPropagation();const w=WORDS.find(x=>x.id===edit.dataset.editWord);if(w)openWordEditor(w);return;}
+    const del=e.target.closest("[data-delete-word]");if(del){e.stopPropagation();deleteCustomWord(del.dataset.deleteWord);return;}
+    const fav=e.target.closest("[data-fav]");if(fav){e.stopPropagation();toggleFavorite(fav.dataset.fav);return;}
+    const card=e.target.closest("article[data-word]");if(card){showWordDetail(card.dataset.word);return;}
+    const speaker=e.target.closest("[data-speak]");if(speaker){speak(speaker.dataset.speak);return;}
+    const wod=e.target.closest("button[data-word]");if(wod){showWordDetail(wod.dataset.word);}
+  });
+  $("#close-study").addEventListener("click",closeStudy);$("#finish-study").addEventListener("click",()=>{closeStudy();if(!$("#daily-test").disabled)openQuiz();});
+  $("#study-modal").addEventListener("click",e=>{if(e.target.id==="study-modal")closeStudy();});
+  $("#reveal-answer").addEventListener("click",reveal);$("#know-word").addEventListener("click",()=>nextWord("good"));$("#dont-know").addEventListener("click",()=>nextWord("again"));
+  $("#switch-mode").addEventListener("click",()=>{const modes=["recognition","typing","listening"];studyMode=modes[(modes.indexOf(studyMode)+1)%modes.length];showStudyCard();});
+  $("#check-answer").addEventListener("click",()=>{
+    if(answerPending||answerCommitted)return;
+    const generation=studyGeneration; const w=sessionWords[sessionIndex],answer=$("#type-answer").value;
+    if(isAnswerCorrect(w.word,answer)){
+      answerPending=true;
+      $("#answer-feedback").textContent="回答正确，很棒！";$("#answer-feedback").className="answer-feedback good";
+      setTimeout(()=>{if(generation===studyGeneration && $("#study-modal").classList.contains("open"))nextWord("good");},650);
+    }else{
+      answerAttempts++;
+      if(answerAttempts>=3){
+        answerPending=true;
+        $("#answer-feedback").textContent=`正确答案：${w.word}。这次先记为需要复习。`;
+        $("#answer-feedback").className="answer-feedback bad";
+        setTimeout(()=>{if(generation===studyGeneration && $("#study-modal").classList.contains("open"))nextWord("again");},1100);
+      }else{
+        $("#answer-feedback").textContent=`还差一点，再试一次（剩余 ${3-answerAttempts} 次机会）`;
+        $("#answer-feedback").className="answer-feedback bad";
+      }
+    }
+  });
+  $("#type-answer").addEventListener("keydown",e=>{if(e.key==="Enter")$("#check-answer").click();});
+  $("#card-sound").addEventListener("click",e=>speak(e.currentTarget.dataset.speak));
+  $("#account-button").addEventListener("click",openAccount);$("#account-close").addEventListener("click",closeAccount);
+  $("#account-modal").addEventListener("click",e=>{if(e.target.id==="account-modal")closeAccount();});
+  $("#account-login").addEventListener("click",signIn);$("#account-signup").addEventListener("click",signUp);$("#account-logout").addEventListener("click",signOut);$("#sync-now").addEventListener("click",syncFromCloud);
+<<<<<<< /Users/wangweiqi/Documents/deepseek-harness/default-workspace/vocab-ielts/app.js
+  $("#top-theme").addEventListener("click",toggleTheme);
+  if(localStorage.getItem("vocab-ielts-theme")==="dark")document.body.classList.add("dark");
+  renderAll();initCloud().then(()=>flush(supabaseClient));
+  window.addEventListener("online",()=>{flush(supabaseClient);if(currentUser)syncFromCloud();});
+=======
+  try{if(localStorage.getItem("vocab-ielts-theme")==="dark")document.body.classList.add("dark");}catch{}
+  renderCurrentView();
+  if(!hasCloudConfig())refreshAccountUI();
+  else{
+    const idle=()=>typeof window.requestIdleCallback==="function"?window.requestIdleCallback(startCloud,{timeout:1400}):setTimeout(startCloud,250);
+    if(document.readyState==="complete")idle();else window.addEventListener("load",idle,{once:true});
+  }
+  window.addEventListener("online",()=>{if(!supabaseClient&&hasCloudConfig())startCloud();else if(currentUser)syncFromCloud();});
+>>>>>>> /Users/wangweiqi/Desktop/vocab-ielts-0.8.1/app.js
+  window.addEventListener("offline",()=>{if(currentUser)setSyncStatus("当前离线 · 学习记录已保存在本机","muted");});
+  setupInstallPrompt();
+}
+function isTemporaryPreview(){
+  const query=new URLSearchParams(location.search);
+  return query.has("eo_time")||query.has("eo_token");
+}
+init();
+if("serviceWorker"in navigator&&window.isSecureContext&&!import.meta.env.DEV&&!isTemporaryPreview()){
+  const register=()=>navigator.serviceWorker.register(new URL("./sw.js",document.baseURI)).catch(error=>console.debug("Offline mode unavailable",error));
+  if(document.readyState==="complete")register();else window.addEventListener("load",register,{once:true});
+}

@@ -23,7 +23,7 @@ let data = loadData();
 let WORDS = [...BUILTIN_WORDS, ...(data.customWords || [])];
 let editingWordId = null;
 let currentView = "home", sessionWords = [], sessionIndex = 0, studyMode = "recognition", toastTimer, answerAttempts = 0, answerPending = false, answerCommitted = false;
-let supabaseClient = null, currentUser = null, syncTimer = null, cloudReady = false, syncQueue = Promise.resolve();
+let supabaseClient = null, currentUser = null, syncTimer = null, cloudInit = null, syncQueue = Promise.resolve();
 
 let studyClock = null, extraPractice = false, studyGeneration = 0;
 function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],updatedAt:new Date().toISOString()};}
@@ -43,7 +43,8 @@ function saveData(sync=true){
   }
   if(sync) scheduleCloudSync();
 }
-function wordState(w){return data.words[w.id]||{status:"new",saved:false,seen:0,repetitions:0,intervalDays:0,ease:2.5,dueAt:null,updatedAt:""};}
+const EMPTY_WORD_STATE = Object.freeze({status:"new",saved:false,seen:0,repetitions:0,intervalDays:0,ease:2.5,dueAt:null,updatedAt:""});
+function wordState(w){return data.words[w.id]||EMPTY_WORD_STATE;}
 function updateWord(id,patch){
   const old=data.words[id]||{status:"new",saved:false,seen:0,repetitions:0,intervalDays:0,ease:2.5,dueAt:null};
   data.words[id]={...old,...patch,updatedAt:new Date().toISOString()};saveData();renderAll();
@@ -61,21 +62,26 @@ function markStudy(w,rating){
     data.lastStudy=today;
   }
   data.history=[w.id,...(data.history||[]).filter(x=>x!==w.id)].slice(0,10);
-  saveData();renderAll();
+  saveData();
 }
-function isDue(w){return isDateDue(wordState(w).dueAt,new Date());}
-function dueWords(){return WORDS.filter(w=>isDue(w));}
+function dueWords(){const now=new Date();return WORDS.filter(w=>{const due=wordState(w).dueAt;return due&&isDateDue(due,now);});}
 function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2200);}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function difficultyOf(w){return w.difficulty||"intermediate";}
+function difficultyOf(w){return Object.prototype.hasOwnProperty.call(DIFFICULTY_LABEL,w.difficulty)?w.difficulty:"intermediate";}
 function difficultyText(w){return DIFFICULTY_LABEL[difficultyOf(w)]||"进阶";}
 function setView(view){
   currentView=view;$$(".view").forEach(el=>el.classList.toggle("active",el.id===`view-${view}`));
   $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
   const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计"};$("#crumb-current").textContent=names[view];
-  if(view==="library")renderLibrary();if(view==="review")renderReview();if(view==="stats")renderStats();window.scrollTo({top:0,behavior:"smooth"});
+  renderCurrentView(); window.scrollTo(0,0);
 }
-function renderAll(){renderHome();renderLibrary();renderReview();renderStats();}
+const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats};
+function renderCurrentView(){
+  renderers[currentView]?.();
+  if(currentView!=="home"&&currentView!=="review") updateReviewBadge();
+}
+function updateReviewBadge(count=dueWords().length){$("#review-count").textContent=count;}
+function renderAll(){renderCurrentView();}
 function renderHome(){
   renderQuizEntry();
   const today=data.daily[todayKey()]||[],learned=today.length,mastered=WORDS.filter(w=>wordState(w).status==="mastered").length;
@@ -83,25 +89,58 @@ function renderHome(){
   $("#goal-hint").textContent=learned>=data.goal?"今日目标已达成，做得很好！":`距离今日目标还差 ${Math.max(0,data.goal-learned)} 个词`;
   $("#mastered-total").textContent=mastered;$("#streak-total").textContent=data.streak||0;
   const recent=(data.history||[]).map(id=>WORDS.find(w=>w.id===id)).filter(Boolean).slice(0,4);
-  $("#recent-list").innerHTML=recent.length?recent.map(w=>{const s=wordState(w).status;return `<div class="recent-row"><span class="recent-word">${escapeHtml(w.word)}</span><span class="recent-meaning">${escapeHtml(w.meaning)}</span><span class="status-chip ${s}">${statusText(s)}</span></div>`}).join(""):`<div class="empty-state">你的学习记录会显示在这里。先从今天的第一个单词开始吧。</div>`;
-  $("#review-count").textContent=dueWords().length;
+  $("#recent-list").innerHTML=recent.length?recent.map(w=>{const s=statusClass(wordState(w).status);return `<div class="recent-row"><span class="recent-word">${escapeHtml(w.word)}</span><span class="recent-meaning">${escapeHtml(w.meaning)}</span><span class="status-chip ${s}">${statusText(s)}</span></div>`}).join(""):`<div class="empty-state">你的学习记录会显示在这里。先从今天的第一个单词开始吧。</div>`;
+  updateReviewBadge();
 }
+function statusClass(s){return s==="mastered"||s==="learning"?s:"new";}
 function statusText(s){return s==="mastered"?"已掌握":s==="learning"?"学习中":"未学习";}
 function cardHTML(w){
   const s=wordState(w);
-  const custom=(w.custom===true);
-  return `<article class="word-card" data-word="${w.id}"><div class="word-card-top"><span class="word-category">${custom?"我的词本":CATEGORY[w.category].toUpperCase()}</span><div class="word-card-tools">${custom?`<button class="mini-tool" data-edit-word="${w.id}" aria-label="编辑">✎</button><button class="mini-tool danger" data-delete-word="${w.id}" aria-label="删除">×</button>`:""}<button class="favorite-button ${s.saved?"saved":""}" data-fav="${w.id}" aria-label="收藏">${s.saved?"♥":"♡"}</button></div></div><div class="word-card-level level-${difficultyOf(w)}">${difficultyText(w)}</div><h3>${escapeHtml(w.word)}</h3><div class="phonetic">${escapeHtml(w.phonetic||"")} · ${escapeHtml(w.type||"")}</div><div class="meaning">${escapeHtml(w.meaning)}</div><div class="word-card-bottom"><small>${statusText(s.status)}</small><span>查看详情 →</span></div></article>`;
+  const custom=(w.custom===true),id=escapeHtml(w.id),level=difficultyOf(w);
+  return `<article class="word-card" data-word="${id}"><div class="word-card-top"><span class="word-category">${custom?"我的词本":escapeHtml((CATEGORY[w.category]||"未分类").toUpperCase())}</span><div class="word-card-tools">${custom?`<button class="mini-tool" data-edit-word="${id}" aria-label="编辑">✎</button><button class="mini-tool danger" data-delete-word="${id}" aria-label="删除">×</button>`:""}<button class="favorite-button ${s.saved?"saved":""}" data-fav="${id}" aria-label="收藏">${s.saved?"♥":"♡"}</button></div></div><div class="word-card-level level-${level}">${difficultyText(w)}</div><h3>${escapeHtml(w.word)}</h3><div class="phonetic">${escapeHtml(w.phonetic||"")} · ${escapeHtml(w.type||"")}</div><div class="meaning">${escapeHtml(w.meaning)}</div><div class="word-card-bottom"><small>${statusText(s.status)}</small><span>查看详情 →</span></div></article>`;
+}
+const LIBRARY_PAGE_SIZE=24;
+let libraryPage=0, reviewPage=0, librarySearchTimer;
+const searchTextCache=new WeakMap();
+function filterLibrary(){
+  const q=$("#search-input").value.trim().toLowerCase(),cat=$("#category-filter").value,status=$("#status-filter").value,difficulty=$("#difficulty-filter").value;
+  return WORDS.filter(w=>{
+    if(cat!=="all"&&w.category!==cat||difficulty!=="all"&&difficultyOf(w)!==difficulty)return false;
+    if(status!=="all"){const state=wordState(w);if(status==="saved"?!state.saved:state.status!==status)return false;}
+    if(!q)return true;
+    if(!searchTextCache.has(w))searchTextCache.set(w,[w.word,w.meaning,CATEGORY[w.category]].join(" ").toLowerCase());
+    return searchTextCache.get(w).includes(q);
+  });
+}
+function renderPagedGrid(prefix,list,page,emptyText){
+  const grid=$(prefix==="library"?"#word-grid":"#review-grid");
+  const pages=Math.max(1,Math.ceil(list.length/LIBRARY_PAGE_SIZE));
+  page=Math.max(0,Math.min(page,pages-1));
+  const start=page*LIBRARY_PAGE_SIZE;
+  const focused=document.activeElement?.dataset.fav;
+  grid.innerHTML=list.length?list.slice(start,start+LIBRARY_PAGE_SIZE).map(cardHTML).join(""):`<div class="empty-state">${emptyText}</div>`;
+  if(focused&&document.activeElement===document.body){
+    [...grid.querySelectorAll("[data-fav]")].find(button=>button.dataset.fav===focused)?.focus({preventScroll:true});
+  }
+  $(`#${prefix}-pager`).classList.toggle("hidden",pages===1);
+  $(`#${prefix}-prev`).disabled=page===0;
+  $(`#${prefix}-next`).disabled=page===pages-1;
+  $(`#${prefix}-page`).textContent=`第 ${page+1} / ${pages} 页`;
+  return page;
 }
 function renderLibrary(){
-  const q=($("#search-input")?.value||"").trim().toLowerCase(),cat=$("#category-filter")?.value||"all",status=$("#status-filter")?.value||"all",difficulty=$("#difficulty-filter")?.value||"all";
-  const list=WORDS.filter(w=>{const s=wordState(w),matches=!q||[w.word,w.meaning,CATEGORY[w.category]].join(" ").toLowerCase().includes(q);return matches&&(cat==="all"||w.category===cat)&&(status==="all"||(status==="saved"?s.saved:s.status===status))&&(difficulty==="all"||difficultyOf(w)===difficulty);});
-  $("#library-count").textContent=`${list.length} / ${WORDS.length} 个词汇`;$("#word-grid").innerHTML=list.length?list.map(cardHTML).join(""):`<div class="empty-state">没有找到符合条件的单词，试试其他关键词。</div>`;
+  const list=filterLibrary();
+  $("#library-count").textContent=`${list.length} / ${WORDS.length} 个词汇`;
+  libraryPage=renderPagedGrid("library",list,libraryPage,"没有找到符合条件的单词，试试其他关键词。");
+}
+function resetLibrarySearch(){
+  clearTimeout(librarySearchTimer);libraryPage=0;renderLibrary();
 }
 function renderReview(){
   const list=dueWords(),upcoming=WORDS.filter(w=>{const s=wordState(w);return s.dueAt&&new Date(s.dueAt)>Date.now();}).length;
   $("#review-total").textContent=list.length;$("#review-title").textContent=list.length?`今天有 ${list.length} 个词需要复习`:"今天暂时没有到期复习";
   $("#review-desc").textContent=list.length?"按记忆间隔安排复习，先处理到期的词汇。":upcoming?`还有 ${upcoming} 个词已安排在之后复习。也可以继续学习新词。`:"开始学习并完成第一次练习，系统就会为你安排复习。";
-  $("#review-grid").innerHTML=list.length?list.map(cardHTML).join(""):`<div class="empty-state">当前没有到期词汇。你可以继续学习新单词，系统会自动安排下一次复习。</div>`;
+  reviewPage=renderPagedGrid("review",list,reviewPage,"当前没有到期词汇。你可以继续学习新单词，系统会自动安排下一次复习。");updateReviewBadge(list.length);
 }
 function renderStats(){
   const counts={mastered:0,learning:0,new:0};WORDS.forEach(w=>counts[wordState(w).status]++);
@@ -118,7 +157,7 @@ function showStudyCard(){
   if(sessionIndex>=sessionWords.length){completeStudy();return;}
   answerAttempts=0;answerPending=false;answerCommitted=false;
   const w=sessionWords[sessionIndex];$("#session-count").textContent=`${sessionIndex+1} / ${sessionWords.length}`;$("#session-progress").style.width=(sessionIndex/sessionWords.length*100)+"%";
-  $("#card-category").textContent=CATEGORY[w.category].toUpperCase();$("#card-difficulty").textContent=difficultyText(w);$("#card-sound").dataset.speak=w.word;
+  $("#card-category").textContent=escapeHtml((CATEGORY[w.category]||"未分类").toUpperCase());$("#card-difficulty").textContent=difficultyText(w);$("#card-sound").dataset.speak=w.word;
   const isTyping=studyMode==="typing"||studyMode==="listening";
   $("#card-answer").classList.add("hidden");$("#reveal-answer").classList.toggle("hidden",isTyping);$("#type-answer-wrap").classList.toggle("hidden",!isTyping);$("#study-actions").classList.toggle("hidden",isTyping);
   $("#card-prompt").textContent=studyMode==="typing"?w.meaning:(studyMode==="listening"?"听发音，写出英文单词":w.word);
@@ -275,8 +314,8 @@ async function restoreDataFile(file){
 }
 
 function showWordDetail(id){const w=WORDS.find(x=>x.id===id);if(w)openStudy([w]);}
-function toggleTheme(){document.body.classList.toggle("dark");localStorage.setItem("vocab-ielts-theme",document.body.classList.contains("dark")?"dark":"light");}
-function openAccount(){$("#account-modal").classList.add("open");$("#account-modal").setAttribute("aria-hidden","false");refreshAccountUI();}
+function toggleTheme(){document.body.classList.toggle("dark");try{localStorage.setItem("vocab-ielts-theme",document.body.classList.contains("dark")?"dark":"light");}catch{}}
+function openAccount(){$("#account-modal").classList.add("open");$("#account-modal").setAttribute("aria-hidden","false");if(supabaseClient||!hasCloudConfig())refreshAccountUI();else startCloud();}
 function closeAccount(){$("#account-modal").classList.remove("open");$("#account-modal").setAttribute("aria-hidden","true");}
 function setSyncStatus(msg,kind="muted"){const el=$("#sync-status");el.textContent=msg;el.className=`sync-status ${kind}`;$("#account-status").textContent=msg;}
 function refreshAccountUI(){
@@ -290,20 +329,54 @@ function refreshAccountUI(){
   else if(currentUser)setSyncStatus("已登录 · 云端同步已连接","good");
   else setSyncStatus("云端服务已配置 · 请登录","muted");
 }
-async function initCloud(){
+function hasCloudConfig(){
   const cfg=window.VOCAB_SUPABASE_CONFIG||{};
-  if(!cfg.url||!cfg.anonKey||!window.supabase){refreshAccountUI();return;}
-  try{
-    supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey);
-    const {data:sessionData}=await supabaseClient.auth.getSession();
-    currentUser=sessionData.session?.user||null;
-    supabaseClient.auth.onAuthStateChange(async(_event,session)=>{currentUser=session?.user||null;refreshAccountUI();if(currentUser)await syncFromCloud();});
-    refreshAccountUI();if(currentUser)await syncFromCloud();
-  }catch(e){console.error(e);setSyncStatus("云端连接失败，请检查配置","bad");}
+  return !!(cfg.url&&cfg.anonKey);
+}
+function startCloud(){
+  if(cloudInit)return cloudInit;
+  if(!hasCloudConfig()){refreshAccountUI();return Promise.resolve();}
+  setSyncStatus("正在连接云端…");
+  cloudInit=initCloud().catch(error=>{
+    console.error("Vocab IELTS cloud initialization failed",error);
+    cloudInit=null;supabaseClient=null;refreshAccountUI();
+    $("#account-config-note").classList.add("hidden");
+    setSyncStatus("暂时无法连接云端，请联网后重试；仍可在本机学习","bad");
+  });
+  return cloudInit;
+}
+async function initCloud(){
+  const cfg=window.VOCAB_SUPABASE_CONFIG;
+  if(!window.supabase){
+    await new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      const timeout=setTimeout(()=>fail(),10000);
+      function fail(){clearTimeout(timeout);script.remove();reject(new Error("Cloud SDK could not load"));}
+      script.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+      script.async=true;
+      script.onload=()=>{clearTimeout(timeout);window.supabase?resolve():fail();};
+      script.onerror=fail;
+      document.head.append(script);
+    });
+  }
+  supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey);
+  const {data:sessionData,error}=await supabaseClient.auth.getSession();
+  if(error)throw error;
+  currentUser=sessionData.session?.user||null;
+  refreshAccountUI();
+  const initialId=currentUser?.id;
+  supabaseClient.auth.onAuthStateChange((_event,session)=>{
+    const nextUser=session?.user||null;
+    const changed=nextUser?.id!==currentUser?.id;
+    currentUser=nextUser;
+    if(changed)refreshAccountUI();
+    if(changed&&currentUser)setTimeout(syncFromCloud,0);
+  });
+  if(initialId)setTimeout(syncFromCloud,0);
 }
 function mergeCloudData(local,remote){
   const merged={...local,words:{...local.words},daily:{...local.daily},history:[...(local.history||[])],
-    deletedCustomWords:Object.fromEntries(Object.entries({...local.deletedCustomWords,...remote.deletedCustomWords}).map(([id])=>[id,[local.deletedCustomWords?.[id],remote.deletedCustomWords?.[id]].filter(Boolean).sort().at(-1)]))};
+    deletedCustomWords:Object.fromEntries(Object.entries({...local.deletedCustomWords,...remote.deletedCustomWords}).map(([id])=>[id,[local.deletedCustomWords?.[id],remote.deletedCustomWords?.[id]].filter(Boolean).sort().pop()]))};
   for(const [id,r] of Object.entries(remote.words||{})){
     const l=merged.words[id];
     if(!l||new Date(r.updatedAt||0)>new Date(l.updatedAt||0))merged.words[id]=r;
@@ -329,7 +402,7 @@ async function syncFromCloud(){
   setSyncStatus("正在同步学习记录…","muted");
   const {data:row,error}=await supabaseClient.from("user_state").select("payload,updated_at").eq("user_id",currentUser.id).maybeSingle();
   if(error){record(supabaseClient,"sync_failed",error);console.error(error);setSyncStatus("同步失败 · 请检查数据库 SQL","bad");return;}
-  if(row?.payload)data=mergeCloudData(data,row.payload);
+  if(row?.payload){data=mergeCloudData(data,row.payload);WORDS=[...BUILTIN_WORDS,...data.customWords];}
   saveData(false);
   const {error:upsertError}=await supabaseClient.from("user_state").upsert({user_id:currentUser.id,payload:data,updated_at:new Date().toISOString()},{onConflict:"user_id"});
   if(upsertError){record(supabaseClient,"sync_failed",upsertError);console.error(upsertError);setSyncStatus("云端写入失败","bad");return;}
@@ -371,7 +444,9 @@ async function signOut(){
 let deferredInstallPrompt=null;
 function setupInstallPrompt(){
   const button=$("#install-app-button");
-  const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.matchMedia("(display-mode: standalone)").matches;
+  if(isTemporaryPreview()){button.classList.add("hidden");return;}
+  const isAppleMobile=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  const isIOS=isAppleMobile&&!navigator.standalone&&!window.matchMedia("(display-mode: standalone)").matches;
   if(isIOS)button.classList.remove("hidden");
   window.addEventListener("beforeinstallprompt",event=>{
     event.preventDefault();deferredInstallPrompt=event;button.classList.remove("hidden");
@@ -480,11 +555,23 @@ function init(){
   $("#theme-toggle").addEventListener("click",toggleTheme);$("#top-theme").addEventListener("click",toggleTheme);
   $("#start-learning").addEventListener("click",()=>{const fresh=WORDS.filter(w=>wordState(w).seen===0);openStudy(fresh.slice(0,10).length?fresh.slice(0,10):dueWords().slice(0,10));});
   $("#edit-goal").addEventListener("click",()=>{const n=prompt("设置每日学习目标（5–100 个单词）",data.goal);if(n===null)return;data.goal=Math.max(5,Math.min(100,parseInt(n,10)||data.goal));saveData();renderHome();toast("每日目标已更新");});
-  $("#search-input").addEventListener("input",renderLibrary);$("#category-filter").addEventListener("change",renderLibrary);$("#status-filter").addEventListener("change",renderLibrary);
-  $("#difficulty-filter").addEventListener("change",renderLibrary);
+  $("#search-input").addEventListener("input",e=>{
+    if(e.isComposing)return;
+    clearTimeout(librarySearchTimer);librarySearchTimer=setTimeout(resetLibrarySearch,110);
+  });
+  $("#search-input").addEventListener("compositionend",resetLibrarySearch);
+  for(const id of ["category","status","difficulty"])$(`#${id}-filter`).addEventListener("change",resetLibrarySearch);
+  for(const [prefix,grid] of [["library","#word-grid"],["review","#review-grid"]]){
+    for(const [direction,delta] of [["prev",-1],["next",1]]){
+      $(`#${prefix}-${direction}`).addEventListener("click",()=>{
+        if(prefix==="library"){libraryPage+=delta;renderLibrary();}else{reviewPage+=delta;renderReview();}
+        $(grid).focus({preventScroll:true});
+        $(grid).scrollIntoView({block:"start"});
+      });
+    }
+  }
   $("#start-filtered-study").addEventListener("click",()=>{
-    const q=$("#search-input").value.trim().toLowerCase(),cat=$("#category-filter").value,status=$("#status-filter").value,difficulty=$("#difficulty-filter").value;
-    const list=WORDS.filter(w=>{const s=wordState(w),matches=!q||[w.word,w.meaning,CATEGORY[w.category]].join(" ").toLowerCase().includes(q);return matches&&(cat==="all"||w.category===cat)&&(status==="all"||(status==="saved"?s.saved:s.status===status))&&(difficulty==="all"||difficultyOf(w)===difficulty);});
+    const list=filterLibrary();
     if(!list.length){toast("当前筛选下没有可练习的单词");return;}openStudy(list.slice(0,20));
   });
   $("#add-word-button").addEventListener("click",()=>openWordEditor());
@@ -536,11 +623,24 @@ function init(){
   $("#account-modal").addEventListener("click",e=>{if(e.target.id==="account-modal")closeAccount();});
   $("#account-login").addEventListener("click",signIn);$("#account-signup").addEventListener("click",signUp);$("#account-logout").addEventListener("click",signOut);$("#sync-now").addEventListener("click",syncFromCloud);
   $("#top-theme").addEventListener("click",toggleTheme);
-  if(localStorage.getItem("vocab-ielts-theme")==="dark")document.body.classList.add("dark");
-  renderAll();initCloud().then(()=>flush(supabaseClient));
-  window.addEventListener("online",()=>{flush(supabaseClient);if(currentUser)syncFromCloud();});
+  try{if(localStorage.getItem("vocab-ielts-theme")==="dark")document.body.classList.add("dark");}catch{}
+  renderCurrentView();
+  if(!hasCloudConfig())refreshAccountUI();
+  else{
+    const start=()=>startCloud().then(()=>flush(supabaseClient));
+    const idle=()=>typeof window.requestIdleCallback==="function"?window.requestIdleCallback(start,{timeout:1400}):setTimeout(start,250);
+    if(document.readyState==="complete")idle();else window.addEventListener("load",idle,{once:true});
+  }
+  window.addEventListener("online",()=>{flush(supabaseClient);if(!supabaseClient&&hasCloudConfig())startCloud();else if(currentUser)syncFromCloud();});
   window.addEventListener("offline",()=>{if(currentUser)setSyncStatus("当前离线 · 学习记录已保存在本机","muted");});
   setupInstallPrompt();
 }
+function isTemporaryPreview(){
+  const query=new URLSearchParams(location.search);
+  return query.has("eo_time")||query.has("eo_token");
+}
 init();
-if("serviceWorker"in navigator&&location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
+if("serviceWorker"in navigator&&window.isSecureContext&&!import.meta.env.DEV&&!isTemporaryPreview()){
+  const register=()=>navigator.serviceWorker.register(new URL("./sw.js",document.baseURI)).catch(error=>console.debug("Offline mode unavailable",error));
+  if(document.readyState==="complete")register();else window.addEventListener("load",register,{once:true});
+}

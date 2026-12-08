@@ -7,11 +7,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Vocab IELTS">
-  <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="description" content="Vocab IELTS — 用更从容的节奏，积累雅思词汇。">
+  <meta name="vocab-ielts-app" content="1">
   <title>Vocab IELTS — 雅思词汇</title>
-  <link rel="manifest" href="%BASE_URL%manifest.webmanifest">
-  <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -137,7 +138,7 @@
           </div>
         </div>
         <div class="library-toolbar">
-          <label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="搜索英文、中文或主题…" autocomplete="off"><kbd>⌘ K</kbd></label>
+          <label class="search-box"><span>⌕</span><input id="search-input" type="search" aria-label="搜索词库" placeholder="搜索英文、中文或主题…" autocomplete="off"></label>
           <select id="category-filter" aria-label="按主题筛选">
             <option value="all">全部主题</option><option value="environment">环境</option><option value="education">教育</option><option value="society">社会</option><option value="technology">科技</option><option value="health">健康</option><option value="economy">经济</option>
           </select>
@@ -149,7 +150,12 @@
           </select>
         </div>
         <div class="library-summary"><span id="library-count">12 个精选词汇</span><span>持续更新 · IELTS 高频主题</span></div>
-        <div class="word-grid" id="word-grid"></div>
+        <div class="word-grid" id="word-grid" tabindex="-1" aria-label="单词列表"></div>
+        <nav class="word-pager hidden" id="library-pager" aria-label="词库分页">
+          <button type="button" class="secondary-button" id="library-prev">上一页</button>
+          <span id="library-page" role="status" aria-live="polite"></span>
+          <button type="button" class="secondary-button" id="library-next">下一页</button>
+        </nav>
       </section>
 
       <section class="view" id="view-review">
@@ -162,7 +168,12 @@
           <div class="review-number"><strong id="review-total">0</strong><span>待复习</span></div>
         </div>
         <div class="section-heading"><div><div class="eyebrow">NEEDS ATTENTION</div><h2>需要再看一看</h2></div></div>
-        <div class="word-grid" id="review-grid"></div>
+        <div class="word-grid" id="review-grid" tabindex="-1" aria-label="待复习单词"></div>
+        <nav class="word-pager hidden" id="review-pager" aria-label="复习分页">
+          <button type="button" class="secondary-button" id="review-prev">上一页</button>
+          <span id="review-page" role="status" aria-live="polite"></span>
+          <button type="button" class="secondary-button" id="review-next">下一页</button>
+        </nav>
       </section>
 
       <section class="view" id="view-stats">
@@ -254,7 +265,6 @@
     </section>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script type="module" src="./app.js"></script>
 </body>
 </html>
