@@ -1,4 +1,44 @@
-# Vocab IELTS 0.8 — Release notes
+# Vocab IELTS · 0.9.0
+
+## 合并与统一
+
+- 把 12-08 的每日小测、学习计时与运营后台，合入 0.8.1 的离线缓存与 EdgeOne 部署加固，形成唯一一份可继续开发的源码。
+- 保留 0.8.1 的离线应用壳完整性校验、EdgeOne 临时预览识别、构建版本号注入和 `prepare-edgeone.sh` 部署脚本。
+- 保留真实 Supabase 项目配置与本机优先、云端同步的既有数据结构和存储键（`vocab-ielts-data-v2`）。
+
+## 新增功能
+
+- 每日小测：完成当天词量目标并有一次至少 10 分钟的前台背词后解锁；共 15 题，优先复习昨日 5 词，支持中断后继续作答、完成后展示需要复习的单词。
+- 学习专注计时：只累计页面在前台且窗口获得焦点的时间，会话数据写入 `sessions` 并参与云端合并。
+- 运营后台（`?ops=1`）：今日注册失败、开始背词、完成十分钟练习、完成每日小测、同步失败的去重计数，以及最近 50 条错误；数据来自 `operations.sql` 创建的函数，仅管理员可读。
+- 事件上报队列：本机排队、联网重试、超过 7 天自动丢弃，上报失败不影响学习。
+
+## 体验与工程
+
+- 移除 Google Fonts 外部依赖，改用系统字体栈（PingFang SC / 微软雅黑 / SF Pro），更适合国内网络与 PWA 首屏。
+- Supabase SDK 改为同源托管（`public/vendor/supabase-js-2.120.0.js`），账号登录不再依赖 jsdelivr 运行时可用性。
+- 手机端修复欢迎区横向溢出，压缩指标卡，重排「今日小测」位置并统一其入口与弹窗设计。
+- 新增 1080px 中间断点适配，长文案换行更自然。
+- 构建产物注入版本号和离线缓存哈希，便于更新与排查。
+
+## 测试与边界
+
+- 17 个自动化测试通过：学习引擎、答案归一化、词库数据质量、小测题目池、专注计时、离线缓存完整性、EdgeOne 预览页不污染缓存。
+- 账号与云端同步的跨设备联调仍需要真实账号与两台设备；本版本未做真机安装验收。
+- 正式发布仍需执行 `operations.sql`（若尚未执行）并在 Supabase 中设置管理员，才能看到运营后台。
+
+---
+
+# Vocab IELTS · 0.8.1
+
+- 优化首页、词库和复习列表的渲染；搜索支持中文输入组合并减少重复计算。
+- 改善手机、横屏和平板布局；正式安装入口与 EdgeOne 临时预览分开。
+- 将 Supabase SDK 移出首屏关键路径；保留原配置和存储结构。
+- 离线缓存先验证一套完整的 HTML/CSS/JS，拒绝把预览错误页面当成首页缓存。
+
+---
+
+# Vocab IELTS · 0.8 — Release notes
 
 ## Round 1 — Stability and learning correctness
 - Extracted date, answer-normalisation, spaced-review and custom-word merge logic into a deterministic module.

@@ -86,7 +86,7 @@ function renderHome(){
   renderQuizEntry();
   const today=data.daily[todayKey()]||[],learned=today.length,mastered=WORDS.filter(w=>wordState(w).status==="mastered").length;
   $("#today-learned").textContent=learned;$("#goal-number").textContent=data.goal;$("#today-progress").style.width=Math.min(100,learned/data.goal*100)+"%";
-  $("#goal-hint").textContent=learned>=data.goal?"今日目标已达成，做得很好！":`距离今日目标还差 ${Math.max(0,data.goal-learned)} 个词`;
+  $("#goal-hint").textContent=learned>=data.goal?"今日目标已达成":`距离今日目标还差 ${Math.max(0,data.goal-learned)} 个词`;
   $("#mastered-total").textContent=mastered;$("#streak-total").textContent=data.streak||0;
   const recent=(data.history||[]).map(id=>WORDS.find(w=>w.id===id)).filter(Boolean).slice(0,4);
   $("#recent-list").innerHTML=recent.length?recent.map(w=>{const s=statusClass(wordState(w).status);return `<div class="recent-row"><span class="recent-word">${escapeHtml(w.word)}</span><span class="recent-meaning">${escapeHtml(w.meaning)}</span><span class="status-chip ${s}">${statusText(s)}</span></div>`}).join(""):`<div class="empty-state">你的学习记录会显示在这里。先从今天的第一个单词开始吧。</div>`;
@@ -352,7 +352,7 @@ async function initCloud(){
       const script=document.createElement("script");
       const timeout=setTimeout(()=>fail(),10000);
       function fail(){clearTimeout(timeout);script.remove();reject(new Error("Cloud SDK could not load"));}
-      script.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+      script.src=new URL("./vendor/supabase-js-2.120.0.js",document.baseURI).href;
       script.async=true;
       script.onload=()=>{clearTimeout(timeout);window.supabase?resolve():fail();};
       script.onerror=fail;
@@ -503,10 +503,15 @@ function drawQuiz(){
   $("#quiz-answer-form").hidden=done;
   $("#quiz-results").replaceChildren();
   if(done){
-    quiz.questions.forEach((q,i)=>{
-      if(quiz.answers[i])return;
-      const line=document.createElement("p");line.textContent=q.meaning+" · "+q.word;$("#quiz-results").append(line);
-    });
+    const missed=quiz.questions.filter((q,i)=>!quiz.answers[i]);
+    if(missed.length){
+      const title=document.createElement("p");title.className="quiz-results-title";title.textContent="需要复习的单词";
+      $("#quiz-results").append(title);
+      for(const q of missed){const line=document.createElement("p");line.textContent=q.meaning+" · "+q.word;$("#quiz-results").append(line);}
+    }else{
+      const title=document.createElement("p");title.className="quiz-results-title";title.textContent="全部答对，今天的词汇记得很牢。";
+      $("#quiz-results").append(title);
+    }
   }else{$("#quiz-answer").value="";$("#quiz-answer").focus();}
 }
 function openQuiz(){

@@ -1,4 +1,4 @@
-# Beta acceptance checklist
+# Beta acceptance checklist — 0.9.0
 
 ## Completed in source
 - [x] Learning engine extracted and unit-tested
@@ -12,16 +12,26 @@
 - [x] PWA manifest, raster icons, Apple touch icon and service worker
 - [x] iOS install guidance and install prompt for supported browsers
 - [x] Automated tests pass in the build workspace
+- [x] 0.8.1 offline-shell validation, EdgeOne preview detection, version-hash build and deploy script merged into one source
+- [x] Daily quiz with 15 questions, resumable answers, mistake review and one review event
+- [x] Foreground-only study timing (10 minutes minimum, one session per study run)
+- [x] Operations dashboard (`?ops=1`) with admin-only RPC and a retrying local event queue
+- [x] Google Fonts dependency removed; system font stack used instead (better for mainland China networks)
+- [x] Small-phone layout overflow fixed; metric cards compacted; quiz entry and dialogs aligned with the design system
+- [x] Production build passes and injects a service-worker cache hash
+- [x] Supabase functions verified against the live project: `vocab_record_event` accepts valid events (204) and rejects invalid ones (400); `vocab_operations_today` is locked for non-authenticated callers (401)
 
 ## Required before public beta
-- [ ] Run `npm install`, `npm test`, and `npm run build` on the user's Mac
-- [ ] Configure a real Supabase project URL and anon/public key
-- [ ] Run `supabase-schema.sql` in Supabase SQL Editor
+- [ ] Run `npm install`, `npm test`, and `npm run build` on the owner's Mac
+- [ ] Confirm the real Supabase project URL and anon/publishable key in `supabase-config.js`
+- [ ] Confirm `supabase-schema.sql` and `operations.sql` are executed in the Supabase SQL Editor
+- [ ] Insert the operator account into `vocab_ops.admins`
 - [ ] Configure email confirmation and allowed redirect URLs
-- [ ] Deploy the `dist/` folder to an HTTPS domain
+- [ ] Deploy the `dist/` folder to the HTTPS domain (preview environment first)
 - [ ] Verify sign-up, sign-in, sign-out and cross-device merge with two devices
 - [ ] Verify iPhone Safari Add to Home Screen and Android Chrome install
 - [ ] Verify airplane-mode launch, offline study, reconnect and sync
+- [ ] Verify the daily quiz unlock rule on a real phone (goal + real 10-minute foreground session)
 - [ ] Review the vocabulary entries and add the next batches toward 5,000
 
 ## Release boundary

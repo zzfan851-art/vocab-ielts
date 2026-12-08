@@ -1,4 +1,6 @@
-# Vocab IELTS 0.8 — 雅思词汇学习 PWA
+# Vocab IELTS 0.9.0 — 雅思词汇学习 PWA
+
+部署到 EdgeOne 前请阅读 [先读我：保留现有云同步设置](./先读我-EdgeOne%20部署.md)。
 
 一个手机优先、支持桌面浏览器、可安装到主屏幕的雅思词汇学习应用。
 
@@ -7,12 +9,15 @@
 - 手机、平板、桌面自适应；适配 iOS 安全区域
 - 今日学习目标、连续学习天数、学习统计和到期复习
 - 三种学习模式：看词记义、看义拼词、听音拼词
+- 每日小测：完成当天词量和一次至少 10 分钟的前台背词后解锁，15 题，支持断点续答与错题回顾
+- 学习专注计时：只统计页面在前台的有效学习时间
 - 浏览器语音朗读（发音取决于设备可用语音）
 - 单词搜索、主题/状态/难度筛选、筛选后直接练习
 - 自定义词本、编辑/删除、CSV 导入导出、JSON 备份恢复
 - 172 个精选主题词条，含中文释义、例句；新增词条含同义表达和常见搭配
-- 本机优先保存；配置 Supabase 后支持账号与云端同步
+- 本机优先保存；真实 Supabase 项目已配置，支持账号与多设备云端同步
 - PWA manifest、安装按钮、iOS 添加到主屏幕指引和离线应用壳缓存
+- 运营后台（`?ops=1`）：按天统计注册失败、学习开始/完成、小测完成、同步失败，需管理员账号
 
 ## 本地开发
 
@@ -31,7 +36,7 @@ npm run dev
 npm test
 ```
 
-生产构建：
+生产构建（注入版本号并计算离线缓存哈希）：
 
 ```bash
 npm run build
@@ -40,21 +45,29 @@ npm run preview
 
 ## 手机上安装
 
-1. 将构建产物部署到 HTTPS 静态托管（Vercel、Netlify 等）。
+1. 将构建产物部署到 HTTPS 静态托管（本项目的目标是腾讯云 EdgeOne）。
 2. iPhone：使用 Safari 打开网站 → 分享 → 添加到主屏幕。
 3. Android：使用 Chrome 打开网站 → 安装应用 / 添加到主屏幕。
 4. 应用启动后可离线打开已缓存的应用界面；首次加载和云同步仍需要网络。
 
 ## Supabase 云端同步配置
 
-1. 创建 Supabase 项目。
-2. 在 SQL Editor 执行 `supabase-schema.sql`。
-3. 打开 `supabase-config.js`，填入 Project URL 和 anon/public key。
+1. 项目已创建 Supabase 项目，并在 `supabase-config.js` 中填入公开的 Project URL 与 anon/publishable key。
+2. 在 SQL Editor 执行 `supabase-schema.sql`（用户状态表与 RLS）。
+3. 运营后台还需要执行 `operations.sql`，并把管理员账号的 `user_id` 插入 `vocab_ops.admins`。
 4. 只允许使用 anon/public key；严禁将 `service_role` key 放入前端。
 5. 在 Authentication 设置邮件验证和允许的站点 URL。
 6. 部署到 HTTPS 后，通过「登录 / 同步」注册账号。
 
-云端同步使用 `user_state` 单行 JSONB 用户状态，并启用 RLS，用户只能读写自己的记录。同步需要真实 Supabase 项目和有效凭据；本项目包不包含任何密钥。
+Supabase SDK 以同源文件方式懒加载（`public/vendor/supabase-js-2.120.0.js`），只有打开账号面板或需要同步时才加载，不阻塞首屏；升级 SDK 时替换该文件并同步修改 `app.js` 中的文件名。
+
+云端同步使用 `user_state` 单行 JSONB 用户状态，并启用 RLS，用户只能读写自己的记录。
+
+## 运营后台
+
+- 打开 `https://你的域名/?ops=1`，登录管理员账号后，在账号面板点击「运营后台」。
+- 指标包括：注册失败、开始背词、完成十分钟练习、完成每日小测的事件数（登录按账号去重，未登录按浏览器去重），以及最近 50 条错误。
+- 事件上报失败不会影响学习，队列保存在本机并在联网后重试。
 
 ## 词库说明
 
@@ -64,7 +77,7 @@ npm run preview
 
 ## 重要边界
 
-- 云端同步未能在没有用户 Supabase 项目凭据的情况下进行真实账户联调。
+- 云端同步的真实跨设备联调仍需在两个真机设备上完成。
 - 当前语音使用浏览器内置 TTS，英式/美式语音质量由设备和浏览器决定。
 - PWA 已补齐安装资源与缓存策略，但仍需在真实 iPhone、Android 和 HTTPS 域名上做最终安装/离线验收。
 - 本版本是 Beta 候选，不等同于已经通过 App Store / Google Play 审核的原生应用。
