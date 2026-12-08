@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f5f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Vocab IELTS">
+  <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png">
+  <meta name="description" content="Vocab IELTS — 用更从容的节奏，积累雅思词汇。">
+  <title>Vocab IELTS — 雅思词汇</title>
+  <link rel="manifest" href="%BASE_URL%manifest.webmanifest">
+  <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Vocab IELTS 首页">
+        <span class="brand-mark">V</span>
+        <span>Vocab <span class="brand-light">IELTS</span></span>
+      </a>
+      <div class="side-label">学习空间</div>
+      <nav class="side-nav" aria-label="主导航">
+        <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span> 今日学习</button>
+        <button class="nav-item" data-view="library"><span class="nav-icon">▤</span> 单词库</button>
+        <button class="nav-item" data-view="review"><span class="nav-icon">↻</span> 复习计划 <span class="nav-count" id="review-count">0</span></button>
+        <button class="nav-item" data-view="stats"><span class="nav-icon">▥</span> 学习统计</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="side-note">
+          <span class="note-dot"></span>
+          <div><strong>每天进步一点</strong><small>Consistency is everything.</small></div>
+        </div>
+        <button class="nav-item" id="theme-toggle"><span class="nav-icon" id="theme-icon">◐</span> 切换外观</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">V</span><strong>Vocab IELTS</strong></div>
+        <div class="breadcrumb"><span>学习空间</span><span class="crumb-slash">/</span><strong id="crumb-current">今日学习</strong></div>
+        <div class="top-actions">
+          <span class="today-date" id="today-date"></span>
+          <button class="install-app-button hidden" id="install-app-button">安装 App</button>
+          <button class="account-button" id="account-button"><span class="account-dot"></span><span>登录 / 同步</span></button>
+          <button class="icon-button" id="top-theme" aria-label="切换深浅色">◐</button>
+          <div class="avatar">V</div>
+        </div>
+      </header>
+
+      <section class="view active" id="view-home">
+        <div class="welcome-row">
+          <div>
+            <div class="eyebrow">YOUR DAILY VOCABULARY</div>
+            <h1>Hi，今天准备开始学习吗。</h1>
+            <p class="subheading">循序渐进，建立真正属于你的雅思词汇量。</p>
+          </div>
+          <div class="welcome-mark" aria-hidden="true"><span>V</span><i></i></div>
+        </div>
+
+        <div class="stats-grid">
+          <article class="metric-card">
+            <div class="metric-top"><span>今日学习</span><span class="metric-symbol blue">✦</span></div>
+            <div class="metric-value"><strong id="today-learned">0</strong><span> / <span id="goal-number">20</span> 词</span></div>
+            <div class="progress-track"><div class="progress-fill" id="today-progress"></div></div>
+            <div class="metric-foot"><span id="goal-hint">今天的目标，刚刚开始</span><button class="text-button" id="edit-goal">调整目标</button></div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-top"><span>累计掌握</span><span class="metric-symbol green">✓</span></div>
+            <div class="metric-value"><strong id="mastered-total">0</strong><span> 个单词</span></div>
+            <div class="metric-foot standalone">稳稳积累，持续进步</div>
+          </article>
+          <article class="metric-card">
+            <div class="metric-top"><span>连续学习</span><span class="metric-symbol orange">↗</span></div>
+            <div class="metric-value"><strong id="streak-total">0</strong><span> 天</span></div>
+            <div class="metric-foot standalone">A little every day.</div>
+          </article>
+        </div>
+
+        <section class="metric-card quiz-panel"><h2>今日小测</h2><p id="quiz-hint"></p><button class="secondary-button" id="daily-test">开始小测</button></section>
+        <div class="section-heading">
+          <div><div class="eyebrow">PICK UP WHERE YOU LEFT OFF</div><h2>继续学习</h2></div>
+          <button class="text-button" data-go="library">查看全部单词 <span>→</span></button>
+        </div>
+
+        <div class="home-content">
+          <article class="feature-card">
+            <div class="feature-copy">
+              <span class="pill">TODAY'S SESSION</span>
+              <h3>让词汇，<br>自然进入长期记忆。</h3>
+              <p>用短时专注的学习节奏，逐步扩大你的表达边界。</p>
+              <button class="primary-button" id="start-learning">开始今日学习 <span>→</span></button>
+            </div>
+            <div class="feature-art" aria-hidden="true">
+              <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+              <div class="art-card"><span>abundant</span><small>/əˈbʌndənt/</small><b>丰富的；充裕的</b><i>adjective</i></div>
+              <div class="art-spark spark-one">✳</div><div class="art-spark spark-two">✦</div>
+            </div>
+          </article>
+
+          <article class="word-of-day">
+            <div class="word-head"><span class="eyebrow">WORD OF THE DAY</span><span class="tiny-tag">每日一词</span></div>
+            <div class="wod-word">sustainable <button class="sound-button" data-speak="sustainable" aria-label="播放发音">🔊</button></div>
+            <div class="wod-phonetic">/səˈsteɪnəbl/ <span>adjective</span></div>
+            <p>可持续的；能长期维持的</p>
+            <div class="wod-example">A sustainable lifestyle can reduce our impact on the environment.</div>
+            <div class="wod-bottom"><span>例句 · 环境与社会</span><button class="text-button" data-word="sustainable">查看单词 <span>→</span></button></div>
+          </article>
+        </div>
+
+        <div class="section-heading recent-heading">
+          <div><div class="eyebrow">YOUR VOCABULARY</div><h2>最近学习</h2></div>
+          <button class="text-button" data-go="stats">学习报告 <span>→</span></button>
+        </div>
+        <div class="recent-list" id="recent-list"></div>
+      </section>
+
+      <section class="view" id="view-library">
+        <div class="page-intro">
+          <div class="eyebrow">YOUR WORD COLLECTION</div><h1>单词库</h1>
+          <p class="subheading">按主题探索高频雅思词汇，建立自己的词汇系统。</p>
+        </div>
+        <div class="library-actions">
+          <div class="library-actions-left">
+            <button class="primary-button" id="add-word-button">＋ 添加单词</button>
+            <button class="secondary-button" id="start-filtered-study">练习当前筛选</button>
+            <button class="secondary-button" id="import-words-button">导入 CSV</button>
+            <input type="file" id="import-words-file" accept=".csv,text/csv" hidden>
+          </div>
+          <div class="library-actions-right">
+            <button class="utility-button" id="export-words-button">导出词库</button>
+            <button class="utility-button" id="backup-data-button">备份数据</button>
+            <button class="utility-button" id="restore-data-button">恢复备份</button>
+            <input type="file" id="restore-data-file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+        <div class="library-toolbar">
+          <label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="搜索英文、中文或主题…" autocomplete="off"><kbd>⌘ K</kbd></label>
+          <select id="category-filter" aria-label="按主题筛选">
+            <option value="all">全部主题</option><option value="environment">环境</option><option value="education">教育</option><option value="society">社会</option><option value="technology">科技</option><option value="health">健康</option><option value="economy">经济</option>
+          </select>
+          <select id="status-filter" aria-label="按掌握状态筛选">
+            <option value="all">全部状态</option><option value="new">未学习</option><option value="learning">学习中</option><option value="mastered">已掌握</option><option value="saved">我的收藏</option>
+          </select>
+          <select id="difficulty-filter" aria-label="按难度筛选">
+            <option value="all">全部难度</option><option value="beginner">入门</option><option value="intermediate">进阶</option><option value="advanced">高阶</option>
+          </select>
+        </div>
+        <div class="library-summary"><span id="library-count">12 个精选词汇</span><span>持续更新 · IELTS 高频主题</span></div>
+        <div class="word-grid" id="word-grid"></div>
+      </section>
+
+      <section class="view" id="view-review">
+        <div class="page-intro">
+          <div class="eyebrow">SPACED REPETITION</div><h1>复习计划</h1>
+          <p class="subheading">及时复习，让学过的词汇真正留下来。</p>
+        </div>
+        <div class="review-banner">
+          <div><span class="pill">YOUR REVIEW QUEUE</span><h2 id="review-title">今天也来巩固一下</h2><p id="review-desc">把不熟悉的单词再看一遍，记忆会更牢固。</p></div>
+          <div class="review-number"><strong id="review-total">0</strong><span>待复习</span></div>
+        </div>
+        <div class="section-heading"><div><div class="eyebrow">NEEDS ATTENTION</div><h2>需要再看一看</h2></div></div>
+        <div class="word-grid" id="review-grid"></div>
+      </section>
+
+      <section class="view" id="view-stats">
+        <div class="page-intro"><div class="eyebrow">YOUR PROGRESS</div><h1>学习统计</h1><p class="subheading">每一次复习，都在为下一次表达做准备。</p></div>
+        <div class="stats-grid stats-grid-wide">
+          <article class="metric-card"><div class="metric-top"><span>总学习词汇</span><span class="metric-symbol blue">✦</span></div><div class="metric-value"><strong id="stat-total">0</strong><span> 个</span></div><div class="metric-foot standalone">已经开始的积累</div></article>
+          <article class="metric-card"><div class="metric-top"><span>已掌握</span><span class="metric-symbol green">✓</span></div><div class="metric-value"><strong id="stat-mastered">0</strong><span> 个</span></div><div class="metric-foot standalone">掌握状态的词汇</div></article>
+          <article class="metric-card"><div class="metric-top"><span>收藏单词</span><span class="metric-symbol orange">♡</span></div><div class="metric-value"><strong id="stat-saved">0</strong><span> 个</span></div><div class="metric-foot standalone">值得反复回看的词</div></article>
+        </div>
+        <div class="section-heading"><div><div class="eyebrow">LEARNING BREAKDOWN</div><h2>词汇掌握情况</h2></div></div>
+        <article class="breakdown-card">
+          <div class="breakdown-row"><span class="legend-dot dot-mastered"></span><span>已掌握</span><strong id="bar-mastered-label">0</strong><div class="bar-track"><div class="bar-fill fill-mastered" id="bar-mastered"></div></div></div>
+          <div class="breakdown-row"><span class="legend-dot dot-learning"></span><span>学习中</span><strong id="bar-learning-label">0</strong><div class="bar-track"><div class="bar-fill fill-learning" id="bar-learning"></div></div></div>
+          <div class="breakdown-row"><span class="legend-dot dot-new"></span><span>未学习</span><strong id="bar-new-label">12</strong><div class="bar-track"><div class="bar-fill fill-new" id="bar-new"></div></div></div>
+        </article>
+        <div class="section-heading"><div><div class="eyebrow">A SMALL NOTE</div><h2>给自己的提醒</h2></div></div>
+        <div class="tip-card"><span>✧</span><div><strong>少量多次，比一次背很多更有效。</strong><p>建议每天学习 15–20 个新词，并花几分钟复习之前标记为“还不熟”的词汇。</p></div></div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="mobile-nav" aria-label="移动端导航">
+    <button class="mobile-nav-item active" data-view="home"><span>⌂</span><small>今日</small></button>
+    <button class="mobile-nav-item" data-view="library"><span>▤</span><small>单词库</small></button>
+    <button class="mobile-nav-item" data-view="review"><span>↻</span><small>复习</small></button>
+    <button class="mobile-nav-item" data-view="stats"><span>▥</span><small>我的</small></button>
+  </nav>
+
+  <dialog id="operations"><form method="dialog"><button class="close-button" aria-label="关闭运营后台">×</button></form><h2>今日运营</h2><p></p><dl></dl><h3>最近 50 次错误</h3><ol></ol><button id="ops-refresh" class="secondary-button">刷新</button></dialog>
+  <dialog id="quiz-dialog"><form method="dialog"><button class="close-button" aria-label="关闭测验">×</button></form><p id="quiz-count"></p><h2 id="quiz-question"></h2><form id="quiz-answer-form"><label for="quiz-answer">写出英文单词</label><input id="quiz-answer" required autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary-button">提交答案</button></form><div id="quiz-results"></div></dialog>
+  <div class="modal-backdrop" id="study-modal" aria-hidden="true">
+    <section class="study-modal" role="dialog" aria-modal="true" aria-labelledby="study-title">
+      <div class="study-top"><button class="close-button" id="close-study" aria-label="关闭">×</button><div class="study-progress"><div class="progress-track"><div class="progress-fill" id="session-progress"></div></div><span id="session-count">1 / 10</span></div><button class="quiet-button" id="switch-mode">切换模式 · 1/3 ↔</button></div>
+      <p id="session-timer" class="focus-time"></p><div class="study-mode-label" id="study-mode-label">看词记义 · RECOGNITION</div>
+      <div class="flashcard" id="flashcard">
+        <div class="flashcard-top"><div class="flashcard-tags"><span class="pill" id="card-category">ENVIRONMENT</span><span class="difficulty-pill" id="card-difficulty">进阶</span></div><button class="sound-button" id="card-sound" aria-label="播放发音">🔊</button></div>
+        <div class="card-prompt" id="card-prompt">sustainable</div>
+        <div class="card-phonetic" id="card-phonetic">/səˈsteɪnəbl/</div>
+        <div class="card-answer hidden" id="card-answer">
+          <strong id="card-meaning">可持续的</strong>
+          <span id="card-example">A sustainable lifestyle can reduce waste.</span>
+          <div class="card-extra hidden" id="card-extra">
+            <div><small>同义表达 · SYNONYMS</small><span id="card-synonyms"></span></div>
+            <div><small>常见搭配 · COLLOCATIONS</small><span id="card-collocations"></span></div>
+          </div>
+        </div>
+        <button class="reveal-button" id="reveal-answer">显示释义 <span>↓</span></button>
+        <div class="type-answer hidden" id="type-answer-wrap"><input id="type-answer" type="text" placeholder="输入英文单词…" autocapitalize="off" autocomplete="off"><button class="primary-button" id="check-answer">检查答案</button><div class="answer-feedback" id="answer-feedback"></div></div>
+      </div>
+      <div class="study-actions" id="study-actions"><button class="secondary-button" id="dont-know">还不熟</button><button class="primary-button" id="know-word">认识这个词 <span>✓</span></button></div>
+      <div class="study-complete hidden" id="study-complete"><div class="complete-icon">✦</div><h2>这一组，完成了。</h2><p id="complete-copy">每一次练习，都算数。</p><button class="primary-button" id="finish-study">返回学习空间</button></div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="word-editor-modal" aria-hidden="true">
+    <section class="word-editor-modal" role="dialog" aria-modal="true" aria-labelledby="word-editor-title">
+      <div class="account-modal-head"><div><div class="eyebrow">MY VOCABULARY</div><h2 id="word-editor-title">添加到我的词本</h2></div><button class="close-button" id="word-editor-close" aria-label="关闭">×</button></div>
+      <div class="word-editor-grid">
+        <label>英文单词 <input id="edit-word" type="text" placeholder="例如：resilience" autocomplete="off"></label>
+        <label>中文释义 <input id="edit-meaning" type="text" placeholder="例如：韧性；恢复力"></label>
+        <label>音标（选填） <input id="edit-phonetic" type="text" placeholder="/rɪˈzɪliəns/"></label>
+        <label>词性 <select id="edit-type"><option value="noun">名词 noun</option><option value="verb">动词 verb</option><option value="adjective">形容词 adjective</option><option value="adverb">副词 adverb</option><option value="phrase">短语 phrase</option></select></label>
+        <label>主题 <select id="edit-category"><option value="environment">环境</option><option value="education">教育</option><option value="society">社会</option><option value="technology">科技</option><option value="health">健康</option><option value="economy">经济</option></select></label>
+        <label>难度 <select id="edit-difficulty"><option value="beginner">入门</option><option value="intermediate" selected>进阶</option><option value="advanced">高阶</option></select></label>
+        <label class="editor-full">英文例句（选填） <textarea id="edit-example" rows="3" placeholder="Write an example sentence using this word."></textarea></label>
+      </div>
+      <div class="word-editor-footer"><span id="word-editor-hint">单词会保存到本机词库，并参与复习计划。</span><button class="primary-button" id="save-custom-word">保存单词</button></div>
+    </section>
+  </div>
+  <div class="modal-backdrop account-backdrop" id="account-modal" aria-hidden="true">
+    <section class="account-modal" role="dialog" aria-modal="true" aria-labelledby="account-title">
+      <div class="account-modal-head"><div><div class="eyebrow">YOUR ACCOUNT</div><h2 id="account-title">账号与云端同步</h2></div><button class="close-button" id="account-close" aria-label="关闭">×</button></div>
+      <p class="account-intro">登录后，可以在手机和电脑之间同步单词进度、收藏和复习计划。</p>
+      <div class="sync-status" id="sync-status">正在检查云端配置…</div>
+      <div class="account-config-note" id="account-config-note">
+        <strong>还差一步：配置云端数据库</strong>
+        <p>本版本已预留 Supabase 登录与同步接口。按照项目中的 <code>supabase-schema.sql</code> 和 README 完成配置后，即可启用账号功能。当前仍可完整使用本机学习模式。</p>
+      </div>
+      <div id="account-auth-fields" class="account-auth-fields">
+        <label>邮箱地址<input id="account-email" type="email" placeholder="you@example.com" autocomplete="email"></label>
+        <label>密码<input id="account-password" type="password" placeholder="至少 6 位" autocomplete="current-password"></label>
+        <div class="account-actions"><button class="primary-button" id="account-login">登录</button><button class="secondary-button" id="account-signup">创建账号</button></div>
+      </div>
+      <div id="account-signed-in" class="account-signed-in hidden"><button id="ops-open" class="secondary-button hidden">运营后台</button>
+        <div class="signed-in-label">当前登录账号</div><strong id="account-email-label"></strong>
+        <button class="primary-button" id="sync-now">立即同步</button><button class="secondary-button" id="account-logout">退出登录</button>
+      </div>
+      <div class="account-status" id="account-status">学习记录保存在当前设备。</div>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
