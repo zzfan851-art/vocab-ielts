@@ -11,9 +11,9 @@ VOCAB_CONFIG_FILE="$config" node --input-type=module -e 'import {readCloudConfig
 npm ci --no-audit --no-fund
 VOCAB_CONFIG_FILE="$config" npm run build
 test -f dist/index.html
-if [[ -e Vocab-IELTS-0.9.2-EdgeOne.zip ]]; then
+if [[ -e Vocab-IELTS-0.10.0-EdgeOne.zip ]]; then
   printf '发现同名旧 ZIP，请先移走它；本次新构建已生成在 dist。\n'
 else
-  (cd dist && zip -qX -r ../Vocab-IELTS-0.9.2-EdgeOne.zip .)
-  printf '已生成 Vocab-IELTS-0.9.2-EdgeOne.zip，可上传到 EdgeOne 的预览环境。\n'
+  (cd dist && zip -qX -r ../Vocab-IELTS-0.10.0-EdgeOne.zip .)
+  printf '已生成 Vocab-IELTS-0.10.0-EdgeOne.zip，可上传到 EdgeOne 的预览环境。\n'
 fi
