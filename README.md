@@ -19,6 +19,14 @@
 - PWA manifest、安装按钮、iOS 添加到主屏幕指引和离线应用壳缓存
 - 运营后台（`?ops=1`）：按天统计注册失败、学习开始/完成、小测完成、同步失败，需管理员账号
 
+
+## 基础设施现状（2026-12-09）
+
+- 数据库：Supabase 新加坡项目 `ggezeecxdzvzxsioylio`（旧悉尼项目保留回滚，见 `ops-autopilot/`）。
+- 网站：EdgeOne Makers 项目 `ielts`（预览/默认域名均带 3 小时访问校验；正式域名 `ielts.games` 需 ICP 备案通过后才能绑定）。
+- 邮件：Resend（`smtp.resend.com`），发件域名 `ielts.games` 已验证；邮箱验证在正式域名上线前保持关闭。
+- 值守：`ops-autopilot/`（SMTP 配置、迁移、24h 看护、异常邮件告警）。
+
 ## 本地开发
 
 需要 Node.js 18 或更高版本。

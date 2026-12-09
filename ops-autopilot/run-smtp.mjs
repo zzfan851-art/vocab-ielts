@@ -1,0 +1,12 @@
+import { loadEnv, makeLogger, readState, writeState, writeStatus } from "./lib/core.mjs";
+import { SupabaseAdmin } from "./lib/supabase.mjs";
+import { stepSmtp } from "./steps/smtp.mjs";
+const env = loadEnv();
+const log = makeLogger();
+const sm = new SupabaseAdmin({ pat: env.SUPABASE_PAT, log });
+const state = readState();
+state.phase = "smtp";
+const status = { notes: "" };
+const ok = await stepSmtp({ env, log, sm, state, saveState: writeState, status });
+writeStatus(state, status);
+console.log("SMTP 阶段本轮结果:", ok ? "完成" : "等待后续（可重复执行）");

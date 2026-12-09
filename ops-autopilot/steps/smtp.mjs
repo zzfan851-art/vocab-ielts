@@ -33,12 +33,12 @@ export function buildAuthPatch(env, { confirmEmail }) {
   };
   if (provider === "brevo") {
     patch.smtp_host = env.SMTP_HOST || "smtp-relay.brevo.com";
-    patch.smtp_port = Number(env.SMTP_PORT || 587);
+    patch.smtp_port = String(env.SMTP_PORT || 587);
     patch.smtp_user = need(env, "BREVO_SMTP_USER");
     patch.smtp_pass = need(env, "BREVO_SMTP_KEY");
   } else {
     patch.smtp_host = env.SMTP_HOST || "smtp.resend.com";
-    patch.smtp_port = Number(env.SMTP_PORT || 465);
+    patch.smtp_port = String(env.SMTP_PORT || 465);
     patch.smtp_user = env.SMTP_USER || "resend";
     patch.smtp_pass = need(env, "RESEND_API_KEY");
   }

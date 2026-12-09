@@ -77,7 +77,8 @@ export async function watchOnce({ env, log, sm, state, saveState }) {
 
   // 6) 站点可用性 + 证书
   const site = (env.SITE_URL || "").trim();
-  if (site) {
+  const siteCheckEnabled = String(env.WATCH_SITE || "1") !== "0";
+  if (site && siteCheckEnabled) {
     try {
       const r = await httpJson("GET", site, { timeout: 20000 });
       checks.site = `HTTP ${r.status}`;
@@ -101,7 +102,26 @@ export async function watchOnce({ env, log, sm, state, saveState }) {
       checks.cert = "ERR";
     }
   } else {
-    checks.site = "未配置 SITE_URL（域名未绑定前跳过）";
+    checks.site = site ? "已暂停站点检查（WATCH_SITE=0，等待备案/域名绑定）" : "未配置 SITE_URL";
+  }
+
+  // 6.5 站点是否可访问 → 自动决定是否要求邮箱验证（域名上线后自动开启）
+  if (siteCheckEnabled && site && String(env.AUTO_CONFIRM_WHEN_SITE_LIVE || "0") === "1") {
+    const live = /^HTTP (2|3)\d\d/.test(String(checks.site || ""));
+    try {
+      const a = await sm.getAuthConfig(ref);
+      if (live && a.mailer_autoconfirm !== false && a.smtp_host) {
+        await sm.patchAuthConfig(ref, { mailer_autoconfirm: false });
+        checks.autoconfirm = "站点已上线，已自动开启邮箱验证";
+      } else if (!live && a.mailer_autoconfirm !== true) {
+        await sm.patchAuthConfig(ref, { mailer_autoconfirm: true });
+        checks.autoconfirm = "站点暂不可访问，已自动关闭邮箱验证以保注册";
+      } else {
+        checks.autoconfirm = a.mailer_autoconfirm ? "关闭（站点未上线）" : "开启";
+      }
+    } catch (err) {
+      checks.autoconfirm = "ERR";
+    }
   }
 
   // 7) 告警去重（同一问题 6 小时内最多一封邮件）

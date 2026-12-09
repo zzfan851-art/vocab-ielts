@@ -1,5 +1,6 @@
-// Supabase configuration
+// Supabase project configuration. Use your project's public anon key only.
+// Never put a service_role key in browser code.
 window.VOCAB_SUPABASE_CONFIG = {
-  url: "https://akkvlckwieejmtoyxvdh.supabase.co",
-  anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFra3ZsY2t3aWVlam10b3l4dmRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1NzIxOTYsImV4cCI6MjExMjE0ODE5Nn0.Jybh1HnzsFGi38F3R2v7YnLgfu1vbAQBN3ptK9FDudE"
+  url: "https://ggezeecxdzvzxsioylio.supabase.co",
+  anonKey: "sb_publishable_0jROoeMg1KaivpMj2uJR-Q_yR0r0ifl"
 };

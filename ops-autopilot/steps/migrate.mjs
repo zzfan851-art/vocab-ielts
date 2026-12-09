@@ -159,13 +159,15 @@ export async function stepMigrate({ env, log, sm, state, saveState, status }) {
       oldRef,
       `select id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
               raw_app_meta_data, raw_user_meta_data, created_at, updated_at, last_sign_in_at,
-              banned_until, is_sso_user, is_anonymous
+              banned_until, is_sso_user, is_anonymous,
+              confirmation_token, recovery_token, email_change, email_change_token_new,
+              email_change_token_current, phone_change, phone_change_token, reauthentication_token
        from auth.users`
     );
     const oldIds = await jsonRows(
       sm,
       oldRef,
-      `select id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at
+      `select id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
        from auth.identities`
     );
     const newsUsersCols = await tableColumns(sm, newRef, "auth", "users");
@@ -174,6 +176,8 @@ export async function stepMigrate({ env, log, sm, state, saveState, status }) {
       "id", "instance_id", "aud", "role", "email", "encrypted_password", "email_confirmed_at",
       "raw_app_meta_data", "raw_user_meta_data", "created_at", "updated_at", "last_sign_in_at",
       "banned_until", "is_sso_user", "is_anonymous",
+      "confirmation_token", "recovery_token", "email_change", "email_change_token_new",
+      "email_change_token_current", "phone_change", "phone_change_token", "reauthentication_token",
     ].filter((c) => newsUsersCols.plain.has(c) && oldUsersCols.plain.has(c) && !newsUsersCols.generated.has(c));
     const sqlUsers = buildInsert({
       table: "auth.users",
@@ -189,7 +193,7 @@ export async function stepMigrate({ env, log, sm, state, saveState, status }) {
     const identCols = ["id", "user_id", "identity_data", "provider", "provider_id", "last_sign_in_at", "created_at", "updated_at"]
       .filter((c) => newIdentCols.plain.has(c) && oldIdentCols.plain.has(c))
       .map((c) => c);
-    const identRows = oldIds.map((r) => ({ ...r, provider_id: r.provider_id || r.provider }));
+    const identRows = oldIds.map((r) => ({ ...r, provider_id: r.provider_id || r.user_id }));
     const sqlI = buildInsert({
       table: "auth.identities",
       columns: identCols,
@@ -198,6 +202,21 @@ export async function stepMigrate({ env, log, sm, state, saveState, status }) {
     });
     if (sqlI) await sm.query(newRef, sqlI);
     log.info(`已复制 auth.identities ${oldIds.length} 条`);
+    await sm.query(
+      newRef,
+      `update auth.users set
+         confirmation_token = coalesce(confirmation_token, ''),
+         recovery_token = coalesce(recovery_token, ''),
+         email_change = coalesce(email_change, ''),
+         email_change_token_new = coalesce(email_change_token_new, ''),
+         email_change_token_current = coalesce(email_change_token_current, ''),
+         phone_change = coalesce(phone_change, ''),
+         phone_change_token = coalesce(phone_change_token, ''),
+         reauthentication_token = coalesce(reauthentication_token, '')
+       where confirmation_token is null or recovery_token is null or email_change is null
+          or email_change_token_new is null or email_change_token_current is null
+          or phone_change is null or phone_change_token is null or reauthentication_token is null`
+    );
     m.authCopied = true;
     saveState(state);
   }

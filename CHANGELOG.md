@@ -1,3 +1,26 @@
+# Vocab IELTS · 0.9.2（运维与基础设施）
+
+## Supabase 迁移（悉尼 → 新加坡）
+- 新建项目 `ggezeecxdzvzxsioylio`（ap-southeast-1），迁移表结构、函数、业务数据、账号与 identities。
+- 登录验证通过；仓库 `supabase-config.js` 已指向新项目并重新打包。
+- 旧项目 `akkvlckwieejmtoyxvdh`（悉尼）保留 7 天用于回滚，备份在 `ops-autopilot/backups/`。
+- 迁移后所有用户需要重新登录一次（JWT 签发方变更，密码与学习进度不变）。
+
+## 邮件服务（Resend）
+- 使用 Resend 作为 SMTP：`smtp.resend.com:465`，发件人 `no-reply@ielts.games`。
+- 域名 `ielts.games` 已完成 DKIM/SPF/MX/CNAME 认证（Resend 状态 verified）。
+- 邮箱验证开关当前保持关闭：正式域名（ielts.games）因 ICP 备案未完成而无法绑定，确认邮件链接暂时不可用；`ops-autopilot` 会在站点可访问后自动开启邮箱验证。
+
+## 运维后台
+- `ops-autopilot` 完成：SMTP 配置、区域迁移、24h 健康看护（项目状态/Auth/SMTP/邮件域名/站点/证书/自动邮箱验证开关）。
+- 新增 `tools/cdp.mjs`：通过 Chrome DevTools Protocol 操作控制台页面（本次用于 DNS 记录自动化）。
+
+## 其他
+- 0.9.1 部署包重新构建为 0.9.2（含新 Supabase 项目配置），EdgeOne 需重新上传。
+- Brevo 账号已注册但因要求手机验证码暂未使用（保留备选）。
+
+---
+
 # Vocab IELTS · 0.9.1
 
 - 修复账号注册/登录的错误提示：把 Supabase 英文错误翻译为中文，明确区分「注册邮件发送太频繁」「邮箱已注册」「邮箱未验证」「密码不符合要求」等情况。

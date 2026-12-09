@@ -105,6 +105,10 @@ class ResendMailer {
       this.log.info(`Resend 已创建域名：${this.domain}`);
     }
     this.domainId = d.id;
+    if (!Array.isArray(d.records) || d.records.length === 0) {
+      const detail = await this.call("GET", `/domains/${d.id}`);
+      if (detail.ok && detail.data) d = detail.data;
+    }
     return { ready: d.status === "verified", records: extractResendRecords(d), raw: d };
   }
   async domainStatus() {
