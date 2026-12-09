@@ -11,3 +11,7 @@ ops-autopilot/opsstatus.json
 ops-autopilot/OPS-STATUS.md
 ops-autopilot/backups/
 ops-autopilot/logs/
+
+# GitHub 部署密钥（仅本地）
+.github-deploy-key
+.github-deploy-key.pub
