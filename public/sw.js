@@ -1,7 +1,7 @@
 /* Only cache a complete app shell. Never save an EdgeOne error/preview page as the offline homepage. */
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = "vocab-ielts-scope:" + SCOPE.pathname + ":";
-const CACHE = PREFIX + "v0.13.0-app";
+const CACHE = PREFIX + "v0.14.0-app";
 const SHELL = new URL("./index.html", self.location.href).href;
 const STATIC = ["./manifest.webmanifest","./icon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./icons/apple-touch-icon.png"];
 const scope = SCOPE;
@@ -53,7 +53,12 @@ self.addEventListener("fetch", event => {
   }
   if(!["script","style","image","manifest"].includes(request.destination))return;
   event.respondWith((async()=>{
-    const cached=await (await caches.open(CACHE)).match(request);
-    return cached||fetch(request);
+    const cache=await caches.open(CACHE);
+    const cached=await cache.match(request);
+    if(cached)return cached;
+    const response=await fetch(request);
+    const type=response.headers.get("content-type")||"";
+    if(response.ok&&!type.includes("text/html")){try{await cache.put(request,response.clone());}catch{}}
+    return response;
   })());
 });
