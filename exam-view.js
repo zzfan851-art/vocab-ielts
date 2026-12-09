@@ -53,7 +53,7 @@ export async function renderExam(){
   let row,label='',isReal=false;
   if(source==='real_exam'){
    const examId=el('real').value;
-   if(!examId){status('还没有导入实考真题：点「导入内置实考阅读真题（242 篇）」即可一次导入。');return;}
+   if(!examId){status('还没有导入实考真题：点「导入内置实考阅读真题（221 篇）」即可一次导入。');return;}
    row=await getRow('items',`real/${examId}`);
    if(!row){status('该篇尚未导入。');return;}
    label=realExamLabel(row);isReal=true;
