@@ -59,6 +59,34 @@ npm run preview
 4. 应用启动后可离线打开已缓存的应用界面；首次加载和云同步仍需要网络。
 
 
+
+### GitHub 自动部署（已接入）
+
+代码仓库：`git@github.com:zzfan851-art/vocab-ielts.git`（当前为公开仓库，可在 GitHub 设置里改为私有）。
+
+EdgeOne Makers 已关联该仓库，生产环境跟踪 `main` 分支并开启自动部署，构建配置：
+
+| 项 | 值 |
+|---|---|
+| 框架预设 | Vite |
+| 根目录 | `./` |
+| 输出目录 | `dist` |
+| 安装命令 | `npm install` |
+| 编译命令 | `npm run build` |
+| Node | 22.11 |
+
+所以日常更新变成：
+
+```bash
+# 改代码后
+npm run release -- 0.9.3 "更新说明"   # 升版本号 + 测试 + 本地构建验证
+git add -A && git commit -m "0.9.3: 更新说明"
+git push                                # 推送后 EdgeOne 自动构建并部署（无需上传 zip）
+```
+
+> 推送即部署；在 EdgeOne「构建部署」里可看每次构建状态，失败可回退到上一个部署。
+> 仓库若改为私有：首次构建可能需要在 EdgeOne 设置里解除关联并重新授权 GitHub，确保 OAuth 授权包含私有仓库读取权限。
+
 ## 版本更新流程（域名上线后）
 
 日常更新只需要一条命令（改完代码、准备发新版时）：
