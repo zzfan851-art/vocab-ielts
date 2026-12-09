@@ -232,15 +232,18 @@ function nextWord(rating){
 }
 function reveal(){$("#card-answer").classList.remove("hidden");$("#reveal-answer").classList.add("hidden");}
 const VOICE_STORAGE="vocab-ielts-voice";
-const VOICE_PRIORITY=["Google UK English Female","Google UK English Male","Google US English","Samantha","Daniel","Kate","Serena","Karen","Moira","Alex","Ava","Tom","Fiona","Tessa"];
+const VOICE_PRIORITY=["Samantha","Daniel","Kate","Serena","Karen","Moira","Alex","Ava","Tom","Fiona","Tessa","Rishi","Veena","Google UK English Female","Google UK English Male","Google US English"];
 function englishVoices(){try{return speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));}catch{return[];}}
+function localEnglishVoices(){return englishVoices().filter(v=>v.localService);}
 function bestEnglishVoice(){
-  const voices=englishVoices();
-  if(!voices.length)return null;
+  const all=englishVoices();
+  if(!all.length)return null;
+  const locals=localEnglishVoices();
+  const pool=locals.length?locals:all; // 优先系统本地音色，避免在线音色在无网络时静默失败
   let saved=null;try{saved=localStorage.getItem(VOICE_STORAGE);}catch{}
-  if(saved){const match=voices.find(v=>v.voiceURI===saved||v.name===saved);if(match)return match;}
-  for(const name of VOICE_PRIORITY){const match=voices.find(v=>v.name===name);if(match)return match;}
-  return voices.find(v=>/en[-_]GB/i.test(v.lang))||voices.find(v=>/en[-_]US/i.test(v.lang))||voices[0];
+  if(saved){const match=pool.find(v=>v.voiceURI===saved||v.name===saved);if(match)return match;}
+  for(const name of VOICE_PRIORITY){const match=pool.find(v=>v.name===name);if(match)return match;}
+  return pool.find(v=>/en[-_]GB/i.test(v.lang))||pool.find(v=>/en[-_]US/i.test(v.lang))||pool[0];
 }
 function speak(word){
   if(!("speechSynthesis"in window)){toast("当前浏览器暂不支持语音播放");return;}
@@ -251,15 +254,51 @@ function speak(word){
   u.rate=.92;u.pitch=1;
   speechSynthesis.speak(u);
 }
-function speakText(text,rate=.92,onend){
-  if(!("speechSynthesis"in window))return false;
-  speechSynthesis.cancel();
+function makeUtterance(text,rate){
   const u=new SpeechSynthesisUtterance(text);
   const voice=bestEnglishVoice();
   if(voice){u.voice=voice;u.lang=voice.lang;}else{u.lang="en-GB";}
   u.rate=rate;u.pitch=1;
+  return u;
+}
+function splitSpeech(text,maxLen=240){
+  const sentences=String(text||"").replace(/\s+/g," ").match(/[^.!?]+[.!?]*/g)||[];
+  const chunks=[];let cur="";
+  for(const sent of sentences){
+    if((cur+sent).length>maxLen&&cur){chunks.push(cur);cur=sent;}
+    else cur+=sent;
+  }
+  if(cur.trim())chunks.push(cur);
+  return chunks.filter(s=>s.trim());
+}
+let speechGen=0;
+function speakText(text,rate=.92,onend,onerror){
+  if(!("speechSynthesis"in window))return false;
+  speechGen++;
+  speechSynthesis.cancel();
+  const u=makeUtterance(text,rate);
   if(typeof onend==="function")u.onend=onend;
+  if(typeof onerror==="function")u.onerror=onerror;
   speechSynthesis.speak(u);
+  return true;
+}
+function speakLong(text,rate=.95,onprogress,onend,onerror){
+  if(!("speechSynthesis"in window))return false;
+  const gen=++speechGen;
+  speechSynthesis.cancel();
+  const chunks=splitSpeech(text);
+  if(!chunks.length){onend&&onend();return true;}
+  let i=0;
+  const next=()=>{
+    if(gen!==speechGen)return;
+    if(i>=chunks.length){onend&&onend();return;}
+    const u=makeUtterance(chunks[i],rate);
+    u.onstart=()=>{onprogress&&onprogress(i+1,chunks.length);};
+    u.onerror=(e)=>{if(gen!==speechGen)return;onerror&&onerror(e);};
+    u.onend=()=>{if(gen!==speechGen)return;i++;next();};
+    speechSynthesis.speak(u);
+  };
+  next();
   return true;
 }
 function populateVoiceSelect(){
@@ -267,8 +306,8 @@ function populateVoiceSelect(){
   const voices=englishVoices();
   select.replaceChildren();
   if(!voices.length){select.add(new Option("浏览器默认音色",""));return;}
-  voices.sort((a,b)=>a.lang.localeCompare(b.lang)||a.name.localeCompare(b.name));
-  for(const v of voices)select.add(new Option(v.name+" ("+v.lang+")",v.voiceURI));
+  voices.sort((a,b)=>(b.localService?1:0)-(a.localService?1:0)||a.lang.localeCompare(b.lang)||a.name.localeCompare(b.name));
+  for(const v of voices)select.add(new Option(v.name+" ("+v.lang+(v.localService?"":" · 在线")+")",v.voiceURI));
   const current=bestEnglishVoice();
   if(current)select.value=current.voiceURI;
   select.onchange=()=>{try{localStorage.setItem(VOICE_STORAGE,select.value);}catch{}speak("Hello, this is a sample sentence.");};
@@ -725,7 +764,8 @@ function init(){
   window.addEventListener("offline",()=>{if(currentUser)setSyncStatus("当前离线 · 学习记录已保存在本机","muted");});
   setupInstallPrompt();
   window.__vocabSpeak=speakText;
-  window.__vocabStopSpeech=()=>{try{speechSynthesis.cancel();}catch{}};
+  window.__vocabSpeakLong=speakLong;
+  window.__vocabStopSpeech=()=>{try{speechGen++;speechSynthesis.cancel();}catch{}};
   populateVoiceSelect();
   if("speechSynthesis" in window) speechSynthesis.onvoiceschanged=populateVoiceSelect;
   // 词库包按需加载：首屏先渲染，空闲时预取；打开单词库/复习时若未就绪会等待加载完成。
