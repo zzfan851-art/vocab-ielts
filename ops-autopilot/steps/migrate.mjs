@@ -123,6 +123,28 @@ export async function stepMigrate({ env, log, sm, state, saveState, status }) {
   await sm.waitHealthy(m.newRef);
   const newRef = m.newRef;
 
+  // ---------- 1.5 把旧项目 Auth 配置（SMTP / 邮箱验证 / Site URL）同步到新项目 ----------
+  if (!m.authConfigured) {
+    const oldAuth = await sm.getAuthConfig(oldRef);
+    const patch = {};
+    for (const key of [
+      "site_url", "uri_allow_list", "mailer_autoconfirm", "external_email_enabled",
+      "smtp_admin_email", "smtp_host", "smtp_port", "smtp_user", "smtp_pass",
+      "smtp_sender_name", "smtp_max_frequency",
+    ]) {
+      if (oldAuth[key] !== undefined && oldAuth[key] !== null && oldAuth[key] !== "") patch[key] = oldAuth[key];
+    }
+    if (!patch.smtp_host) {
+      // 旧项目还没有 SMTP：新项目先保持「不要求邮箱验证」，避免迁移后注册失败
+      patch.mailer_autoconfirm = true;
+      patch.external_email_enabled = true;
+    }
+    await sm.patchAuthConfig(newRef, patch);
+    m.authConfigured = true;
+    saveState(state);
+    log.info(`已同步 Auth 配置到新项目（SMTP ${patch.smtp_host ? "已复制" : "未配置，邮箱验证已关闭"}）`);
+  }
+
   // ---------- 2. schema / 函数 ----------
   if (!m.schemaApplied) {
     await applySchemaFiles(sm, log, newRef);
