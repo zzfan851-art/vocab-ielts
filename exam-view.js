@@ -1,3 +1,4 @@
+import {setupMock,renderMock,stopMock} from './mock-view.js';
 import {skills,examples,sources,validatePack,countWords,getRow,storeRows,listRealExams,realExamLabel} from './exam-library.js';
 const el=id=>document.getElementById('ex-'+id);
 let owner,entries,commit,item,version=0,urls=[],recorder,quote='';
@@ -8,14 +9,33 @@ function status(message){el('status').textContent=message;}
 function button(label,run){const node=document.createElement('button');node.type='button';node.className='secondary-button';node.textContent=label;node.onclick=run;return node;}
 function objectUrl(blob){const url=URL.createObjectURL(blob);urls.push(url);return url;}
 function selected(){return {book:Number(el('book').value),test:Number(el('test').value),skill:el('skill').value};}
-export function leaveExam(){version++;if(recorder?.state==='recording')recorder.stop();el('media').querySelector('audio')?.pause();el('speaking').querySelector('audio')?.pause();window.speechSynthesis?.cancel();urls.forEach(URL.revokeObjectURL);urls=[];quote='';}
+export function leaveExam(){version++;stopMock();el('notepad').hidden=true;if(recorder?.state==='recording')recorder.stop();el('media').querySelector('audio')?.pause();el('speaking').querySelector('audio')?.pause();window.speechSynthesis?.cancel();urls.forEach(URL.revokeObjectURL);urls=[];quote='';}
 function showNotes(){const list=el('notes');list.replaceChildren();for(const n of progress().notes){const p=document.createElement('p');p.textContent=(n.quote?'「'+n.quote+'」 ':'')+n.text+' ';p.append(button('删除',()=>{save({notes:progress().notes.filter(x=>x.id!==n.id)});showNotes();}));list.append(p);}}
 async function translate(){
- const text=quote||item.text,target=el('translation'),ticket=version;target.replaceChildren();
- if(!quote && item.translation){target.textContent=item.translation;return;}
- if(globalThis.Translator){try{const translator=await Translator.create({sourceLanguage:'en',targetLanguage:'zh'});try{const result=await translator.translate(text);if(version===ticket)target.textContent=result;return;}finally{translator.destroy();}}catch{/* Offer an explicit external translation action. */}}
- if(ticket!==version)return;
- const a=document.createElement('a');a.textContent='用 Google 翻译这段文字（新窗口）';a.target='_blank';a.rel='noopener noreferrer';a.href='https://translate.google.com/?'+new URLSearchParams({sl:'en',tl:'zh-CN',text,op:'translate'});target.append(a);
+ const target=el('translation'), ticket=version, selection=quote;
+ target.replaceChildren();
+ if(!selection && item.translation){target.textContent=item.translation;return;}
+ const paragraphs=(selection||item.text).split(/\n+/).map(s=>s.trim()).filter(Boolean);
+ const picker=document.createElement('select');picker.setAttribute('aria-label','选择翻译段落');
+ paragraphs.forEach((p,i)=>picker.add(new Option(`${i+1}. ${p.slice(0,55)}`,i)));
+ const output=document.createElement('p');
+ const fallback=document.createElement('a');fallback.target='_blank';fallback.rel='noopener noreferrer';fallback.textContent='用 Google 翻译所选段落';
+ let request=0;
+ async function display(){const seq=++request,text=paragraphs[picker.selectedIndex]||'';
+  fallback.href='https://translate.google.com/?'+new URLSearchParams({sl:'en',tl:'zh-CN',text,op:'translate'});
+  output.textContent='可点击下方链接翻译所选段落。';
+  if(!globalThis.Translator)return;
+  try{if(await Translator.availability({sourceLanguage:'en',targetLanguage:'zh'})==='unavailable')return;
+   const tr=await Translator.create({sourceLanguage:'en',targetLanguage:'zh'});
+   try{const result=await tr.translate(text);if(ticket===version&&seq===request)output.textContent=result;}finally{tr.destroy();}
+  }catch{/* The paragraph link stays available when on-device translation fails. */}
+ }
+ const online=button('使用 MyMemory 在线翻译所选段落',async()=>{
+  const seq=++request,text=paragraphs[picker.selectedIndex]||'';online.disabled=true;output.textContent='正在翻译…';
+  try{const chunks=[];let chunk='';for(const word of text.split(/\s+/)){const next=(chunk+' '+word).trim();if(chunk&&new TextEncoder().encode(next).length>480){chunks.push(chunk);chunk=word;}else chunk=next;}if(chunk)chunks.push(chunk);
+   const translated=[];for(const q of chunks){if(seq!==request||version!==ticket)return;const res=await fetch('https://api.mymemory.translated.net/get?'+new URLSearchParams({q,langpair:'en|zh-CN'}),{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});const data=await res.json();if(!res.ok||Number(data.responseStatus)!==200||!data.responseData?.translatedText)throw Error();translated.push(data.responseData.translatedText);}if(seq===request&&version===ticket)output.textContent=translated.join(' ');
+  }catch{if(seq===request&&version===ticket)output.textContent='在线翻译暂不可用，可用下方链接查看译文。';}finally{online.disabled=false;}
+ });target.append(picker,output,online,fallback);picker.onchange=display;display();
 }
 async function speaking(ticket){const container=el('speaking'),id=scope();const play=document.createElement('audio');play.controls=true;const old=await getRow('recordings',id);if(ticket!==version)return;if(old){play.src=objectUrl(old.blob);container.append(play);}
  const control=button('开始录音',async()=>{if(recorder?.state==='recording'){recorder.stop();return;}control.disabled=true;let stream;
@@ -47,7 +67,7 @@ async function importBundle(){
  }catch(e){status('内置题包导入失败：'+e.message);}
 }
 export async function renderExam(){
- leaveExam();const ticket=version,source=el('source').value,{book,test,skill}=selected();
+ leaveExam();const mock=el('mode').value==='mock';el('mock').hidden=!mock;el('practice').hidden=mock;if(mock){renderMock();return;}const ticket=version,source=el('source').value,{book,test,skill}=selected();
  el('content').hidden=true;el('translation').replaceChildren();el('media').replaceChildren();el('speaking').replaceChildren();el('questions').hidden=true;el('questions').textContent='';status('');
  try{
   let row,label='',isReal=false;
@@ -80,7 +100,11 @@ async function importFiles(){const input=el('files'),files=[...input.files];if(!
 export function setupExams(getOwner,getEntries,write){owner=getOwner;entries=getEntries;commit=write;
  for(let b=7;b<=20;b++)el('book').add(new Option('剑 '+b,b));for(let t=1;t<=4;t++)el('test').add(new Option('Test '+t,t));for(const [key,label] of Object.entries(skills))el('skill').add(new Option(label,key));for(const id of ['book','test','skill','real'])el(id).onchange=renderExam;el('source').onchange=()=>{controlVisibility();renderExam();};controlVisibility();el('import-bundle').onclick=importBundle;populateReal();
  document.addEventListener('selectionchange',()=>{const s=window.getSelection();if(s?.rangeCount && el('text').contains(s.anchorNode)&&el('text').contains(s.focusNode))quote=s.toString().trim();});el('translate').onclick=translate;
- el('note').onclick=()=>{const text=prompt(quote?'给选中文字添加批注':'给这道题添加批注');if(text?.trim()){save({notes:[...progress().notes,{id:crypto.randomUUID(),quote,text:text.trim()}]});showNotes();}};
+ let quoted='';
+ el('note').onclick=()=>{quoted=quote;el('citation').textContent=quoted;el('notepad').hidden=false;el('note-body').value='';el('note-body').focus();};
+ el('cancel-note').onclick=()=>{el('notepad').hidden=true;};
+ el('notepad').onsubmit=e=>{e.preventDefault();const text=el('note-body').value.trim();if(!text)return;save({notes:[...progress().notes,{id:crypto.randomUUID(),quote:quoted,text}]});el('notepad').hidden=true;showNotes();status('批注已保存');};
+ el('mode').onchange=renderExam;setupMock(getOwner,getEntries,write);
  el('answer').oninput=()=>{save({answer:el('answer').value});el('count').textContent=countWords(el('answer').value)+' 词';};el('files').onchange=importFiles;
  el('template').onclick=()=>{const a=document.createElement('a');a.download='ielts-pack-template.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({items:[{book:7,test:1,skill:'reading',text:'Replace with your passage and questions.',translation:'填写译文',key:'填写参考答案'}]},null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
 }
