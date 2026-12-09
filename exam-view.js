@@ -44,7 +44,7 @@ async function speaking(ticket){const container=el('speaking'),id=scope();const 
  current.start();control.textContent='停止并保存录音';}catch{stream?.getTracks().forEach(t=>t.stop());status('无法录音，请检查麦克风权限或使用文字作答。');}finally{control.disabled=false;}});container.prepend(control);
 }
 function controlVisibility(){
- const real=el('source').value==='real_exam';el('cambridge-controls').hidden=real;el('real-wrap').hidden=!real;
+ const real=el('source').value==='real_exam';el('cambridge-controls').hidden=real;el('real-wrap').hidden=!real;if(el('bundle-wrap'))el('bundle-wrap').hidden=!real;
 }
 async function populateReal(selectId){
  const rows=await listRealExams();const select=el('real');select.replaceChildren();
@@ -73,7 +73,7 @@ export async function renderExam(){
   let row,label='',isReal=false;
   if(source==='real_exam'){
    const examId=el('real').value;
-   if(!examId){status('还没有导入实考真题：点「导入内置实考阅读真题（221 篇）」即可一次导入。');return;}
+   if(!examId){status('还没有导入实考真题：点上方的「导入内置实考阅读真题（221 篇）」按钮，一键导入。');return;}
    row=await getRow('items',`real/${examId}`);
    if(!row){status('该篇尚未导入。');return;}
    label=realExamLabel(row);isReal=true;
