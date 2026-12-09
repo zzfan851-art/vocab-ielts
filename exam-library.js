@@ -9,7 +9,8 @@ export const examples = {
 export function realExamLabel(row){
   const head=row.sourceLabel||'实考真题';
   const tail=String(row.title||'').replace(/（[^）]*实考[^）]*）$/,'').trim();
-  return tail?`${head} · ${tail}`:head;
+  const subject=skills[row.skill]||'阅读';
+  return tail?`${subject} · ${head} · ${tail}`:`${subject} · ${head}`;
 }
 export function validatePack(input,files=new Map()) {
   if(!Array.isArray(input.items)||!input.items.length)throw Error('题包必须包含非空 items 数组');
@@ -19,9 +20,10 @@ export function validatePack(input,files=new Map()) {
     if(x.source==='real_exam'){
       if(typeof x.examId!=='string'||!x.examId.trim())throw Error('实考真题需要 examId');
       if(typeof x.text!=='string'||!x.text.trim())throw Error('实考真题需要英文正文 text');
+      const skill=typeof x.skill==='string'&&Object.hasOwn(skills,x.skill)?x.skill:'reading';
       const id=`real/${x.examId.trim()}`;
       if(seen.has(id))throw Error(`题包有重复位置：${id}`);seen.add(id);
-      const row={id,source:'real_exam',examId:x.examId.trim(),skill:'reading',text:x.text,title:String(x.title||''),category:String(x.category||''),sourceLabel:String(x.sourceLabel||''),month:String(x.month||''),testNo:Number.isInteger(x.testNo)?x.testNo:null,passage:Number.isInteger(x.passage)?x.passage:null};
+      const row={id,source:'real_exam',examId:x.examId.trim(),skill,text:x.text,title:String(x.title||''),category:String(x.category||''),sourceLabel:String(x.sourceLabel||''),month:String(x.month||''),testNo:Number.isInteger(x.testNo)?x.testNo:null,passage:Number.isInteger(x.passage)?x.passage:null};
       for(const key of ['questions','key'])if(x[key]!==undefined){if(typeof x[key]!=='string')throw Error(`${key} 应为文本`);row[key]=x[key];}
       return row;
     }
