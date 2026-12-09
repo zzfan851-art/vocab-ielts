@@ -251,6 +251,17 @@ function speak(word){
   u.rate=.92;u.pitch=1;
   speechSynthesis.speak(u);
 }
+function speakText(text,rate=.92,onend){
+  if(!("speechSynthesis"in window))return false;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  const voice=bestEnglishVoice();
+  if(voice){u.voice=voice;u.lang=voice.lang;}else{u.lang="en-GB";}
+  u.rate=rate;u.pitch=1;
+  if(typeof onend==="function")u.onend=onend;
+  speechSynthesis.speak(u);
+  return true;
+}
 function populateVoiceSelect(){
   const select=document.querySelector("#voice-select");if(!select)return;
   const voices=englishVoices();
@@ -713,6 +724,8 @@ function init(){
   window.addEventListener("online",()=>{flush(supabaseClient);if(!supabaseClient&&hasCloudConfig())startCloud();else if(currentUser)syncFromCloud();});
   window.addEventListener("offline",()=>{if(currentUser)setSyncStatus("当前离线 · 学习记录已保存在本机","muted");});
   setupInstallPrompt();
+  window.__vocabSpeak=speakText;
+  window.__vocabStopSpeech=()=>{try{speechSynthesis.cancel();}catch{}};
   populateVoiceSelect();
   if("speechSynthesis" in window) speechSynthesis.onvoiceschanged=populateVoiceSelect;
   // 词库包按需加载：首屏先渲染，空闲时预取；打开单词库/复习时若未就绪会等待加载完成。

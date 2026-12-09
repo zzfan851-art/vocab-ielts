@@ -193,11 +193,11 @@
           <label>来源<select id="ex-source"><option value="cambridge">剑桥真题</option><option value="real_exam">实考真题</option></select></label>
           <span id="ex-cambridge-controls" class="exam-controls-inline"><label>材料<select id="ex-book"><option value="demo">原创体验</option></select></label><label>套题<select id="ex-test"></select></label><label>科目<select id="ex-skill"></select></label></span>
           <label id="ex-real-wrap" hidden>篇目<select id="ex-real"></select></label>
-          <span id="ex-bundle-wrap" hidden><button id="ex-import-bundle" class="text-button">导入内置实考阅读真题（221 篇）</button></span>
+          <span id="ex-bundle-wrap" hidden><button id="ex-import-bundle" class="text-button">导入内置实考真题（阅读 221 + 听力 51 + 写作 80）</button></span>
         </div>
         <details class="exam-import"><summary>导入自己的材料</summary><p>结构化题包可批量导入。选择一个 JSON 清单及其引用的全部音频、PDF，材料保存在本机。也可选好册号、套题和科目后，直接导入 TXT、PDF 或音频。</p><button id="ex-template" class="text-button">下载题包模板</button> <input type="file" multiple id="ex-files" accept=".json,.txt,.pdf,audio/*"></details>
-        <p id="ex-status" role="status"></p><article id="ex-content" class="metric-card exam-card"><h2 id="ex-title"></h2><div id="ex-media"></div><div id="ex-text" tabindex="0"></div>
-        <div id="ex-questions" hidden></div>
+        <p id="ex-status" role="status"></p><article id="ex-content" class="metric-card exam-card"><h2 id="ex-title"></h2><img id="ex-image" class="exam-image" alt="" hidden><div id="ex-media"></div><div id="ex-tts" hidden></div><div id="ex-text" tabindex="0"></div>
+        <div id="ex-questions" hidden></div><details id="ex-transcript" hidden><summary>显示听力原文</summary><p></p></details>
         <div id="ex-actions"><button class="secondary-button" id="ex-translate">查看译文</button> <button class="secondary-button" id="ex-note">添加批注</button></div><div id="ex-translation" aria-live="polite"></div><form id="ex-notepad" hidden><label for="ex-note-body">批注内容</label><blockquote id="ex-citation"></blockquote><textarea id="ex-note-body" required rows="3"></textarea><button class="secondary-button" type="submit">保存批注</button> <button class="text-button" type="button" id="ex-cancel-note">取消</button></form><div id="ex-notes"></div>
         <label for="ex-answer" id="ex-prompt">我的作答</label><textarea id="ex-answer" rows="5"></textarea><small id="ex-count"></small><div id="ex-speaking"></div><details id="ex-key"><summary>核对参考答案</summary><p></p></details></article></div></section>
       <section class="view" id="view-stats">

@@ -53,22 +53,54 @@ async function populateReal(selectId){
  if(selectId)select.value=selectId;
  return rows.length;
 }
+function splitTranscript(text){
+  const t=String(text||'').trim();
+  if(!t)return [];
+  let raw=t.split(/(?=(?:PART|Part|SECTION|Section)\s+(?:one|two|three|four)\b)/gi).map(x=>x.trim()).filter(Boolean);
+  if(raw.length<2)raw=t.split(/(?=(?:PART|Part|SECTION|Section)\s*[1-4]\b)/g).map(x=>x.trim()).filter(Boolean);
+  if(raw.length<2)raw=[t];
+  if(raw.length>1&&raw[0].length<200){raw[1]=raw[0]+'\n'+raw[1];raw.shift();}
+  while(raw.length>4){raw[3]=raw[3]+'\n'+raw[4];raw.splice(4,1);}
+  while(raw.length<4){
+    let idx=raw.findIndex(seg=>seg.length>900);
+    if(idx<0)break;
+    const seg=raw[idx];
+    const mid=Math.floor(seg.length/2);
+    let cut=seg.indexOf('. ',mid);
+    if(cut<0)cut=seg.lastIndexOf('. ',mid);
+    if(cut<200)break;
+    raw.splice(idx,1,seg.slice(0,cut+1).trim(),seg.slice(cut+1).trim());
+  }
+  return raw.length?raw:[t];
+}
+function renderListening(row){
+  const box=el('tts');box.hidden=false;box.replaceChildren();
+  const segs=splitTranscript(row.transcript);
+  const stop=button('停止播放',()=>{window.__vocabStopSpeech&&window.__vocabStopSpeech();status('已停止');});
+  box.append(stop);
+  segs.forEach((seg,idx)=>{const label=segs.length===4?`播放 Part ${idx+1}`:(segs.length>1?`播放第 ${idx+1} 段`:'播放全文');const b=button(label,()=>{if(!window.__vocabSpeak){status('此浏览器不支持朗读');return;}b.textContent='播放中…';window.__vocabSpeak(seg.text,0.95,()=>{b.textContent=label;});});box.append(b);});
+  const tb=el('transcript');tb.hidden=false;tb.open=false;const p=tb.querySelector('p');if(p)p.textContent=row.transcript;
+}
 async function importBundle(){
  try{
   status('正在读取内置题包…');
-  const src=new URL('./exam-bundles/real-exam-reading.json',document.baseURI);src.searchParams.set('v',Date.now());const res=await fetch(src);
-  if(!res.ok)throw Error('找不到内置题包文件（exam-bundles/real-exam-reading.json）');
-  const rows=validatePack(await res.json());
+  const rows=[];
+  for(const name of ['real-exam-reading.json','real-exam-listening.json','real-exam-writing.json']){
+    const src=new URL('./exam-bundles/'+name,document.baseURI);src.searchParams.set('v',Date.now());
+    const res=await fetch(src);
+    if(!res.ok)throw Error('找不到内置题包文件：'+name);
+    rows.push(...validatePack(await res.json()));
+  }
   await storeRows('items',rows);
   el('source').value='real_exam';controlVisibility();
   await populateReal();
   await renderExam();
-  status(`已导入 ${rows.length} 篇实考阅读真题`);
+  status(`已导入 ${rows.length} 篇实考真题（阅读 / 听力 / 写作）`);
  }catch(e){status('内置题包导入失败：'+e.message);}
 }
 export async function renderExam(){
  leaveExam();const mock=el('mode').value==='mock';el('mock').hidden=!mock;el('practice').hidden=mock;if(mock){renderMock();return;}const ticket=version,source=el('source').value,{book,test,skill}=selected();
- el('content').hidden=true;el('translation').replaceChildren();el('media').replaceChildren();el('speaking').replaceChildren();el('questions').hidden=true;el('questions').textContent='';status('');
+ el('content').hidden=true;el('translation').replaceChildren();el('media').replaceChildren();el('speaking').replaceChildren();el('questions').hidden=true;el('questions').textContent='';el('image').hidden=true;el('image').removeAttribute('src');el('tts').replaceChildren();el('tts').hidden=true;el('transcript').hidden=true;el('transcript').open=false;status('');
  try{
   let row,label='',isReal=false;
   if(source==='real_exam'){
@@ -85,6 +117,8 @@ export async function renderExam(){
   }
   if(ticket!==version)return;
   item=row;el('content').hidden=false;el('title').textContent=label;el('text').textContent=row.text;
+  if(row.image){el('image').src=row.image;el('image').hidden=false;}
+  if(row.skill==='listening')renderListening(row);
   if(row.questions){el('questions').hidden=false;el('questions').textContent=row.questions;}
   if(row.audio){const a=document.createElement('audio');a.controls=true;a.src=objectUrl(row.audio);el('media').append(a);}else if(row.script){el('media').append(button('朗读练习材料',()=>{if(!window.speechSynthesis){status('此浏览器不支持朗读');return;}speechSynthesis.cancel();const voice=new SpeechSynthesisUtterance(row.script);voice.lang='en-GB';speechSynthesis.speak(voice);}));}
   if(row.pdf){const a=document.createElement('a');a.href=objectUrl(row.pdf);a.target='_blank';a.rel='noopener';a.textContent='打开原卷 PDF';el('media').append(a);}
