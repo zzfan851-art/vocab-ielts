@@ -58,6 +58,41 @@ npm run preview
 3. Android：使用 Chrome 打开网站 → 安装应用 / 添加到主屏幕。
 4. 应用启动后可离线打开已缓存的应用界面；首次加载和云同步仍需要网络。
 
+
+## 版本更新流程（域名上线后）
+
+日常更新只需要一条命令（改完代码、准备发新版时）：
+
+```bash
+# 自动 patch +1（0.9.2 -> 0.9.3），也可以显式指定版本号
+npm run release -- 0.9.3 "这次更新了什么"
+# 只想看会改哪些文件、不实际发版：
+npm run release:dry -- 0.9.3 "试运行"
+```
+
+脚本会自动完成：版本号同步（package.json / sw.js / 部署脚本 / 文档）→ 跑测试 → 构建 → 生成
+`Vocab-IELTS-<版本>-EdgeOne.zip` 和 `-Source.zip`。
+
+然后：
+
+1. EdgeOne Makers → 项目 `ielts` → 构建部署 → 新建部署（**生产**环境）→ 上传新的 `-EdgeOne.zip`；
+2. 打开正式域名刷新一次，确认页面正常（PWA 的 Service Worker 缓存带版本哈希，会自动换新）；
+3. 需要回滚时：EdgeOne 部署列表回退到上一个部署；本地也保留着历史 zip。
+
+> 如果这次改动了数据库结构：先在 Supabase SQL Editor 执行对应的 `*.sql`（或在 `ops-autopilot` 里用 PAT 执行），再发版。
+
+可选（更省事）：把仓库接到 GitHub，EdgeOne Makers 关联该仓库后，push 即可自动构建部署，连上传都省掉。
+
+### 域名首次上线（只做一次）
+
+1. ICP 备案通过后，在 EdgeOne Makers「域名管理」添加 `ielts.games`，按提示到腾讯云 DNS 添加 CNAME；
+2. EdgeOne 自动签发 HTTPS 证书，确认 `https://ielts.games` 可访问；
+3. 修改 `ops-autopilot/.env`：`WATCH_SITE=1`，然后重启值守服务：
+   `launchctl kickstart -k gui/$(id -u)/com.vocabielts.ops`
+   （服务会在站点可访问时**自动开启邮箱验证**）
+4. 在网站页脚加上 ICP 备案号（链接到 beian.miit.gov.cn），这是合规要求；
+5. 到 Supabase → Authentication → URL Configuration 确认 Site URL / Redirect URLs 是 `https://ielts.games`（迁移时已写入）。
+
 ## Supabase 云端同步配置
 
 1. 项目已创建 Supabase 项目，并在 `supabase-config.js` 中填入公开的 Project URL 与 anon/publishable key。

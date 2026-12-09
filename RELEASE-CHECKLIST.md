@@ -36,5 +36,11 @@
 - [ ] Verify the daily quiz unlock rule on a real phone (goal + real 10-minute foreground session)
 - [ ] Review the vocabulary entries and add the next batches toward 5,000
 
+## 正式域名上线后
+- [ ] ICP 备案通过，EdgeOne 绑定 `ielts.games` 并签发 HTTPS 证书
+- [ ] `ops-autopilot/.env` 设置 `WATCH_SITE=1` 并重启值守服务（自动开启邮箱验证）
+- [ ] 网站页脚展示 ICP 备案号并链接 beian.miit.gov.cn
+- [ ] 真机走一遍注册/登录/同步/离线安装
+
 ## Release boundary
 This package is a PWA beta candidate. It is not yet a signed native iOS/Android binary and has not been submitted to App Store or Google Play.
