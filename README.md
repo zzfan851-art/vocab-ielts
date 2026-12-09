@@ -1,4 +1,4 @@
-# Vocab IELTS 0.9.1 — 雅思词汇学习 PWA
+# Vocab IELTS 0.9.2 — 雅思词汇学习 PWA
 
 部署到 EdgeOne 前请阅读 [先读我：保留现有云同步设置](./先读我-EdgeOne%20部署.md)。
 
