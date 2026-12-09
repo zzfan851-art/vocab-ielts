@@ -2,3 +2,12 @@ node_modules/
 dist/
 .DS_Store
 *.zip
+
+# ops-autopilot secrets & runtime
+ops-autopilot/.env
+ops-autopilot/.env.*
+ops-autopilot/ops-state.json
+ops-autopilot/opsstatus.json
+ops-autopilot/OPS-STATUS.md
+ops-autopilot/backups/
+ops-autopilot/logs/
