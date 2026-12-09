@@ -163,3 +163,5 @@ body { text-wrap:pretty; }
 .exam-controls-inline{display:flex;flex-wrap:wrap;gap:1rem}#ex-cambridge-controls[hidden],#ex-real-wrap[hidden]{display:none}#ex-questions{white-space:pre-wrap;line-height:1.75;overflow-wrap:anywhere;border-top:1px solid var(--line);padding-top:1rem}
 #ex-mock{display:grid;gap:1rem}#ex-mock[hidden],#ex-practice[hidden],#ex-notepad[hidden]{display:none}#ex-mock label,#ex-notepad label{display:grid;gap:.4rem;margin:.65rem 0}#ex-mock :is(input,select,textarea),#ex-notepad textarea,#ex-translation select{font:inherit;padding:.65rem;max-width:100%;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--text)}#ex-mock pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-family:inherit}#ex-notepad textarea{width:100%}#ex-translation a{display:inline-block;padding:.7rem 0}#ex-mock>button{justify-self:start}
 #ex-bundle-wrap{display:inline-flex;align-items:center}#ex-bundle-wrap[hidden]{display:none}
+.library-attribution{margin:1.2rem 0 0;font-size:.78rem;line-height:1.7;color:var(--muted)}
+.library-attribution a{color:var(--blue)}

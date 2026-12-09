@@ -150,7 +150,7 @@
         <div class="library-toolbar">
           <label class="search-box"><span>⌕</span><input id="search-input" type="search" aria-label="搜索词库" placeholder="搜索英文、中文或主题…" autocomplete="off"></label>
           <select id="category-filter" aria-label="按主题筛选">
-            <option value="all">全部主题</option><option value="environment">环境</option><option value="education">教育</option><option value="society">社会</option><option value="technology">科技</option><option value="health">健康</option><option value="economy">经济</option><option value="school">高中词汇</option><option value="school_core">高中核心</option><option value="school_cog">高中认知</option><option value="school_basic">高中基础</option>
+            <option value="all">全部主题</option><option value="environment">环境</option><option value="education">教育</option><option value="society">社会</option><option value="technology">科技</option><option value="health">健康</option><option value="economy">经济</option><option value="school">高中词汇</option><option value="school_core">高中核心</option><option value="school_cog">高中认知</option><option value="school_basic">高中基础</option><option value="ielts_basic">雅思基础</option><option value="ielts_core">雅思核心</option><option value="ielts_advanced">雅思进阶</option>
           </select>
           <select id="status-filter" aria-label="按掌握状态筛选">
             <option value="all">全部状态</option><option value="new">未学习</option><option value="learning">学习中</option><option value="mastered">已掌握</option><option value="saved">我的收藏</option>
@@ -166,6 +166,7 @@
           <span id="library-page" role="status" aria-live="polite"></span>
           <button type="button" class="secondary-button" id="library-next">下一页</button>
         </nav>
+        <p class="library-attribution">雅思词库数据来自 <a href="https://github.com/designfuchen/word-atlas" target="_blank" rel="noopener">Word Atlas contributors</a>（CC BY 4.0，已整理与改编）；高中词库整理自《高中英语词汇词根+联想记忆法》。</p>
       </section>
 
       <section class="view" id="view-review">
@@ -259,7 +260,7 @@
         <label>中文释义 <input id="edit-meaning" type="text" placeholder="例如：韧性；恢复力"></label>
         <label>音标（选填） <input id="edit-phonetic" type="text" placeholder="/rɪˈzɪliəns/"></label>
         <label>词性 <select id="edit-type"><option value="noun">名词 noun</option><option value="verb">动词 verb</option><option value="adjective">形容词 adjective</option><option value="adverb">副词 adverb</option><option value="phrase">短语 phrase</option></select></label>
-        <label>主题 <select id="edit-category"><option value="environment">环境</option><option value="education">教育</option><option value="society">社会</option><option value="technology">科技</option><option value="health">健康</option><option value="economy">经济</option><option value="school">高中词汇</option><option value="school_core">高中核心</option><option value="school_cog">高中认知</option><option value="school_basic">高中基础</option></select></label>
+        <label>主题 <select id="edit-category"><option value="environment">环境</option><option value="education">教育</option><option value="society">社会</option><option value="technology">科技</option><option value="health">健康</option><option value="economy">经济</option><option value="school">高中词汇</option><option value="school_core">高中核心</option><option value="school_cog">高中认知</option><option value="school_basic">高中基础</option><option value="ielts_basic">雅思基础</option><option value="ielts_core">雅思核心</option><option value="ielts_advanced">雅思进阶</option></select></label>
         <label>难度 <select id="edit-difficulty"><option value="beginner">入门</option><option value="intermediate" selected>进阶</option><option value="advanced">高阶</option></select></label>
         <label class="editor-full">英文例句（选填） <textarea id="edit-example" rows="3" placeholder="Write an example sentence using this word."></textarea></label>
       </div>
