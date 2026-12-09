@@ -425,10 +425,10 @@ async function syncToCloud(){
 function authErrorMessage(error){
   const raw=String(error?.message||"").toLowerCase(),code=String(error?.code||"");
   if(code==="over_email_send_rate_limit"||raw.includes("rate limit"))return "注册邮件发送太频繁，请稍后再试；管理员可关闭邮箱验证或配置独立邮件服务";
-  if(raw.includes("already registered")||raw.includes("user already"))return "该邮箱已注册，请直接登录";
+  if(raw.includes("already registered")||raw.includes("user already"))return "该邮箱已注册，请直接登录；若提示邮箱未验证，请联系管理员确认账号";
   if(raw.includes("invalid email"))return "邮箱格式不正确";
   if(raw.includes("password"))return "密码不符合要求（至少 6 位）";
-  if(raw.includes("email not confirmed"))return "邮箱还未完成验证，请在邮箱中点击验证链接";
+  if(raw.includes("email not confirmed"))return "邮箱还未完成验证，请在邮箱中点击验证链接；若收不到邮件，请联系管理员确认账号";
   if(raw.includes("invalid login credentials"))return "邮箱或密码不正确";
   if(raw.includes("signups not allowed")||raw.includes("signup is disabled"))return "当前暂未开放注册";
   return error?.message||"服务暂时不可用，请稍后重试";
