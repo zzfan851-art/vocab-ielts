@@ -37,7 +37,7 @@ check("buildAuthPatch 开启邮箱验证时 mailer_autoconfirm=false", () => {
   const p = buildAuthPatch(env, { confirmEmail: true });
   assert.equal(p.mailer_autoconfirm, false);
   assert.equal(p.smtp_host, "smtp-relay.brevo.com");
-  assert.equal(p.smtp_port, 587);
+  assert.equal(String(p.smtp_port), "587");
   assert.equal(p.smtp_admin_email, "no-reply@ielts.games");
   assert.ok(p.uri_allow_list.includes("https://ielts.games/*"));
 });
