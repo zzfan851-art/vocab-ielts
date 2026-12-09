@@ -1,3 +1,4 @@
+import {setupExams, renderExam, leaveExam} from "./exam-view.js";
 import {record, flush, showOperations} from "./operations.js";
 import {createClock, minimumMs, quizPool} from "./study-session.js";
 import "./supabase-config.js";
@@ -70,12 +71,13 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":
 function difficultyOf(w){return Object.prototype.hasOwnProperty.call(DIFFICULTY_LABEL,w.difficulty)?w.difficulty:"intermediate";}
 function difficultyText(w){return DIFFICULTY_LABEL[difficultyOf(w)]||"进阶";}
 function setView(view){
+  if(currentView==="exam" && view!=="exam")leaveExam();
   currentView=view;$$(".view").forEach(el=>el.classList.toggle("active",el.id===`view-${view}`));
   $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
-  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计"};$("#crumb-current").textContent=names[view];
+  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",exam:"听说读写"};$("#crumb-current").textContent=names[view];
   renderCurrentView(); window.scrollTo(0,0);
 }
-const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats};
+const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,exam:renderExam};
 function renderCurrentView(){
   renderers[currentView]?.();
   if(currentView!=="home"&&currentView!=="review") updateReviewBadge();
@@ -394,6 +396,8 @@ function mergeCloudData(local,remote){
   for(const [day,quiz] of Object.entries(local.quizzes||{})){
     if(!merged.quizzes[day] || quiz.answers.length>=merged.quizzes[day].answers.length)merged.quizzes[day]=quiz;
   }
+  merged.examEntries={...remote.examEntries};
+  for(const [id,item] of Object.entries(local.examEntries||{})){if(!merged.examEntries[id]||item.updatedAt>=merged.examEntries[id].updatedAt)merged.examEntries[id]=item;}
   return merged;
 }
 async function syncFromCloud(){
@@ -563,6 +567,7 @@ function setupStudyTracking(){
 }
 
 function init(){
+  setupExams(()=>currentUser?.id||"guest",()=>data.examEntries||{},(id,entry)=>{data.examEntries??={};data.examEntries[id]=entry;saveData();});
   setupStudyTracking();
   $("#ops-open").classList.toggle("hidden",new URLSearchParams(location.search).get("ops")!=="1");
   for(const id of ["ops-open","ops-refresh"])$("#"+id).onclick=()=>showOperations(supabaseClient);

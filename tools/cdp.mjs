@@ -82,6 +82,17 @@ async function setFile(target, selector, filePath) {
   }
 }
 
+async function handleDialog(target, accept = true) {
+  const { ws, send } = await connect(target.webSocketDebuggerUrl);
+  try {
+    await send("Page.enable", {});
+    await send("Page.handleJavaScriptDialog", { accept });
+    return "dialog handled";
+  } finally {
+    ws.close();
+  }
+}
+
 async function mouseAt(target, x, y) {
   const { ws, send } = await connect(target.webSocketDebuggerUrl);
   try {
@@ -120,7 +131,9 @@ if (!matched.length) {
   process.exit(1);
 }
 const target = matched[0];
-if (cmd === "mouseAt") {
+if (cmd === "dialog") {
+  console.log(await handleDialog(target, true));
+} else if (cmd === "mouseAt") {
   console.log(await mouseAt(target, Number(args[0]), Number(args[1])));
 } else if (cmd === "evalfile") {
   const value = await evaluateFile(target, args[0]);
