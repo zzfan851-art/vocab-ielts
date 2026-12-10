@@ -56,6 +56,71 @@ function reviewWriting(box,a){
  writing.forEach((prompt,i)=>{form.append(node('h3',`Task ${i+1}`),node('pre',prompt),node('pre',a.answers[i]||'（未作答）'));for(const criterion of criteria){const label=node('label',criterion);const select=node('select');select.required=true;select.add(new Option('请选择',''));for(let n=0;n<=9;n++)select.add(new Option(n,n));select.value=a.marks?.[marks.length]??'';marks.push(select);label.append(select);form.append(label);}});
  const submit=node('button','计算写作估分');submit.className='secondary-button';form.append(submit);form.onsubmit=e=>{e.preventDefault();const grades=marks.map(s=>s.value===''?null:Number(s.value));const band=writingScore(grades);if(band===null)return;save({marks:grades,band});renderMock();};box.append(form);
 }
+function compactHistory(history){
+ return history.slice(0,10).map((h,i)=>i<3?h:{at:h.at,subject:h.subject,band:h.band,raw:h.raw,total:h.total,wrong:h.wrong});
+}
+function allHistory(){
+ const out=[];
+ for(const subj of ['listening','reading','writing']){
+  const entry=entries()[`${owner()}:mock-v1/${subj}`];
+  for(const h of entry?.history||[])out.push({...h,subject:subj});
+ }
+ return out.sort((x,y)=>y.at-x.at);
+}
+function closeHistoryModal(){
+ document.querySelectorAll('.mock-history-modal').forEach(el=>el.remove());
+}
+function openHistoryModal(record){
+ closeHistoryModal();
+ const wrap=node('div');wrap.className='mock-history-modal';
+ const panel=node('div');panel.className='mock-history-panel';
+ const head=node('div');head.className='mock-history-head';
+ head.append(node('h3',`${subjects[record.subject]||record.subject} · ${new Date(record.at).toLocaleString('zh-CN')}`));
+ const close=action('关闭',closeHistoryModal);head.append(close);panel.append(head);
+ panel.append(node('p',`Band ${Number(record.band).toFixed(1)} · 答对 ${record.raw??'-'}/${record.total??'-'} · 错 ${record.wrong??'-'} 题`));
+ if(record.byPart?.length){
+  panel.append(node('h4','分篇/分段正确率'));
+  const t=node('table');t.className='analysis-table';
+  const tr=node('tr');['部分','答对/总','正确率'].forEach(x=>tr.append(node('th',x)));t.append(tr);
+  record.byPart.forEach(p=>{const rate=p.total?Math.round(p.correct/p.total*100):0;const row=node('tr');row.append(node('td',`${record.subject==='reading'?'Passage':'Part'} · ${p.title}`),node('td',`${p.correct}/${p.total}`),node('td',`${rate}%`));t.append(row);});
+  panel.append(t);
+ }
+ if(record.byType?.length){
+  panel.append(node('h4','题型正确率'));
+  const t=node('table');t.className='analysis-table';
+  const tr=node('tr');['题型','错/总','正确率'].forEach(x=>tr.append(node('th',x)));t.append(tr);
+  record.byType.forEach(p=>{const tr2=node('tr');tr2.append(node('td',p.label),node('td',`${p.wrong}/${p.total}`),node('td',`${100-Math.round(p.wrong/p.total*100)}%`));t.append(tr2);});
+  panel.append(t);
+ }
+ if(record.wrongItems?.length){
+  const d=node('details');d.append(node('summary',`错题解析（${record.wrongItems.length} 题）`));
+  record.wrongItems.forEach(w=>{const sec=node('div');sec.className='wrong-item';sec.append(node('strong',`第 ${w.index} 题`));if(w.prompt)line(sec,`题目：${w.prompt}`);line(sec,`你的答案：${w.answer||'（空）'}　正确答案：${w.key}${w.keyText?`（${w.key.split('|')[0]}. ${w.keyText}）`:''}`);sec.append(node('small',`错因：${w.reason}`));if(w.evidence)line(sec,`${w.evidenceLabel||'原文定位'}：${w.evidence}`);d.append(sec);});
+  panel.append(d);
+ }else{
+  line(panel,'这次模考没有保存详细错题（旧版本记录），只保留成绩汇总。');
+ }
+ wrap.append(panel);
+ wrap.onclick=(e)=>{if(e.target===wrap)closeHistoryModal();};
+ document.body.append(wrap);
+}
+function renderRecentHistory(box){
+ const history=allHistory().slice(0,3);
+ if(!history.length)return;
+ const card=node('section');card.className='metric-card';
+ card.append(node('h3','最近 3 次模考分析'));
+ history.forEach(h=>{
+  const item=node('div');item.className='history-item';
+  item.append(node('strong',`${subjects[h.subject]||h.subject} · Band ${Number(h.band).toFixed(1)} · 答对 ${h.raw??'-'}/${h.total??'-'} · 错 ${h.wrong??'-'}`));
+  if(h.byPart?.length){const best=h.byPart.map(p=>`${p.correct}/${p.total}`).join(' · ');line(item,`分篇：${best}`);}
+  if(h.byType?.length){const weak=h.byType.filter(t=>t.wrong>0).slice(0,2).map(t=>`${t.label} ${t.wrong}/${t.total}`);if(weak.length)line(item,`弱项：${weak.join('、')}`);}
+  const ops=node('div');ops.className='history-ops';
+  ops.append(action('查看分析',()=>openHistoryModal(h)));
+  ops.append(action('重做这套题',()=>{if(!window.confirm('重置该科目的本次作答并重新开始？历史成绩会保留。'))return;subject=h.subject;const k2=`${owner()}:mock-v1/${subject}`;commit(k2,{...(entries()[k2]||{}),end:Date.now()+(subject==='writing'?60:subject==='reading'?60:30)*60000,answers:[],done:false,marks:null,band:null,played:[]});renderMock();}));
+  item.append(ops);
+  card.append(item);
+ });
+ box.append(card);
+}
 function renderHistory(box,history){
  if(!history||!history.length)return;
  const details=node('details');details.append(node('summary',`最近模考记录（${history.length} 次）`));
@@ -110,10 +175,12 @@ function renderObjectiveReport(box,subject,parts,keys,a,score){
  card.append(node('h4','怎么改：下一步建议'));
  const ul=node('ul');plan.forEach(p=>{const li=node('li');li.append(node('strong',p.title));li.append(node('div',p.detail));ul.append(li);});card.append(ul);
  box.append(card);
- const record={at:a.end,subject,band:score.band,raw:score.raw,total:keys.length,wrong:analysis.wrong.length};
+ const record={at:a.end,subject,band:score.band,raw:score.raw,total:keys.length,wrong:analysis.wrong.length,
+  byType:analysis.byType.map(t=>({label:t.label,wrong:t.wrong,total:t.total})),
+  byPart:analysis.byPart.map(p=>({title:String(p.title||'').slice(0,40),correct:p.correct,total:p.total})),
+  wrongItems:analysis.wrong.map(w=>({index:w.index,prompt:(w.prompt||'').slice(0,120),answer:(w.answer||'').slice(0,60),key:String(w.key||'').slice(0,80),reason:(w.reason||'').slice(0,90),evidence:(w.evidence||'').slice(0,180),evidenceLabel:w.evidenceLabel||'',keyText:(w.keyText||'').slice(0,140)}))};
  const history=[...(a.history||[])];
- if(!history.some(h=>h.at===record.at)){history.unshift(record);save({history:history.slice(0,10)});}
- if(history.length){card.append(node('h4','最近模考记录'));history.slice(0,8).forEach(h=>line(card,`${new Date(h.at).toLocaleDateString('zh-CN')} · ${subjects[h.subject]||h.subject} · Band ${Number(h.band).toFixed(1)} · 错 ${h.wrong}/${h.total}`));}
+ if(!history.some(h=>h.at===record.at)){history.unshift(record);save({history:compactHistory(history)});}
  return analysis;
 }
 function renderWritingReport(box,a){
@@ -126,22 +193,21 @@ function renderWritingReport(box,a){
   const record={at:a.end||Date.now(),subject:'writing',band:a.band,raw:null,total:null,wrong:null};
   const history=[...(a.history||[])];
   if(!history.some(h=>h.at===record.at)){history.unshift(record);save({history:history.slice(0,10)});}
-  if(history.length){card.append(node('h4','最近模考记录'));history.slice(0,8).forEach(h=>line(card,`${new Date(h.at).toLocaleDateString('zh-CN')} · 写作 · Band ${Number(h.band).toFixed(1)}`));}
  }
 }
 export async function renderMock(){
- stopMock();const ticket=revision,person=owner(),box=root();box.replaceChildren(node('h2','学术类单科模考'));
+ stopMock();closeHistoryModal();const ticket=revision,person=owner(),box=root();box.replaceChildren(node('h2','学术类单科模考'));
  const label=node('label','考试科目');const select=node('select');for(const [id,name] of Object.entries(subjects))select.add(new Option(name,id));select.value=subject;select.onchange=()=>{subject=select.value;renderMock();};label.append(select);box.append(label);
  const minutes=subject==='listening'?30:60;
  line(box,`${subjects[subject]} · ${minutes} 分钟 · ${subject==='writing'?'两项写作任务，建议分配 20 / 40 分钟':'40 题，每题 1 分'}。`);
  const a=attempt();
- if(!a){renderHistory(box,entries()[`${owner()}:mock-v1/${subject}`]?.history);
+ if(!a){renderRecentHistory(box);
  line(box,subject==='listening'?'原创模拟卷。四段英语合成录音，每段播放一次。每题填写一个英文单词或一个数字。':subject==='reading'?'从现有题库选取三篇组成一套练习卷。请按原文题号填写答案。':'原创模拟卷。交卷后对照官方描述分项评阅，计算单科估分。');box.append(action('开始考试',async e=>{e.currentTarget.disabled=true;try{await paper();if(revision!==ticket||owner()!==person)return;save({end:Date.now()+minutes*60000,answers:[],done:false,played:[]});renderMock();}catch{if(revision===ticket){renderMock();line(box,'试卷加载失败，请检查网络后重试。');}}}));return;}
  let parts;try{parts=await paper();}catch{if(ticket===revision)box.append(action('加载失败，重新读取',renderMock));return;}if(ticket!==revision||owner()!==person)return;
  const keys=parts.flatMap(p=>p.keys||[]);
  if(a.done){
- if(subject==='writing'){renderWritingReport(box,a);reviewWriting(box,a);}
- else{const score=objectiveScore(a.answers,keys,subject);renderObjectiveReport(box,subject,parts,keys,a,score);}
+ if(subject==='writing'){renderWritingReport(box,a);renderRecentHistory(box);reviewWriting(box,a);}
+ else{const score=objectiveScore(a.answers,keys,subject);renderObjectiveReport(box,subject,parts,keys,a,score);renderRecentHistory(box);}
  box.append(action('重新作答',()=>{if(!window.confirm('重新作答将替换本次模考记录，继续吗？'))return;save({end:Date.now()+minutes*60000,done:false,answers:[],marks:null,band:null,played:[]});renderMock();}));return;}
  const clock=node('strong');box.append(clock);
  const finish=()=>{if(person!==owner()||revision!==ticket)return;save({done:true});renderMock();};
@@ -164,4 +230,5 @@ export async function renderMock(){
  p.prompts.forEach(prompt=>{const i=index++;const label=node('label',subject==='writing'?prompt:`${i+1}. ${prompt}`);const input=node(subject==='writing'?'textarea':'input');input.value=a.answers[i]||'';label.append(input);group.append(label);const counter=node('small');if(subject==='writing'){input.rows=10;group.append(counter);counter.textContent=`${countWords(input.value)} 词`;}
  input.oninput=()=>{if(person!==owner()||ticket!==revision)return;if(Date.now()>=a.end){finish();return;}const answers=[...attempt().answers];answers[i]=input.value;save({answers});counter.textContent=`${countWords(input.value)} 词`;};});box.append(group);});
  const submit=action('交卷',()=>{submit.hidden=true;const confirm=action('确认交卷',finish);const cancel=action('继续作答',()=>{confirm.remove();cancel.remove();submit.hidden=false;});box.append(confirm,cancel);});box.append(submit);
+ renderRecentHistory(box);
 }
