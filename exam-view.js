@@ -47,10 +47,14 @@ function controlVisibility(){
  const real=el('source').value==='real_exam';el('cambridge-controls').hidden=real;el('real-wrap').hidden=!real;if(el('bundle-wrap'))el('bundle-wrap').hidden=!real;
 }
 async function populateReal(selectId){
- const rows=await listRealExams();const select=el('real');select.replaceChildren();
+ const rows=await listRealExams();
+ const skill=el('skill').value;
+ const filtered=rows.filter(r=>!skill||r.skill===skill||r.skill===undefined);
+ const select=el('real');select.replaceChildren();
  if(!rows.length){select.add(new Option('（尚未导入，点下方按钮导入）',''));return 0;}
- for(const row of rows)select.add(new Option(realExamLabel(row),row.examId));
- if(selectId)select.value=selectId;
+ if(!filtered.length){select.add(new Option('（该科目暂无实考真题，试试其他科目）',''));return rows.length;}
+ for(const row of filtered)select.add(new Option(realExamLabel(row),row.examId));
+ if(selectId){const hit=filtered.find(r=>r.examId===selectId);if(hit)select.value=selectId;}
  return rows.length;
 }
 function splitTranscript(text){
@@ -104,7 +108,7 @@ function createListenAudio(url,rate){
   const open=document.createElement("a");open.href=url;open.target="_blank";open.rel="noopener";open.className="text-button";open.textContent="在浏览器打开音频";
   ops.append(retry,open);
   audio.onloadedmetadata=()=>{if(Number.isFinite(audio.duration))meta.textContent=`时长约 ${Math.round(audio.duration/60)} 分钟 · 可调语速`;};
-  audio.onerror=()=>{meta.textContent="原声音频加载失败（网络受限或浏览器限制）：可用下方「朗读原文」或点「在浏览器打开音频」";};
+  audio.onerror=()=>{window.__diag?.('audio',row.audioUrl||'');meta.textContent="原声音频加载失败（网络受限或浏览器限制）：可用下方「朗读原文」或点「在浏览器打开音频」";};
   wrap.append(label,audio,meta,ops);
   return {wrap,audio};
 }
@@ -157,7 +161,7 @@ async function importBundle(){
  try{
   status('正在读取内置题包…');
   const rows=[];
-  for(const name of ['real-exam-reading.json','real-exam-listening.json','real-exam-writing.json']){
+  for(const name of ['real-exam-reading.json','real-exam-listening.json','real-exam-writing.json','real-exam-speaking.json']){
     const src=new URL('./exam-bundles/'+name,document.baseURI);src.searchParams.set('v',Date.now());
     const res=await fetch(src);
     if(!res.ok)throw Error('找不到内置题包文件：'+name);
@@ -167,12 +171,12 @@ async function importBundle(){
   el('source').value='real_exam';controlVisibility();
   await populateReal();
   await renderExam();
-  status(`已导入 ${rows.length} 篇实考真题（阅读 / 听力 / 写作）`);
- }catch(e){status('内置题包导入失败：'+e.message);}
+  status(`已导入 ${rows.length} 篇实考真题（阅读 ${rows.filter(r=>r.skill==='reading').length} / 听力 ${rows.filter(r=>r.skill==='listening').length} / 写作 ${rows.filter(r=>r.skill==='writing').length} / 口语 ${rows.filter(r=>r.skill==='speaking').length}）`);
+ }catch(e){window.__diag?.('import',e.message);status('内置题包导入失败：'+e.message);}
 }
 export async function renderExam(){
  leaveExam();const mock=el('mode').value==='mock';el('mock').hidden=!mock;el('practice').hidden=mock;if(mock){renderMock();return;}const ticket=version,source=el('source').value,{book,test,skill}=selected();
- el('content').hidden=true;el('translation').replaceChildren();el('media').replaceChildren();el('speaking').replaceChildren();el('questions').hidden=true;el('questions').textContent='';el('image').hidden=true;el('image').removeAttribute('src');el('tts').replaceChildren();el('tts').hidden=true;el('transcript').hidden=true;el('transcript').open=false;status('');
+ el('content').hidden=true;el('translation').replaceChildren();el('media').replaceChildren();el('speaking').replaceChildren();el('questions').hidden=true;el('questions').textContent='';el('image').hidden=true;el('image').removeAttribute('src');el('tts').replaceChildren();el('tts').hidden=true;el('transcript').hidden=true;el('transcript').open=false;if(el('note'))el('note').hidden=true;status('');
  try{
   let row,label='',isReal=false;
   if(source==='real_exam'){
@@ -190,8 +194,13 @@ export async function renderExam(){
   if(ticket!==version)return;
   item=row;el('content').hidden=false;el('title').textContent=label;el('text').textContent=row.text;
   if(row.image){el('image').src=row.image;el('image').hidden=false;}
+  if(el('note')){
+   if(row.skill==='writing'&&!row.image){el('note').hidden=false;el('note').textContent='提示：本题原站未提供 Task 1 图表，Task 1 仅可按题目描述练习；Task 2 可正常作答。';}
+   else if(row.skill==='speaking'){el('note').hidden=false;el('note').textContent='口语练习：按 Part 1 → Part 2（准备 1 分钟，作答 2 分钟）→ Part 3 顺序作答，可点下方「开始录音」保存本机录音。';}
+  }
   if(row.skill==='listening')renderListening(row);
   if(row.questions){el('questions').hidden=false;el('questions').textContent=row.questions;}
+  if(isReal&&row.skill==='speaking')await speaking(ticket);
   if(row.audio){const a=document.createElement('audio');a.controls=true;a.src=objectUrl(row.audio);el('media').append(a);}else if(row.script){el('media').append(button('朗读练习材料',()=>{if(!window.speechSynthesis){status('此浏览器不支持朗读');return;}speechSynthesis.cancel();const voice=new SpeechSynthesisUtterance(row.script);voice.lang='en-GB';speechSynthesis.speak(voice);}));}
   if(row.pdf){const a=document.createElement('a');a.href=objectUrl(row.pdf);a.target='_blank';a.rel='noopener';a.textContent='打开原卷 PDF';el('media').append(a);}
   el('answer').value=progress().answer;el('count').textContent=countWords(el('answer').value)+' 词';el('key').hidden=!row.key;el('key').open=false;el('key').querySelector('p').textContent=row.key||'';showNotes();if(!isReal&&skill==='speaking')await speaking(ticket);
@@ -204,7 +213,7 @@ async function importFiles(){const input=el('files'),files=[...input.files];if(!
  else{el('source').value='cambridge';controlVisibility();const first=rows[0];el('book').value=first.book;el('test').value=first.test;el('skill').value=first.skill;await renderExam();status(`已导入 ${rows.length} 个科目单元`);}
  }catch(e){status('导入失败：'+e.message);}finally{input.value='';input.disabled=false;}}
 export function setupExams(getOwner,getEntries,write){owner=getOwner;entries=getEntries;commit=write;
- for(let b=7;b<=20;b++)el('book').add(new Option('剑 '+b,b));for(let t=1;t<=4;t++)el('test').add(new Option('Test '+t,t));for(const [key,label] of Object.entries(skills))el('skill').add(new Option(label,key));for(const id of ['book','test','skill','real'])el(id).onchange=renderExam;el('source').onchange=()=>{controlVisibility();renderExam();};controlVisibility();el('import-bundle').onclick=importBundle;populateReal();
+ for(let b=7;b<=20;b++)el('book').add(new Option('剑 '+b,b));for(let t=1;t<=4;t++)el('test').add(new Option('Test '+t,t));for(const [key,label] of Object.entries(skills))el('skill').add(new Option(label,key));for(const id of ['book','test','skill','real'])el(id).onchange=()=>{if(id==='skill'&&el('source').value==='real_exam')populateReal().then(()=>renderExam());else renderExam();};el('source').onchange=()=>{controlVisibility();renderExam();};controlVisibility();el('import-bundle').onclick=importBundle;populateReal();
  document.addEventListener('selectionchange',()=>{const s=window.getSelection();if(s?.rangeCount && el('text').contains(s.anchorNode)&&el('text').contains(s.focusNode))quote=s.toString().trim();});el('translate').onclick=translate;
  let quoted='';
  el('note').onclick=()=>{quoted=quote;el('citation').textContent=quoted;el('notepad').hidden=false;el('note-body').value='';el('note-body').focus();};

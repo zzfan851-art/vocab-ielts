@@ -1,12 +1,18 @@
 const normalize = value => String(value ?? '').normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
+// 官方 Academic 换算表（40 题制）
 function thresholds(subject) {
-  return [0,1,2,3,4,5,6,8,10,13,subject==='reading'?15:16,18,23,26,30,32,35,37,39];
+  return subject === 'reading'
+    ? [0,1,2,3,4,5,6,8,10,13,15,19,23,27,30,33,35,37,39]
+    : [0,1,2,3,4,5,6,8,10,13,16,20,23,27,30,33,35,37,39];
 }
 export function objectiveScore(answers, keys, subject) {
-  if (keys.length !== 40) throw Error('单科试卷需要 40 道题');
-  const correct = keys.map((key,i) => key.split('|').some(option => normalize(option) === normalize(answers[i])));
+  const total = keys.length;
+  if (!total) throw Error('试卷没有答案');
+  const correct = keys.map((key,i) => String(key ?? '').split('|').some(option => normalize(option) === normalize(answers[i])));
   const raw = correct.filter(Boolean).length;
-  return {raw, correct, band:thresholds(subject).reduce((band,min,i)=>raw>=min?i/2:band,0)};
+  const scaledRaw = total === 40 ? raw : Math.round(raw * 40 / total);
+  const band = thresholds(subject).reduce((band,min,i)=>scaledRaw>=min?i/2:band,0);
+  return {raw, correct, band, total, scaledRaw, scaled: total !== 40};
 }
 export function rawForBand(subject, band) {
   const t = thresholds(subject);
@@ -14,9 +20,12 @@ export function rawForBand(subject, band) {
   return idx >= 0 && idx < t.length ? t[idx] : null;
 }
 export function bandGap(score, subject, target = 6) {
-  const need = rawForBand(subject, target);
-  if (need === null) return null;
-  return { target, need, current: score.raw, gap: Math.max(0, need - score.raw), reached: score.raw >= need };
+  const need40 = rawForBand(subject, target);
+  if (need40 === null) return null;
+  const total = score.total ?? 40;
+  const need = Math.round(need40 * total / 40);
+  const currentScaled = score.scaledRaw ?? score.raw;
+  return { target, need, current: score.raw, gap: Math.max(0, need - score.raw), reached: currentScaled >= need40 };
 }
 export function writingScore(marks){
   if(marks.length!==8 || marks.some(n=>!Number.isInteger(n)||n<0||n>9))return null;

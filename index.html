@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: https://cdn.ieltsactualtests.com; connect-src 'self' https://ggezeecxdzvzxsioylio.supabase.co wss://ggezeecxdzvzxsioylio.supabase.co https://cdn.ieltsactualtests.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; worker-src 'self' blob:;">
   <meta name="theme-color" content="#f5f5f7">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -193,7 +194,7 @@
           <label>来源<select id="ex-source"><option value="cambridge">剑桥真题</option><option value="real_exam">实考真题</option></select></label>
           <span id="ex-cambridge-controls" class="exam-controls-inline"><label>材料<select id="ex-book"><option value="demo">原创体验</option></select></label><label>套题<select id="ex-test"></select></label><label>科目<select id="ex-skill"></select></label></span>
           <label id="ex-real-wrap" hidden>篇目<select id="ex-real"></select></label>
-          <span id="ex-bundle-wrap" hidden><button id="ex-import-bundle" class="text-button">导入内置实考真题（阅读 221 + 听力 51 + 写作 80）</button></span>
+          <span id="ex-bundle-wrap" hidden><button id="ex-import-bundle" class="text-button">导入内置实考真题（阅读 221 + 听力 51 + 写作 80 + 口语 81）</button></span>
         </div>
         <details class="exam-import"><summary>导入自己的材料</summary><p>结构化题包可批量导入。选择一个 JSON 清单及其引用的全部音频、PDF，材料保存在本机。也可选好册号、套题和科目后，直接导入 TXT、PDF 或音频。</p><button id="ex-template" class="text-button">下载题包模板</button> <input type="file" multiple id="ex-files" accept=".json,.txt,.pdf,audio/*"></details>
         <p id="ex-status" role="status"></p><article id="ex-content" class="metric-card exam-card"><h2 id="ex-title"></h2><img id="ex-image" class="exam-image" alt="" hidden><div id="ex-media"></div><div id="ex-tts" hidden></div><div id="ex-text" tabindex="0"></div>
@@ -287,6 +288,7 @@
         <button class="primary-button" id="sync-now">立即同步</button><button class="secondary-button" id="account-logout">退出登录</button>
       </div>
       <div class="account-status" id="account-status">学习记录保存在当前设备。</div>
+      <div class="account-actions"><button class="secondary-button" id="copy-diagnostics">复制诊断信息</button></div>
     </section>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

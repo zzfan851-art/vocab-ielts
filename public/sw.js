@@ -1,7 +1,7 @@
 /* Only cache a complete app shell. Never save an EdgeOne error/preview page as the offline homepage. */
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = "vocab-ielts-scope:" + SCOPE.pathname + ":";
-const CACHE = PREFIX + "v0.17.3-app";
+const CACHE = PREFIX + "v0.18.0-app";
 const SHELL = new URL("./index.html", self.location.href).href;
 const STATIC = ["./manifest.webmanifest","./icon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./icons/apple-touch-icon.png"];
 const scope = SCOPE;
@@ -51,7 +51,19 @@ self.addEventListener("fetch", event => {
     })());
     return;
   }
-  if(!["script","style","image","manifest"].includes(request.destination))return;
+  const pathname=url.pathname;
+  if(/\/exam-bundles\/.*\.json$/.test(pathname)||/\/mock\/.*\.(m4a|mp3)$/.test(pathname)){
+    event.respondWith((async()=>{
+      const cache=await caches.open(CACHE);
+      const cached=await cache.match(request);
+      if(cached)return cached;
+      const response=await fetch(request);
+      if(response.ok){try{await cache.put(request,response.clone());}catch{}}
+      return response;
+    })());
+    return;
+  }
+  if(!["script","style","image","manifest","audio"].includes(request.destination))return;
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE);
     const cached=await cache.match(request);

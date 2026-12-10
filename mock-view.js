@@ -3,7 +3,9 @@ import {objectiveScore,writingScore,bandGap} from './mock-score.js';
 import {analyzeAttempt,buildStudyPlan,writingFeedback,TYPE_INFO} from './mock-analysis.js';
 import {countWords} from './exam-library.js';
 const subjects = {listening:'听力',reading:'阅读',writing:'写作'};
-const readingIds = ['p1-low-138','p2-low-65','p3-low-158'];
+const BUNDLES = {reading:'./exam-bundles/real-exam-reading.json', listening:'./exam-bundles/real-exam-listening.json', writing:'./exam-bundles/real-exam-writing.json'};
+const legacyReadingIds = ['p1-low-138','p2-low-65','p3-low-158'];
+let bundleCache = {};
 const writing = [
   'Task 1 · Write at least 150 words. The table shows how commuters in Brookton travelled to work in 2000 and 2020 (percentage of all journeys). Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\n\nMode                 2000       2020\nCar                     58%        41%\nPublic transport    25%        32%\nBicycle                  7%        18%\nWalking               10%          9%',
   'Task 2 · Write at least 250 words. Some people believe cities should make public transport free. Others believe the money would be better spent improving the quality of the service. Discuss both views and give your own opinion. Give reasons and include relevant examples.'
@@ -44,16 +46,92 @@ function parseQuestionDetail(text,count,startN){
  for(let i=0;i<count;i++){promptList.push(prompts[startN+i]||'');optionList.push(options[startN+i]||null);}
  return {prompts:promptList,options:optionList};
 }
-async function paper(){
+async function loadBundle(kind){
+ if(!bundleCache[kind]){
+  const res=await fetch(BUNDLES[kind]+'?v=mock',{cache:'no-cache'});
+  if(!res.ok)throw Error('题库加载失败');
+  bundleCache[kind]=(await res.json()).items;
+ }
+ return bundleCache[kind];
+}
+function randomN(list,n){
+ const copy=[...list];
+ for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}
+ return copy.slice(0,Math.min(n,copy.length));
+}
+function splitWritingTasks(row){
+ const text=String(row.text||'');
+ const i2=text.indexOf('Task 2');
+ if(i2<0)return {task1:text,task2:''};
+ const task1=text.slice(0,i2).replace(/^Task 1\s*/i,'').trim();
+ const task2=text.slice(i2).replace(/^Task 2\s*/i,'').trim();
+ return {task1,task2};
+}
+const MISSING='__MISSING__';
+function parseListeningAnswers(row){
+ const raw=String(row.key||'').replace(/^Answer key\s*/i,'');
+ const answers=new Array(40).fill(MISSING);
+ let filled=0;
+ for(const line of raw.split(/\n+/)){
+  const m=line.match(/^(\d{1,2})\.\s*(.+)$/);
+  if(!m)continue;
+  const n=Number(m[1]);
+  if(n<1||n>40)continue;
+  let v=m[2];
+  v=v.split(/The answer is|This is because|The (?:speaker|caller|question|context|word|phrase|number|name|reason|sentence)|because /i)[0];
+  v=v.replace(/[.,;:]\s*$/,'').trim();
+  if(v){answers[n-1]=v.replace(/\s+\/\s+/g,'|');filled++;}
+ }
+ return filled>=38?answers:null;
+}
+function parseListeningPaper(row){
+ const answers=parseListeningAnswers(row);
+ if(!answers)return null;
+ return {title:`${row.sourceLabel||row.title} · ${String(row.title||'').slice(0,26)}`,text:String(row.questions||''),prompts:new Array(40).fill(''),keys:answers,audio:row.audioUrl||'',script:row.transcript||''};
+}
+function parseReadingPaper(items,ids){
+ return ids.map((id,pi)=>{
+  const row=items.find(r=>r.examId===id);
+  if(!row)throw Error('阅读篇目缺失');
+  const keys=row.key.split('\n').map(v=>v.replace(/^\d+\.\s*/,'')).filter(Boolean);
+  const start=pi===0?1:pi===1?14:27;
+  const detail=parseQuestionDetail(row.questions,keys.length,start);
+  return {title:row.title.split('（')[0],text:row.text+'\n\n'+row.questions,evidenceText:row.text,keys,prompts:detail.prompts,options:detail.options};
+ });
+}
+async function pickSelection(subj){
+ if(subj==='reading'){const items=await loadBundle('reading');const picked=randomN(items,3);return {readingIds:picked.map(x=>x.examId)};}
+ if(subj==='writing'){const items=(await loadBundle('writing')).filter(x=>x.image);const picked=randomN(items,1);return {writingId:picked[0]?.examId||''};}
+ if(subj==='listening'){const items=await loadBundle('listening');const picked=randomN(items,1);return {listeningId:picked[0]?.examId||''};}
+ return null;
+}
+async function buildPaper(subj,sel){
+ if(subj==='reading'){const items=await loadBundle('reading');return parseReadingPaper(items,sel.readingIds);}
+ if(subj==='writing'){
+  const items=await loadBundle('writing');const row=items.find(x=>x.examId===sel.writingId);
+  if(!row)throw Error('写作题缺失');
+  const split=splitWritingTasks(row);
+  if(!split.task2)throw Error('写作题不完整');
+  return [{title:'Task 1',text:split.task1||'Task 1 作文',prompts:['英文作答'],image:row.image||''},{title:'Task 2',text:split.task2,prompts:['英文作答']}];
+ }
+ if(subj==='listening'){const items=await loadBundle('listening');const row=items.find(x=>x.examId===sel.listeningId);if(!row)throw Error('听力题缺失');const paper=parseListeningPaper(row);if(!paper)throw Error('听力题解析失败');return [paper];}
+ return null;
+}
+async function legacyPaper(){
  if(subject==='listening')return listening.map((p,i)=>({title:p.title,audio:`./mock/listening-${i+1}.m4a`,prompts:p.questions.map(q=>q.prompt),keys:p.questions.map(q=>q.key),script:p.script||''}));
  if(subject==='writing')return writing.map((text,i)=>({title:`Task ${i+1}`,text,prompts:['英文作答']}));
- if(!cachedReading){const res=await fetch('./exam-bundles/real-exam-reading.json');if(!res.ok)throw Error('题库暂不可用');const data=await res.json();cachedReading=readingIds.map((id,pi)=>{const row=data.items.find(r=>r.examId===id);const keys=row.key.split('\n').map(v=>v.replace(/^\d+\.\s*/,''));const start=pi===0?1:pi===1?14:27;const detail=parseQuestionDetail(row.questions,keys.length,start);return {title:row.title.split('（')[0],text:row.text+'\n\n'+row.questions,evidenceText:row.text,keys,prompts:detail.prompts,options:detail.options};});}
- return cachedReading;
+ const res=await fetch('./exam-bundles/real-exam-reading.json');if(!res.ok)throw Error('题库暂不可用');const data=await res.json();
+ return parseReadingPaper(data.items,legacyReadingIds);
 }
-function reviewWriting(box,a){
+async function paper(){
+ const sel=attempt()?.paper;
+ if(sel){try{return await buildPaper(subject,sel);}catch{/* 回退到旧题 */}}
+ return legacyPaper();
+}
+function reviewWriting(box,a,parts){
  const form=node('form');line(form,'按 IELTS 写作描述分别评阅两篇作文。每项选 0–9 分，可由老师评阅或自行对照。');const link=node('a','查看 IELTS 官方评分标准');link.href='https://ielts.org/take-a-test/your-results/ielts-scoring-in-detail';link.target='_blank';link.rel='noopener';form.append(link);
  const marks=[];
- writing.forEach((prompt,i)=>{form.append(node('h3',`Task ${i+1}`),node('pre',prompt),node('pre',a.answers[i]||'（未作答）'));for(const criterion of criteria){const label=node('label',criterion);const select=node('select');select.required=true;select.add(new Option('请选择',''));for(let n=0;n<=9;n++)select.add(new Option(n,n));select.value=a.marks?.[marks.length]??'';marks.push(select);label.append(select);form.append(label);}});
+ (parts||[]).forEach((p,i)=>{form.append(node('h3',p?.title||`Task ${i+1}`),node('pre',p?.text||''),node('pre',a.answers[i]||'（未作答）'));for(const criterion of criteria){const label=node('label',criterion);const select=node('select');select.required=true;select.add(new Option('请选择',''));for(let n=0;n<=9;n++)select.add(new Option(n,n));select.value=a.marks?.[marks.length]??'';marks.push(select);label.append(select);form.append(label);}});
  const submit=node('button','计算写作估分');submit.className='secondary-button';form.append(submit);form.onsubmit=e=>{e.preventDefault();const grades=marks.map(s=>s.value===''?null:Number(s.value));const band=writingScore(grades);if(band===null)return;save({marks:grades,band});renderMock();};box.append(form);
 }
 function compactHistory(history){
@@ -171,7 +249,7 @@ function renderObjectiveReport(box,subject,parts,keys,a,score){
  const pct=keys.length?Math.round(score.raw/keys.length*100):0;
  const card=node('section');card.className='metric-card';
  card.append(node('h3',`${subjects[subject]}估分 Band ${score.band.toFixed(1)}`));
- line(card,`答对 ${score.raw} / ${keys.length}（${pct}%），错 ${analysis.wrong.length} 题。Band 按练习换算表估算，正式考试分界会随试卷变化。`);
+ line(card,`答对 ${score.raw} / ${keys.length}（${pct}%）${score.scaled?`，折算 ${score.scaledRaw}/40`:''}，错 ${analysis.wrong.length} 题。Band 按官方换算表估算，正式考试分界会随试卷变化。`);
  const target=score.band<6?6:score.band<7?6.5:7.5;
  const gap=bandGap(score,subject,target);
  if(gap)line(card,gap.reached?`已达到 ${target.toFixed(1)} 档，下一档可冲 ${Math.min(9,target+0.5).toFixed(1)}。`:`按练习换算表，${target.toFixed(1)} 分约需答对 ${gap.need} 题，你差 ${gap.gap} 题。`);
@@ -199,7 +277,7 @@ function renderObjectiveReport(box,subject,parts,keys,a,score){
    const sec=node('div');sec.className='wrong-item';
    sec.append(node('strong',`第 ${w.index} 题 · ${TYPE_INFO[w.type]?.label||w.type}`));
    if(w.prompt)line(sec,`题目：${w.prompt}`);
-   line(sec,`你的答案：${w.answer||'（空）'}　正确答案：${w.key.split('|').join(' / ')}${w.keyText?`（${w.key.split('|')[0]}. ${w.keyText}）`:''}`);
+   line(sec,`你的答案：${w.answer||'（空）'}　正确答案：${String(w.key).includes('__MISSING__')?'（原题答案缺失，计入错题）':w.key.split('|').join(' / ')}${w.keyText?`（${w.key.split('|')[0]}. ${w.keyText}）`:''}`);
    sec.append(node('small',`错因：${w.reason}`));
    if(w.evidence){
     const ev=node('div');ev.append(node('span',`${w.evidenceLabel||'原文定位'}：${w.evidence}`));
@@ -220,7 +298,7 @@ function renderObjectiveReport(box,subject,parts,keys,a,score){
  card.append(node('h4','怎么改：下一步建议'));
  const ul=node('ul');plan.forEach(p=>{const li=node('li');li.append(node('strong',p.title));li.append(node('div',p.detail));ul.append(li);});card.append(ul);
  box.append(card);
- const record={at:a.end,subject,band:score.band,raw:score.raw,total:keys.length,wrong:analysis.wrong.length,
+ const record={at:a.end,subject,band:score.band,raw:score.raw,total:keys.length,scaledRaw:score.scaledRaw??score.raw,wrong:analysis.wrong.length,
   byType:analysis.byType.map(t=>({label:t.label,wrong:t.wrong,total:t.total})),
   byPart:analysis.byPart.map(p=>({title:String(p.title||'').slice(0,40),correct:p.correct,total:p.total})),
   wrongItems:analysis.wrong.map(w=>({index:w.index,prompt:(w.prompt||'').slice(0,120),answer:(w.answer||'').slice(0,60),key:String(w.key||'').slice(0,80),reason:(w.reason||'').slice(0,90),evidence:(w.evidence||'').slice(0,180),evidenceLabel:w.evidenceLabel||'',keyText:(w.keyText||'').slice(0,140)}))};
@@ -247,7 +325,7 @@ export async function renderMock(){
  line(box,`${subjects[subject]} · ${minutes} 分钟 · ${subject==='writing'?'两项写作任务，建议分配 20 / 40 分钟':'40 题，每题 1 分'}。`);
  const a=attempt();
  if(!a){renderRecentHistory(box);
- line(box,subject==='listening'?'原创模拟卷。四段英语合成录音，每段播放一次。每题填写一个英文单词或一个数字。':subject==='reading'?'从现有题库选取三篇组成一套练习卷。请按原文题号填写答案。':'原创模拟卷。交卷后对照官方描述分项评阅，计算单科估分。');box.append(action('开始考试',async e=>{e.currentTarget.disabled=true;try{await paper();if(revision!==ticket||owner()!==person)return;save({end:Date.now()+minutes*60000,answers:[],done:false,played:[]});renderMock();}catch{if(revision===ticket){renderMock();line(box,'试卷加载失败，请检查网络后重试。');}}}));return;}
+ line(box,'本次从实考真题库随机组卷：阅读抽 3 篇 / 听力抽 1 套 / 写作抽 1 套；交卷后生成评分与错题分析。');box.append(action('开始考试',async e=>{e.currentTarget.disabled=true;try{let sel=null,built=null;try{sel=await pickSelection(subject);built=sel?await buildPaper(subject,sel):null;}catch{}if(revision!==ticket||owner()!==person)return;save({end:Date.now()+minutes*60000,answers:[],done:false,played:[],paper:built?sel:null});renderMock();}catch{if(revision===ticket){renderMock();line(box,'试卷加载失败，请检查网络后重试。');}}}));return;}
  let parts;try{parts=await paper();}catch{if(ticket===revision)box.append(action('加载失败，重新读取',renderMock));return;}if(ticket!==revision||owner()!==person)return;
  const keys=parts.flatMap(p=>p.keys||[]);
  if(a.done){
@@ -270,9 +348,9 @@ export async function renderMock(){
  speedWrap.append(speedSelect);
  if(subject==='listening')box.append(speedWrap);
 
- let index=0;parts.forEach((p,part)=>{const group=node('section');group.className='metric-card';group.append(node('h3',`${part+1}. ${p.title}`));if(p.text)group.append(node('pre',p.text));
+ let index=0;parts.forEach((p,part)=>{const group=node('section');group.className='metric-card';group.append(node('h3',`${part+1}. ${p.title}`));if(p.text)group.append(node('pre',p.text));if(p.image){const img=node('img');img.src=p.image;img.alt='Task 1 chart';img.className='mock-writing-image';group.append(img);}
  if(p.audio){const audio=node('audio');audio.src=p.audio;audio.preload='none';audio.setAttribute('playsinline','');audio.setAttribute('webkit-playsinline','');audio.playsInline=true;audio.playbackRate=listenSpeed;const play=action('播放本段录音',async()=>{if(box.querySelector('audio[data-active]'))return;play.disabled=true;audio.dataset.active='1';try{await audio.play();if(revision===ticket)save({played:[...new Set([...attempt().played,part])]});}catch{play.disabled=false;delete audio.dataset.active;play.textContent='播放失败，点击重试';}});audio.onended=()=>{delete audio.dataset.active;play.textContent='本段已播放';};if(a.played.includes(part)){play.disabled=true;play.textContent='本段已播放';}group.append(audio,play);}
- p.prompts.forEach(prompt=>{const i=index++;const label=node('label',subject==='writing'?prompt:`${i+1}. ${prompt}`);const input=node(subject==='writing'?'textarea':'input');input.value=a.answers[i]||'';label.append(input);group.append(label);const counter=node('small');if(subject==='writing'){input.rows=10;group.append(counter);counter.textContent=`${countWords(input.value)} 词`;}
+ p.prompts.forEach(prompt=>{const i=index++;const label=node('label',subject==='writing'?prompt:(prompt?`${i+1}. ${prompt}`:`第 ${i+1} 题（见上方题目）`));const input=node(subject==='writing'?'textarea':'input');input.value=a.answers[i]||'';label.append(input);group.append(label);const counter=node('small');if(subject==='writing'){input.rows=10;group.append(counter);counter.textContent=`${countWords(input.value)} 词`;}
  input.oninput=()=>{if(person!==owner()||ticket!==revision)return;if(Date.now()>=a.end){finish();return;}const answers=[...attempt().answers];answers[i]=input.value;save({answers});counter.textContent=`${countWords(input.value)} 词`;};});box.append(group);});
  const submit=action('交卷',()=>{submit.hidden=true;const confirm=action('确认交卷',finish);const cancel=action('继续作答',()=>{confirm.remove();cancel.remove();submit.hidden=false;});box.append(confirm,cancel);});box.append(submit);
  renderRecentHistory(box);

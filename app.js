@@ -92,6 +92,33 @@ function markStudy(w,rating){
   saveData();
 }
 function dueWords(){const now=new Date();return WORDS.filter(w=>{const due=wordState(w).dueAt;return due&&isDateDue(due,now);});}
+const DIAG_KEY='vocab-ielts-diag-log';
+function diagRead(){try{const v=JSON.parse(localStorage.getItem(DIAG_KEY)||'[]');return Array.isArray(v)?v:[];}catch{return[];}}
+function diagPush(type,detail){
+ try{
+  const log=diagRead();log.push({at:new Date().toISOString(),type,detail:String(detail??'').slice(0,400)});
+  while(log.length>60)log.shift();
+  localStorage.setItem(DIAG_KEY,JSON.stringify(log));
+ }catch{}
+}
+window.__diag=diagPush;
+window.addEventListener('error',e=>diagPush('error',`${e.message||'unknown'} @ ${(e.filename||'').split('/').pop()}:${e.lineno||''}`));
+window.addEventListener('unhandledrejection',e=>diagPush('rejection',(e.reason&&e.reason.message)||String(e.reason||'unknown')));
+function diagnosticsText(){
+ const log=diagRead();
+ let voices=0;try{voices=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang)).length;}catch{}
+ return [
+  `time: ${new Date().toISOString()}`,
+  `url: ${location.href}`,
+  `ua: ${navigator.userAgent}`,
+  `lang: ${navigator.language}`,
+  `online: ${navigator.onLine}`,
+  `standalone: ${matchMedia('(display-mode: standalone)').matches}`,
+  `speechVoices: ${voices}`,
+  '--- recent events ---',
+  ...log.slice(-20).map(x=>`[${x.at}] ${x.type}: ${x.detail}`)
+ ].join('\n');
+}
 function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2200);}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function difficultyOf(w){return Object.prototype.hasOwnProperty.call(DIFFICULTY_LABEL,w.difficulty)?w.difficulty:"intermediate";}
@@ -763,6 +790,12 @@ function init(){
   window.addEventListener("online",()=>{flush(supabaseClient);if(!supabaseClient&&hasCloudConfig())startCloud();else if(currentUser)syncFromCloud();});
   window.addEventListener("offline",()=>{if(currentUser)setSyncStatus("当前离线 · 学习记录已保存在本机","muted");});
   setupInstallPrompt();
+  const copyDiag=$("#copy-diagnostics");
+  if(copyDiag)copyDiag.addEventListener("click",async()=>{
+   const text=diagnosticsText();
+   try{await navigator.clipboard.writeText(text);toast("诊断信息已复制");}
+   catch{window.prompt("复制以下诊断信息发给开发者：",text);}
+  });
   window.__vocabSpeak=speakText;
   window.__vocabSpeakLong=speakLong;
   window.__vocabStopSpeech=()=>{try{speechGen++;speechSynthesis.cancel();}catch{}};
