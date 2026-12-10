@@ -1,3 +1,9 @@
+# Vocab IELTS · 0.17.0
+
+- 模考新增错题分析报告：逐题错因判断、原文定位、题型正确率、改进建议、模考历史记录；写作模考增加字数检查
+
+---
+
 # Vocab IELTS · 0.16.4
 
 - Safari/Chrome 及安装版 PWA 音频适配：原声录音 source+playsinline+preload=metadata、失败重试/浏览器打开、微信内提示；模考音频补 playsinline

@@ -42,7 +42,8 @@
         "prompt": "Receipt delivery method",
         "key": "email"
       }
-    ]
+    ],
+    "script": "Hello, I would like to enrol on the evening course. Is that painting? No, the painting class is full. I can offer you pottery. Lovely, I will take that. Could I have your surname? It is Morgan. That is M O R G A N. Thank you. The website still says Wednesday. We had to move the class because the hall is being repaired. It now runs on Friday. Where should I go? Use the studio behind the café, not the main hall. Do I need to bring my own tools? We supply those. Please bring an apron to protect your clothes. The whole course is eighty pounds. Do I pay today? Just a deposit of twenty pounds, please. How many students are there? We take twelve in painting but only eight in pottery. How do I get inside after six? The front entrance closes. Please use the garden entrance. Where can I leave my cycle? There are racks opposite the fountain. Will you send a receipt by post? Our office will send it by email this evening."
   },
   {
     "title": "Visitor briefing",
@@ -87,7 +88,8 @@
         "prompt": "Leave feedback on",
         "key": "postcards"
       }
-    ]
+    ],
+    "script": "Welcome to the reserve. We first opened as a small orchard. Today the trees still produce fruit for the village. Pick up a free map at reception before you set out. The café sells guidebooks, but has no maps. The walk takes ninety minutes if you stop at each station. Experienced walkers often finish earlier. Our trail markers are triangles. The circles you may notice are for maintenance staff. Recent rain damaged the bridge. The path by the river is open, but the bridge remains closed. At the lake, the quietest place to watch birds is the shelter on the eastern shore. Please keep your picnic packed until the meadow. Eating by the lake attracts unwanted wildlife. Children can borrow binoculars free of charge. Ask before leaving reception. The shop stocks crafts. The most popular item is honey, produced in the reserve itself. To tell us what you thought, fill in the postcards beside the exit. We read them every Friday."
   },
   {
     "title": "Planning a research project",
@@ -132,7 +134,8 @@
         "prompt": "Revised deadline day",
         "key": "Thursday"
       }
-    ]
+    ],
+    "script": "We need a topic for our transport project. Traffic is too broad. Could we concentrate on cycling? Yes, that gives us a clear focus. Where shall we recruit? The library attracts students only. Let us use the market to reach a wider sample. Sixty interviews sound ambitious. Our tutor suggested forty, and we agreed that was manageable. Should we start with group discussions? No, a questionnaire first, followed by individual interviews. Our pilot revealed one confusing question. People interpreted distance differently, so we changed it to journey time. What about consent? We can ask people to sign a form. Keep their names off the recording. We can compare the two districts. Their populations differ, so display percentages instead of totals. How shall we present the routes? A table would be awkward. A map would help the audience see the pattern. Which factor might distort our results? If it rains, riders stay home. We should record the weather each day. We planned to hand in the draft on Tuesday. The tutor moved the deadline to Thursday to allow time for checking."
   },
   {
     "title": "Monitoring street trees",
@@ -177,6 +180,7 @@
         "prompt": "First priority for new planting",
         "key": "schools"
       }
-    ]
+    ],
+    "script": "Today we will consider how a town monitored its street trees. Its original aim was to measure shade, rather than air quality. Researchers placed one sensor beneath each tree and another on bare pavement as a control. Measurements were taken every fifteen minutes. An hourly average would have hidden brief peaks. To avoid direct sunlight, the team fitted every sensor with a small shield. One important variable was the height at which the equipment was mounted. It was fixed at two metres. Of the tree features recorded, crown width predicted cooling better than trunk diameter. Unexpected results came from a row near the station. Wind carried heat from the road towards the sensors. Initially the team excluded weekends. They later added Sundays to capture a period with less traffic. The biggest gap in coverage was in the western district, where permission to install equipment arrived late. The council used the findings to select sites for planting. Its first priority was shade beside schools, where children wait outdoors."
   }
 ]
