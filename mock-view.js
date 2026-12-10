@@ -1,5 +1,5 @@
 import listening from './mock-listening.json';
-import {objectiveScore,writingScore} from './mock-score.js';
+import {objectiveScore,writingScore,bandGap} from './mock-score.js';
 import {analyzeAttempt,buildStudyPlan,writingFeedback,TYPE_INFO} from './mock-analysis.js';
 import {countWords} from './exam-library.js';
 const subjects = {listening:'听力',reading:'阅读',writing:'写作'};
@@ -19,29 +19,35 @@ function action(text,fn){const e=node('button',text);e.type='button';e.className
 function line(container,text){container.append(node('p',text));}
 export function setupMock(getOwner,getEntries,write){owner=getOwner;entries=getEntries;commit=write;}
 export function stopMock(){revision++;clearInterval(timer);root()?.querySelectorAll('audio').forEach(a=>a.pause());}
-function parseQuestionPrompts(text,count,start){
+function parseQuestionDetail(text,count,startN){
  const lines=String(text||'').split('\n').map(x=>x.trim()).filter(Boolean);
- const map={};let current=null;
- const skip=/^(TRUE|FALSE|NOT GIVEN|YES|NO|Questions?\s|Choose |Complete |Write |In boxes|Do the following|Reading Passage|Which section|[A-H](\s|$))/i;
+ const prompts={},options={},inline={};let current=null;
+ const skip=/^(TRUE|FALSE|NOT GIVEN|YES|NO|Questions?\s|Choose |Complete |Write |In boxes|Do the following|Reading Passage|Which section|In boxes)/i;
+ const skipPills=/^(TRUE|FALSE|NOT GIVEN|YES|NO)(\s+(TRUE|FALSE|NOT GIVEN|YES|NO))*$/i;
+ const clean=(line)=>line.replace(/^[•\-*]\s*/,'').replace(/\b\d{1,2}\b/g,'___').replace(/\s+/g,' ').trim().slice(0,220);
  for(const line of lines){
-  const m=line.match(/^(\d{1,2})[\.\)]?\s+(.+)$/);
-  if(m&&+m[1]>=1&&+m[1]<=40){current=+m[1];map[current]=m[2].slice(0,200);continue;}
-  const m2=line.match(/^(\d{1,2})[\.\)]?$/);
-  if(m2&&+m2[1]>=1&&+m2[1]<=40){current=+m2[1];map[current]=map[current]||'';continue;}
-  if(current&&!skip.test(line))map[current]=(map[current]+' '+line).slice(0,220);
+  if(skipPills.test(line)||/^Questions?\s/i.test(line))continue;
+  const lead=line.match(/^(\d{1,2})[\.\)]?\s+(.+)$/);
+  if(lead&&+lead[1]>=startN&&+lead[1]<startN+count){
+   current=+lead[1];prompts[current]=lead[2].slice(0,220);continue;
+  }
+  const inlineNums=[...line.matchAll(/(?<![0-9])(\d{1,2})(?![0-9])/g)].map(m=>+m[1]).filter(n=>n>=startN&&n<startN+count&&!prompts[n]);
+  if(inlineNums.length&&!lead){
+   for(const n of inlineNums){prompts[n]=clean(line);inline[n]=true;}
+   current=inlineNums[inlineNums.length-1];continue;
+  }
+  const opt=line.match(/^([A-H])[\.\)]?\s+(.+)$/);
+  if(opt&&current){options[current]=options[current]||{};options[current][opt[1]]=opt[2].slice(0,180);continue;}
+  if(current&&!inline[current]&&!skip.test(line)&&prompts[current]&&prompts[current].length<200)prompts[current]=(prompts[current]+' '+line).slice(0,220);
  }
- for(let n=start;n<start+count;n++){
-  if(map[n])continue;
-  const m=new RegExp('(^|[^0-9])'+n+'([^0-9]|$)').exec(String(text));
-  if(!m)continue;
-  map[n]=String(text).slice(Math.max(0,m.index-80),m.index+110).replace(/\n+/g,' ').trim().slice(0,200);
- }
- const out=[];for(let i=0;i<count;i++)out.push(map[start+i]||'');return out;
+ const promptList=[],optionList=[];
+ for(let i=0;i<count;i++){promptList.push(prompts[startN+i]||'');optionList.push(options[startN+i]||null);}
+ return {prompts:promptList,options:optionList};
 }
 async function paper(){
  if(subject==='listening')return listening.map((p,i)=>({title:p.title,audio:`./mock/listening-${i+1}.m4a`,prompts:p.questions.map(q=>q.prompt),keys:p.questions.map(q=>q.key),script:p.script||''}));
  if(subject==='writing')return writing.map((text,i)=>({title:`Task ${i+1}`,text,prompts:['英文作答']}));
- if(!cachedReading){const res=await fetch('./exam-bundles/real-exam-reading.json');if(!res.ok)throw Error('题库暂不可用');const data=await res.json();cachedReading=readingIds.map((id,pi)=>{const row=data.items.find(r=>r.examId===id);const keys=row.key.split('\n').map(v=>v.replace(/^\d+\.\s*/,''));const start=pi===0?1:pi===1?14:27;return {title:row.title.split('（')[0],text:row.text+'\n\n'+row.questions,evidenceText:row.text,keys,prompts:parseQuestionPrompts(row.questions,keys.length,start)};});}
+ if(!cachedReading){const res=await fetch('./exam-bundles/real-exam-reading.json');if(!res.ok)throw Error('题库暂不可用');const data=await res.json();cachedReading=readingIds.map((id,pi)=>{const row=data.items.find(r=>r.examId===id);const keys=row.key.split('\n').map(v=>v.replace(/^\d+\.\s*/,''));const start=pi===0?1:pi===1?14:27;const detail=parseQuestionDetail(row.questions,keys.length,start);return {title:row.title.split('（')[0],text:row.text+'\n\n'+row.questions,evidenceText:row.text,keys,prompts:detail.prompts,options:detail.options};});}
  return cachedReading;
 }
 function reviewWriting(box,a){
@@ -62,31 +68,48 @@ function renderObjectiveReport(box,subject,parts,keys,a,score){
  const card=node('section');card.className='metric-card';
  card.append(node('h3',`${subjects[subject]}估分 Band ${score.band.toFixed(1)}`));
  line(card,`答对 ${score.raw} / ${keys.length}（${pct}%），错 ${analysis.wrong.length} 题。Band 按练习换算表估算，正式考试分界会随试卷变化。`);
+ const target=score.band<6?6:score.band<7?6.5:7.5;
+ const gap=bandGap(score,subject,target);
+ if(gap)line(card,gap.reached?`已达到 ${target.toFixed(1)} 档，下一档可冲 ${Math.min(9,target+0.5).toFixed(1)}。`:`按练习换算表，${target.toFixed(1)} 分约需答对 ${gap.need} 题，你差 ${gap.gap} 题。`);
+ if(analysis.byPart.length>1){
+  card.append(node('h4',subject==='reading'?'分篇正确率':'分段正确率'));
+  const pt=node('table');pt.className='analysis-table';
+  const ph=node('tr');['部分','答对/总','正确率'].forEach(x=>ph.append(node('th',x)));pt.append(ph);
+  analysis.byPart.forEach((p,pi)=>{const rate=p.total?Math.round(p.correct/p.total*100):0;const tr=node('tr');tr.append(node('td',`${subject==='reading'?'Passage':'Part'} ${pi+1} · ${String(p.title||'').slice(0,36)}`),node('td',`${p.correct}/${p.total}`),node('td',`${rate}%`));pt.append(tr);});
+  card.append(pt);
+ }
  if(analysis.byType.length){
   card.append(node('h4','题型正确率'));
   const table=node('table');table.className='analysis-table';
   const head=node('tr');['题型','错/总','正确率','建议'].forEach(h=>head.append(node('th',h)));table.append(head);
-  analysis.byType.forEach(t=>{const tr=node('tr');tr.append(node('td',t.label),node('td',`${t.wrong}/${t.total}`),node('td',`${100-t.rate}%`),node('td',t.advice));table.append(tr);});
+  analysis.byType.forEach(t=>{const tr=node('tr');tr.append(node('td',t.label),node('td',`${t.wrong}/${t.total}`),node('td',`${100-t.rate}%`),node('td',t.advice.length>60?t.advice.slice(0,60)+'…':t.advice));table.append(tr);});
   card.append(table);
  }
  const details=node('details');details.open=false;details.append(node('summary',`错题解析（${analysis.wrong.length} 题，点击展开）`));
  if(!analysis.wrong.length)line(details,'全部答对 ✓ 可以尝试提高语速或缩短时间。');
- analysis.wrong.forEach(w=>{
-  const sec=node('div');sec.className='wrong-item';
-  sec.append(node('strong',`第 ${w.index} 题 · ${TYPE_INFO[w.type]?.label||w.type}`));
-  if(w.prompt)line(sec,`题目：${w.prompt}`);
-  line(sec,`你的答案：${w.answer||'（空）'}　正确答案：${w.key.split('|').join(' / ')}`);
-  sec.append(node('small',`错因：${w.reason}`));
-  if(w.evidence)line(sec,`原文定位：${w.evidence}`);
-  else if(/^\d+$/.test(w.key))sec.append(node('small','数字题：原文通常读成英文（如 twenty / forty），注意听数字读法'));
-  details.append(sec);
+ analysis.byPart.forEach((p,pi)=>{
+  const wrongHere=analysis.wrong.filter(w=>w.part===pi);
+  if(!wrongHere.length)return;
+  details.append(node('h4',`${subject==='reading'?'Passage':'Part'} ${pi+1}（错 ${wrongHere.length} 题）`));
+  wrongHere.forEach(w=>{
+   const sec=node('div');sec.className='wrong-item';
+   sec.append(node('strong',`第 ${w.index} 题 · ${TYPE_INFO[w.type]?.label||w.type}`));
+   if(w.prompt)line(sec,`题目：${w.prompt}`);
+   line(sec,`你的答案：${w.answer||'（空）'}　正确答案：${w.key.split('|').join(' / ')}${w.keyText?`（${w.key.split('|')[0]}. ${w.keyText}）`:''}`);
+   sec.append(node('small',`错因：${w.reason}`));
+   if(w.evidence)line(sec,`${w.evidenceLabel||'原文定位'}：${w.evidence}`);
+   details.append(sec);
+  });
  });
  card.append(details);
+ const src=node('details');
+ src.append(node('summary','查看原文 / 听力原文（核对用）'));
+ analysis.byPart.forEach((p,pi)=>{const part=parts[pi];const txt=part.script||part.evidenceText||part.text||'';if(!txt)return;const d=node('details');d.append(node('summary',`${subject==='reading'?'Passage':'Part'} ${pi+1} · ${String(part.title||'').slice(0,40)}`));d.append(node('pre',txt.length>8000?txt.slice(0,8000)+'…':txt));src.append(d);});
+ if(src.querySelector('details'))card.append(src);
  const plan=buildStudyPlan({subject,analysis});
  card.append(node('h4','怎么改：下一步建议'));
  const ul=node('ul');plan.forEach(p=>{const li=node('li');li.append(node('strong',p.title));li.append(node('div',p.detail));ul.append(li);});card.append(ul);
  box.append(card);
- // 记录历史（每次作答只记一次），并显示最近记录
  const record={at:a.end,subject,band:score.band,raw:score.raw,total:keys.length,wrong:analysis.wrong.length};
  const history=[...(a.history||[])];
  if(!history.some(h=>h.at===record.at)){history.unshift(record);save({history:history.slice(0,10)});}
