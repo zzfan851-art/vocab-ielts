@@ -1,3 +1,9 @@
+# Vocab IELTS · 0.24.0
+
+- AI 批改增强：逐句纠错+原文高亮、AI 批改记录与趋势（学习统计）、口语模考语音转写并支持 AI 批改；AI 批改历史云端同步
+
+---
+
 # Vocab IELTS · 0.23.0
 
 - 接入真实 AI 批改：写作/口语通过 Supabase Edge Function 调用 DeepSeek（Key 仅存服务端，登录+每日20次配额），练习与模考均可 AI 批改

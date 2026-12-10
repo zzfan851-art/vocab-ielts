@@ -58,9 +58,9 @@ let supabaseClient = null, currentUser = null, syncTimer = null, cloudInit = nul
 let recoveryMode=false, pendingProfilePrompt=false;
 
 let studyClock = null, extraPractice = false, studyGeneration = 0;
-function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],profile:{...DEFAULT_PROFILE},updatedAt:new Date().toISOString()};}
+function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],aiGrades:[],profile:{...DEFAULT_PROFILE},updatedAt:new Date().toISOString()};}
 function loadData(){
-  try { const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}"); return {...freshData(),...saved,words:saved.words||{},customWords:Array.isArray(saved.customWords)?saved.customWords:[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[],profile:normalizeProfile(saved.profile)}; }
+  try { const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}"); return {...freshData(),...saved,words:saved.words||{},customWords:Array.isArray(saved.customWords)?saved.customWords:[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[],aiGrades:Array.isArray(saved.aiGrades)?saved.aiGrades:[],profile:normalizeProfile(saved.profile)}; }
   catch(e){return freshData();}
 }
 function saveData(sync=true){
@@ -225,11 +225,49 @@ function renderReview(){
   $("#review-desc").textContent=list.length?"按记忆间隔安排复习，先处理到期的词汇。":upcoming?`还有 ${upcoming} 个词已安排在之后复习。也可以继续学习新词。`:"开始学习并完成第一次练习，系统就会为你安排复习。";
   reviewPage=renderPagedGrid("review",list,reviewPage,"当前没有到期词汇。你可以继续学习新单词，系统会自动安排下一次复习。");updateReviewBadge(list.length);
 }
+function recordAiGrade(entry){
+ if(!entry||!Number.isFinite(Number(entry.band)))return;
+ const record={...entry,at:Number(entry.at)||Date.now(),band:Number(entry.band),kind:entry.kind==='speaking'?'speaking':'writing',source:entry.source||'练习'};
+ data.aiGrades=[record,...(Array.isArray(data.aiGrades)?data.aiGrades:[])].slice(0,40);
+ saveData();
+ if(currentView==='stats')renderAiHistory();
+ try{toast(`AI 批改已记录：Band ${record.band.toFixed(1)}`);}catch{}
+}
+window.__recordAiGrade=recordAiGrade;
+function renderAiHistory(){
+ const box=$("#ai-grade-history");
+ if(!box)return;
+ box.replaceChildren();
+ const grades=(data.aiGrades||[]).slice(0,8);
+ if(!grades.length){
+  const p=document.createElement("p");p.className="empty-state";p.textContent="还没有 AI 批改记录：在写作练习/模考里点「AI 批改」后会记在这里。";box.append(p);
+  return;
+ }
+ const list=document.createElement("div");list.className="ai-history-list";
+ grades.forEach(g=>{
+  const row=document.createElement("div");row.className="ai-history-row";
+  const left=document.createElement("div");
+  const title=document.createElement("strong");title.textContent=`${g.kind==="speaking"?"口语":"写作"} · Band ${Number(g.band).toFixed(1)}`;
+  const meta=document.createElement("small");meta.textContent=`${new Date(g.at).toLocaleString("zh-CN")} · ${g.source||"练习"}${g.summary?" · "+String(g.summary).slice(0,40):""}`;
+  left.append(title,meta);
+  const badge=document.createElement("span");badge.className="ai-band-badge";badge.textContent=Number(g.band).toFixed(1);
+  row.append(left,badge);list.append(row);
+ });
+ box.append(list);
+ const writing=(data.aiGrades||[]).filter(g=>g.kind==="writing").slice(0,10).reverse();
+ if(writing.length>=2){
+  const trend=document.createElement("p");trend.className="ai-history-trend";
+  const first=writing[0].band,last=writing[writing.length-1].band,diff=Math.round((last-first)*10)/10;
+  trend.textContent=`写作 AI 批改趋势：${first.toFixed(1)} → ${last.toFixed(1)}（${diff>=0?"+":""}${diff.toFixed(1)}）`;
+  box.append(trend);
+ }
+}
 function renderStats(){
   const counts={mastered:0,learning:0,new:0};WORDS.forEach(w=>counts[wordState(w).status]++);
   $("#stat-total").textContent=WORDS.filter(w=>wordState(w).seen>0).length;$("#stat-mastered").textContent=counts.mastered;$("#stat-saved").textContent=WORDS.filter(w=>wordState(w).saved).length;
   $("#bar-mastered-label").textContent=counts.mastered;$("#bar-learning-label").textContent=counts.learning;$("#bar-new-label").textContent=counts.new;
   ["mastered","learning","new"].forEach(k=>$("#bar-"+k).style.width=(counts[k]/WORDS.length*100)+"%");
+  renderAiHistory();
 }
 function openStudy(list,mode="recognition"){
   record(supabaseClient,"study_started");
@@ -662,6 +700,7 @@ function mergeCloudData(local,remote){
   }
   const localProfile=normalizeProfile(local.profile),remoteProfile=normalizeProfile(remote.profile);
   merged.profile=new Date(remoteProfile.updatedAt||0)>new Date(localProfile.updatedAt||0)?remoteProfile:localProfile;
+  merged.aiGrades=[...new Map([...(remote.aiGrades||[]),...(local.aiGrades||[])].filter(x=>x&&Number.isFinite(Number(x.at))).map(x=>[x.at,x])).values()].sort((a,b)=>b.at-a.at).slice(0,40);
   merged.examEntries={...remote.examEntries};
   for(const [id,item] of Object.entries(local.examEntries||{})){if(!merged.examEntries[id]||item.updatedAt>=merged.examEntries[id].updatedAt)merged.examEntries[id]=item;}
   return merged;

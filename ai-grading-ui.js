@@ -10,7 +10,7 @@ function el(tag, text, cls) {
   if (cls) node.className = cls;
   return node;
 }
-export function renderAiResult(container, data) {
+export function renderAiResult(container, data, options = {}) {
   if (!container) return;
   container.replaceChildren();
   if (!data) return;
@@ -43,13 +43,35 @@ export function renderAiResult(container, data) {
     card.append(el('strong', title));
     list.forEach(item => card.append(el('p', '• ' + item)));
   }
-  if (Array.isArray(data.rewrites) && data.rewrites.length) {
-    card.append(el('strong', '改写示例'));
-    data.rewrites.forEach(item => {
-      card.append(el('p', '原文：' + (item.original || '')));
-      card.append(el('p', '改写：' + (item.revised || '')));
-      if (item.reason) card.append(el('p', '原因：' + item.reason));
+  const corrections = Array.isArray(data.corrections) ? data.corrections : Array.isArray(data.rewrites) ? data.rewrites : [];
+  if (corrections.length) {
+    card.append(el('strong', '逐句纠错'));
+    corrections.forEach((item, index) => {
+      const row = el('div', undefined, 'ai-correction');
+      row.append(el('span', `${index + 1}. 原句：${item.original || ''}`));
+      row.append(el('span', '修改：' + (item.revised || '')));
+      if (item.reason) row.append(el('small', '原因：' + item.reason));
+      card.append(row);
     });
+    const essay = String(options.essay || '');
+    if (essay) {
+      card.append(el('strong', '原文对照（高亮待修改句子）'));
+      const preview = el('p', undefined, 'ai-essay-preview');
+      let rest = essay;
+      for (const item of corrections) {
+        const original = String(item.original || '').trim();
+        if (!original) continue;
+        const index = rest.indexOf(original);
+        if (index < 0) continue;
+        preview.append(document.createTextNode(rest.slice(0, index)));
+        const mark = el('mark', original);
+        mark.title = item.revised ? '建议：' + item.revised : '';
+        preview.append(mark);
+        rest = rest.slice(index + original.length);
+      }
+      preview.append(document.createTextNode(rest));
+      card.append(preview);
+    }
   }
   if (data.summary) card.append(el('p', String(data.summary)));
   const meta = [];

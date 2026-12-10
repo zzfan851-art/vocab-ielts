@@ -81,6 +81,7 @@ async function speaking(ticket){
     try{
      const data=await window.__aiGrade({kind:'speaking',part:String(item?.text||'').slice(0,2000),transcript:p.speechTranscript,durationSec:p.speakingDuration||0});
      renderAiResult(aiWrap,data);
+     window.__recordAiGrade?.({at:Date.now(),kind:'speaking',band:Number(data.band||0),source:'练习',summary:(data.summary||'').slice(0,80)});
      status(`AI 口语评估完成：Band ${Number(data.band||0).toFixed(1)}`);
     }catch(error){status('AI 批改失败：'+(error.message||'请稍后再试'));}
    }));
@@ -317,7 +318,8 @@ export async function renderExam(){
     status('AI 正在批改…');
     try{
      const data=await window.__aiGrade({kind:'writing',task:2,prompt:String(el('text').textContent||'').slice(0,3000),text});
-     renderAiResult(aiWrap,data);
+     renderAiResult(aiWrap,data,{essay:text});
+     window.__recordAiGrade?.({at:Date.now(),kind:'writing',band:Number(data.band||0),source:'练习',summary:(data.summary||(data.improvements&&data.improvements[0])||'').slice(0,80)});
      status(`AI 批改完成：Band ${Number(data.band||0).toFixed(1)}`);
     }catch(error){status('AI 批改失败：'+(error.message||'请稍后再试'));}
    }));

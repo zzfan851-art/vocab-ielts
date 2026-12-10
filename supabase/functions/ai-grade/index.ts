@@ -27,10 +27,10 @@ ${essay}
 1. band 为 0-9 的 0.5 分档综合分；
 2. criteria 每项 0-9 分并附一句中文点评；
 3. 指出 2-4 个优点、3-6 条具体改进建议（引用原文片段）；
-4. 给出 2-3 个改写句子（原文 → 改写 → 原因）；
+4. 给出 3-6 条逐句纠错：原句必须从学生作文中**逐字复制**（便于前端高亮匹配），修订后保留原意、修正语法或词汇；reason 用中文；
 5. 全部用中文解释，英文例句保留。
 只返回 JSON，结构：
-{"band":6.5,"criteria":{"taskResponse":{"score":6,"comment":""},"coherence":{"score":6,"comment":""},"lexical":{"score":6,"comment":""},"grammar":{"score":6,"comment":""}},"strengths":[""],"improvements":[""],"rewrites":[{"original":"","revised":"","reason":""}],"summary":""}`;
+{"band":6.5,"criteria":{"taskResponse":{"score":6,"comment":""},"coherence":{"score":6,"comment":""},"lexical":{"score":6,"comment":""},"grammar":{"score":6,"comment":""}},"strengths":[""],"improvements":[""],"corrections":[{"original":"","revised":"","reason":""}],"summary":""}`;
 }
 function speakingPrompt(part: string, transcript: string, durationSec: number) {
   return `你是一名资深雅思口语考官。根据下面的口语转写文本给考生做评估。注意：你只能看到转写文本，看不到发音与语调，pronunciation 项请基于“可理解度/停顿与重复”估计并注明局限。
