@@ -3,6 +3,7 @@ import {objectiveScore,writingScore,bandGap} from './mock-score.js';
 import {analyzeAttempt,buildStudyPlan,writingFeedback,TYPE_INFO} from './mock-analysis.js';
 import {countWords,getRow,storeRows} from './exam-library.js';
 import {analyzeWriting,analyzeSpeaking} from './grading.js';
+import {renderAiResult} from './ai-grading-ui.js';
 const subjects = {listening:'听力',reading:'阅读',writing:'写作',speaking:'口语'};
 const BUNDLES = {reading:'./exam-bundles/real-exam-reading.json', listening:'./exam-bundles/real-exam-listening.json', writing:'./exam-bundles/real-exam-writing.json', speaking:'./exam-bundles/real-exam-speaking.json'};
 const legacyReadingIds = ['p1-low-138','p2-low-65','p3-low-158'];
@@ -358,6 +359,21 @@ function renderWritingReport(box,a){
  const grade=node('div');grade.className='grading-card';
  (a.answers||[]).forEach((text,i)=>{if(!text||text.split(/\s+/).filter(Boolean).length<40)return;const g=analyzeWriting(text,i+1);const h=node('h4',`Task ${i+1} 智能分析：估分约 Band ${g.band.toFixed(1)}`);grade.append(h);line(grade,`${g.words} 词 · ${g.sentences} 句 · 平均 ${g.avgSentence} 词/句 · 不同实词 ${g.uniqueWords} · 连接词 ${g.linkers}`);g.tips.forEach(tip=>line(grade,'• '+tip));});
  if(grade.childNodes.length){line(grade,'（本地文本分析估算，非官方评分）');card.append(grade);}
+ const aiButtons=node('div');aiButtons.className='ai-buttons';
+ (a.answers||[]).forEach((text,i)=>{
+  if(!text||text.split(/\s+/).filter(Boolean).length<40)return;
+  const resultBox=node('div');resultBox.className='ai-task-result';
+  const btn=action(`AI 批改 Task ${i+1}（登录可用）`,async()=>{
+   if(!window.__aiGrade){notify('AI 批改暂不可用');return;}
+   btn.disabled=true;btn.textContent='AI 批改中…';
+   try{
+    const data=await window.__aiGrade({kind:'writing',task:i+1,prompt:`Task ${i+1} 题目见本次模考试卷`,text});
+    renderAiResult(resultBox,data);btn.textContent=`AI 批改 Task ${i+1}`;
+   }catch(error){notify('AI 批改失败：'+(error.message||'请稍后再试'));btn.disabled=false;btn.textContent=`AI 批改 Task ${i+1}`;}
+  });
+  aiButtons.append(btn,resultBox);
+ });
+ if(aiButtons.childNodes.length){card.append(node('h4','AI 批改'),aiButtons);}
  box.append(card);
  if(a.band!=null){
   const record={at:a.end||Date.now(),subject:'writing',band:a.band,raw:null,total:null,wrong:null};

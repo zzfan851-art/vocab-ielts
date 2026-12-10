@@ -1,6 +1,7 @@
 import {setupMock,renderMock,stopMock} from './mock-view.js';
 import {skills,examples,sources,validatePack,countWords,getRow,storeRows,listRealExams,realExamLabel} from './exam-library.js';
 import {analyzeWriting} from './grading.js';
+import {renderAiResult} from './ai-grading-ui.js';
 const el=id=>document.getElementById('ex-'+id);
 let owner,entries,commit,item,version=0,urls=[],recorder,quote='';
 let realRows=[];
@@ -71,6 +72,21 @@ async function speaking(ticket){
    renderScorePanel();
   }));
   if(p.speakingBand!=null)line(panel,`本次口语估分：Band ${Number(p.speakingBand).toFixed(1)}（自评，仅供参考）`);
+  if(p.speechTranscript){
+   const aiWrap=document.createElement('div');aiWrap.className='ai-speaking-result';
+   panel.append(aiWrap);
+   panel.append(button('AI 批改口语（登录可用）',async()=>{
+    if(!window.__aiGrade){status('AI 批改暂不可用');return;}
+    status('AI 正在评估口语…');
+    try{
+     const data=await window.__aiGrade({kind:'speaking',part:String(item?.text||'').slice(0,2000),transcript:p.speechTranscript,durationSec:p.speakingDuration||0});
+     renderAiResult(aiWrap,data);
+     status(`AI 口语评估完成：Band ${Number(data.band||0).toFixed(1)}`);
+    }catch(error){status('AI 批改失败：'+(error.message||'请稍后再试'));}
+   }));
+  }else{
+   line(panel,'提示：AI 口语批改需要浏览器语音转写；当前没有转写文本，可先自评。');
+  }
   container.append(panel);
  }
  const old=await getRow('recordings',id);
@@ -291,6 +307,19 @@ export async function renderExam(){
     result.tips.forEach(tip=>{const p=document.createElement('p');p.textContent='• '+tip;card.append(p);});
     const note=document.createElement('small');note.textContent=result.note;card.append(note);
     box.append(card);
+   }));
+   const aiWrap=document.createElement('div');aiWrap.id='ex-ai-result';
+   box.append(aiWrap);
+   box.append(button('AI 批改（登录可用）',async()=>{
+    const text=el('answer').value.trim();
+    if(text.split(/\s+/).filter(Boolean).length<40){status('先写至少 40 个词再做 AI 批改');return;}
+    if(!window.__aiGrade){status('AI 批改暂不可用');return;}
+    status('AI 正在批改…');
+    try{
+     const data=await window.__aiGrade({kind:'writing',task:2,prompt:String(el('text').textContent||'').slice(0,3000),text});
+     renderAiResult(aiWrap,data);
+     status(`AI 批改完成：Band ${Number(data.band||0).toFixed(1)}`);
+    }catch(error){status('AI 批改失败：'+(error.message||'请稍后再试'));}
    }));
   }
   if(isReal&&realRows.length>1)el('media').append(button('随机换一题',()=>{

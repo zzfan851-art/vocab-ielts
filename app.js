@@ -1012,6 +1012,13 @@ function setupUpdateBanner(registration){
   if(reloading)return;reloading=true;location.reload();
  });
 }
+async function aiGrade(payload){
+ if(!supabaseClient||!currentUser)throw Error("请先登录后再使用 AI 批改");
+ const {data,error}=await supabaseClient.functions.invoke("ai-grade",{body:payload});
+ if(error)throw Error(error.message||"AI 批改失败，请稍后再试");
+ if(data&&data.error)throw Error(data.error);
+ return data;
+}
 function init(){
   setupExams(()=>currentUser?.id||"guest",()=>data.examEntries||{},(id,entry)=>{data.examEntries??={};data.examEntries[id]=entry;saveData();});
   setupStudyTracking();
@@ -1143,6 +1150,7 @@ function init(){
    catch{window.prompt("复制以下诊断信息发给开发者：",text);}
   });
   window.__vocabSpeak=speakText;
+  window.__aiGrade=aiGrade;
   window.__vocabSpeakLong=speakLong;
   window.__vocabStopSpeech=()=>{try{speechGen++;speechSynthesis.cancel();}catch{}};
   populateVoiceSelect();

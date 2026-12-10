@@ -1,0 +1,119 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS"
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+const DAILY_LIMIT = 20;
+
+function writingPrompt(task: number, prompt: string, essay: string) {
+  return `你是一名资深雅思写作考官。请按 IELTS Writing Task ${task} 的官方四项评分标准（任务回应/任务完成、连贯与衔接、词汇资源、语法多样性与准确性）给下面这篇作文打分并给出可执行的修改建议。
+
+题目（可能包含 Task 1 图表描述或 Task 2 议论文）：
+"""
+${prompt}
+"""
+
+学生作文：
+"""
+${essay}
+"""
+
+要求：
+1. band 为 0-9 的 0.5 分档综合分；
+2. criteria 每项 0-9 分并附一句中文点评；
+3. 指出 2-4 个优点、3-6 条具体改进建议（引用原文片段）；
+4. 给出 2-3 个改写句子（原文 → 改写 → 原因）；
+5. 全部用中文解释，英文例句保留。
+只返回 JSON，结构：
+{"band":6.5,"criteria":{"taskResponse":{"score":6,"comment":""},"coherence":{"score":6,"comment":""},"lexical":{"score":6,"comment":""},"grammar":{"score":6,"comment":""}},"strengths":[""],"improvements":[""],"rewrites":[{"original":"","revised":"","reason":""}],"summary":""}`;
+}
+function speakingPrompt(part: string, transcript: string, durationSec: number) {
+  return `你是一名资深雅思口语考官。根据下面的口语转写文本给考生做评估。注意：你只能看到转写文本，看不到发音与语调，pronunciation 项请基于“可理解度/停顿与重复”估计并注明局限。
+
+Part/题目：
+"""
+${part}
+"""
+
+时长：约 ${durationSec} 秒
+转写文本：
+"""
+${transcript}
+"""
+
+返回 JSON：{"band":6,"criteria":{"fluency":{"score":6,"comment":""},"lexical":{"score":6,"comment":""},"grammar":{"score":6,"comment":""},"pronunciation":{"score":6,"comment":""}},"strengths":[""],"improvements":[""],"sampleAnswers":[""],"summary":""}。全部用中文解释。`;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return json({ error: "只支持 POST" }, 405);
+
+  const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+  const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const DEEPSEEK_API_KEY = Deno.env.get("DEEPSEEK_API_KEY");
+  if (!DEEPSEEK_API_KEY) return json({ error: "AI 服务未配置" }, 503);
+
+  const authHeader = req.headers.get("Authorization") || "";
+  const userClient = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: authHeader } } });
+  const { data: userData, error: userError } = await userClient.auth.getUser();
+  if (userError || !userData?.user) return json({ error: "请先登录后再使用 AI 批改" }, 401);
+  const user = userData.user;
+
+  let body: any;
+  try { body = await req.json(); } catch { return json({ error: "请求格式错误" }, 400); }
+  const kind = body?.kind === "speaking" ? "speaking" : "writing";
+  const text = String(body?.text || body?.transcript || "").trim();
+  if (text.length < 40) return json({ error: "内容太短，无法评分（至少 40 个字符）" }, 400);
+  if (text.length > 12000) return json({ error: "内容太长，请压缩到 12000 字符以内" }, 400);
+
+  const admin = createClient(SUPABASE_URL, SERVICE_KEY);
+  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const { count, error: countError } = await admin
+    .from("ai_usage")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .gte("created_at", since);
+  if (countError) return json({ error: "配额检查失败" }, 500);
+  if ((count || 0) >= DAILY_LIMIT) return json({ error: `今天的 AI 批改次数已用完（每天 ${DAILY_LIMIT} 次），明天再来` }, 429);
+
+  const system = kind === "speaking"
+    ? "你是专业、严格的雅思口语考官，输出必须是合法 JSON。"
+    : "你是专业、严格的雅思写作考官，输出必须是合法 JSON。";
+  const userPrompt = kind === "speaking"
+    ? speakingPrompt(String(body?.part || "Part 1-3"), text, Number(body?.durationSec) || 0)
+    : writingPrompt(Number(body?.task) === 1 ? 1 : 2, String(body?.prompt || "").slice(0, 3000), text);
+
+  let apiResponse: Response;
+  try {
+    apiResponse = await fetch("https://api.deepseek.com/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${DEEPSEEK_API_KEY}` },
+      body: JSON.stringify({
+        model: "deepseek-chat",
+        messages: [{ role: "system", content: system }, { role: "user", content: userPrompt }],
+        temperature: 0.2,
+        max_tokens: 1200,
+        response_format: { type: "json_object" }
+      })
+    });
+  } catch {
+    return json({ error: "AI 服务连接失败，请稍后再试" }, 502);
+  }
+  if (!apiResponse.ok) {
+    const detail = await apiResponse.text().catch(() => "");
+    return json({ error: "AI 服务返回错误", detail: detail.slice(0, 200) }, 502);
+  }
+  const completion = await apiResponse.json();
+  const content = completion?.choices?.[0]?.message?.content || "";
+  let result: any;
+  try { result = JSON.parse(content); } catch { return json({ error: "AI 返回格式异常，请重试" }, 502); }
+
+  await admin.from("ai_usage").insert({ user_id: user.id, kind, tokens: completion?.usage?.total_tokens || null });
+  return json({ ...result, usage: completion?.usage || null, remaining: Math.max(0, DAILY_LIMIT - (count || 0) - 1) });
+});
