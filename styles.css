@@ -167,3 +167,4 @@ body { text-wrap:pretty; }
 .library-attribution a{color:var(--blue)}
 .voice-picker{display:inline-flex;align-items:center;gap:.4rem;font-size:.8rem;color:var(--muted)}.voice-picker select{max-width:200px;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:.35rem .5rem}
 .exam-image{max-width:100%;border-radius:12px;border:1px solid var(--line);margin:.2rem 0}#ex-tts{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}#ex-tts[hidden]{display:none}#ex-transcript p{white-space:pre-wrap;line-height:1.7;max-height:320px;overflow:auto;color:var(--muted);font-size:.92rem}
+.listen-speed{display:inline-flex;align-items:center;gap:.4rem;font-size:.85rem;color:var(--muted)}.listen-speed select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:.3rem .45rem}

@@ -46,8 +46,20 @@ export async function renderMock(){
  const finish=()=>{if(person!==owner()||revision!==ticket)return;save({done:true});renderMock();};
  const tick=()=>{const seconds=Math.ceil((a.end-Date.now())/1000);if(seconds<=0){finish();return;}clock.textContent=`剩余 ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;};
  if(a.end<=Date.now()){finish();return;}tick();timer=setInterval(tick,1000);
+ const RATE_KEY="vocab-ielts-listen-rate";
+ const RATES=[0.5,0.6,0.75,0.9,1,1.25,1.5,1.75,2];
+ const readRate=()=>{let v=0.9;try{v=Number(localStorage.getItem(RATE_KEY))||0.9;}catch{};return RATES.includes(v)?v:0.9;};
+ let listenSpeed=readRate();
+ const speedWrap=node('label');speedWrap.className='listen-speed';speedWrap.append(node('span','语速 '));
+ const speedSelect=node('select');
+ for(const r of RATES)speedSelect.add(new Option(r+'×',String(r)));
+ speedSelect.value=String(listenSpeed);
+ speedSelect.onchange=()=>{listenSpeed=Number(speedSelect.value);try{localStorage.setItem(RATE_KEY,speedSelect.value);}catch{};box.querySelectorAll('audio').forEach(a=>{a.playbackRate=listenSpeed;});};
+ speedWrap.append(speedSelect);
+ if(subject==='listening')box.append(speedWrap);
+
  let index=0;parts.forEach((p,part)=>{const group=node('section');group.className='metric-card';group.append(node('h3',`${part+1}. ${p.title}`));if(p.text)group.append(node('pre',p.text));
- if(p.audio){const audio=node('audio');audio.src=p.audio;audio.preload='none';const play=action('播放本段录音',async()=>{if(box.querySelector('audio[data-active]'))return;play.disabled=true;audio.dataset.active='1';try{await audio.play();if(revision===ticket)save({played:[...new Set([...attempt().played,part])]});}catch{play.disabled=false;delete audio.dataset.active;play.textContent='播放失败，点击重试';}});audio.onended=()=>{delete audio.dataset.active;play.textContent='本段已播放';};if(a.played.includes(part)){play.disabled=true;play.textContent='本段已播放';}group.append(audio,play);}
+ if(p.audio){const audio=node('audio');audio.src=p.audio;audio.preload='none';audio.playbackRate=listenSpeed;const play=action('播放本段录音',async()=>{if(box.querySelector('audio[data-active]'))return;play.disabled=true;audio.dataset.active='1';try{await audio.play();if(revision===ticket)save({played:[...new Set([...attempt().played,part])]});}catch{play.disabled=false;delete audio.dataset.active;play.textContent='播放失败，点击重试';}});audio.onended=()=>{delete audio.dataset.active;play.textContent='本段已播放';};if(a.played.includes(part)){play.disabled=true;play.textContent='本段已播放';}group.append(audio,play);}
  p.prompts.forEach(prompt=>{const i=index++;const label=node('label',subject==='writing'?prompt:`${i+1}. ${prompt}`);const input=node(subject==='writing'?'textarea':'input');input.value=a.answers[i]||'';label.append(input);group.append(label);const counter=node('small');if(subject==='writing'){input.rows=10;group.append(counter);counter.textContent=`${countWords(input.value)} 词`;}
  input.oninput=()=>{if(person!==owner()||ticket!==revision)return;if(Date.now()>=a.end){finish();return;}const answers=[...attempt().answers];answers[i]=input.value;save({answers});counter.textContent=`${countWords(input.value)} 词`;};});box.append(group);});
  const submit=action('交卷',()=>{submit.hidden=true;const confirm=action('确认交卷',finish);const cancel=action('继续作答',()=>{confirm.remove();cancel.remove();submit.hidden=false;});box.append(confirm,cancel);});box.append(submit);

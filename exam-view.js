@@ -73,20 +73,38 @@ function splitTranscript(text){
   }
   return raw.length?raw:[t];
 }
+const LISTEN_RATE_KEY="vocab-ielts-listen-rate";
+const LISTEN_RATES=[0.5,0.6,0.75,0.9,1,1.25,1.5,1.75,2];
+function listenRate(){
+  let v=0.9;
+  try{v=Number(localStorage.getItem(LISTEN_RATE_KEY))||0.9;}catch{}
+  return LISTEN_RATES.includes(v)?v:0.9;
+}
+function listenRateSelect(onchange){
+  const wrap=document.createElement("label");wrap.className="listen-speed";wrap.append(document.createTextNode("语速 "));
+  const select=document.createElement("select");select.id="ex-rate";
+  for(const r of LISTEN_RATES)select.add(new Option(r+"×",String(r)));
+  select.value=String(listenRate());
+  select.onchange=()=>{try{localStorage.setItem(LISTEN_RATE_KEY,select.value);}catch{};onchange&&onchange(Number(select.value));};
+  wrap.append(select);
+  return wrap;
+}
 function renderListening(row){
   const box=el('tts');box.hidden=false;box.replaceChildren();
   const segs=splitTranscript(row.transcript);
   const resetLabels=()=>box.querySelectorAll("button[data-label]").forEach(b=>{b.textContent=b.dataset.label;});
+  box.append(listenRateSelect((rate)=>status("听力语速已调整为 "+rate+"×")));
   const stop=button('停止播放',()=>{window.__vocabStopSpeech&&window.__vocabStopSpeech();resetLabels();status('已停止');});
   box.append(stop);
   segs.forEach((seg,idx)=>{
     const label=segs.length===4?`播放 Part ${idx+1}`:(segs.length>1?`播放第 ${idx+1} 段`:'播放全文');
     const b=button(label,()=>{
       if(!window.__vocabSpeakLong){status('此浏览器不支持朗读；可展开下方「显示听力原文」阅读');el('transcript').open=true;return;}
+      const rate=listenRate();
       b.textContent='朗读中…';
-      status(`正在朗读${segs.length>1?`第 ${idx+1} 段`:"全文"}…`);
-      window.__vocabSpeakLong(seg,0.95,
-        (n,total)=>{status(`正在朗读第 ${idx+1} 段 · ${n}/${total} 句…`);},
+      status(`正在朗读${segs.length>1?`第 ${idx+1} 段`:"全文"}（${rate}×）…`);
+      window.__vocabSpeakLong(seg,rate,
+        (n,total)=>{status(`正在朗读第 ${idx+1} 段（${rate}×）· ${n}/${total} 句…`);},
         ()=>{b.textContent=label;status('朗读结束');},
         (e)=>{b.textContent=label;const err=(e&&e.error)||'浏览器限制';status(`朗读失败（${err}）：已展开原文，可对照阅读；也可在单词库切换本地音色`);el('transcript').open=true;}
       );
