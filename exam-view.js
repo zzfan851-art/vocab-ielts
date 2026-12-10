@@ -92,26 +92,44 @@ function listenRateSelect(onchange){
 function renderListening(row){
   const box=el('tts');box.hidden=false;box.replaceChildren();
   const segs=splitTranscript(row.transcript);
-  const resetLabels=()=>box.querySelectorAll("button[data-label]").forEach(b=>{b.textContent=b.dataset.label;});
-  box.append(listenRateSelect((rate)=>status("听力语速已调整为 "+rate+"×")));
-  const stop=button('停止播放',()=>{window.__vocabStopSpeech&&window.__vocabStopSpeech();resetLabels();status('已停止');});
-  box.append(stop);
-  segs.forEach((seg,idx)=>{
-    const label=segs.length===4?`播放 Part ${idx+1}`:(segs.length>1?`播放第 ${idx+1} 段`:'播放全文');
-    const b=button(label,()=>{
-      if(!window.__vocabSpeakLong){status('此浏览器不支持朗读；可展开下方「显示听力原文」阅读');el('transcript').open=true;return;}
-      const rate=listenRate();
-      b.textContent='朗读中…';
-      status(`正在朗读${segs.length>1?`第 ${idx+1} 段`:"全文"}（${rate}×）…`);
-      window.__vocabSpeakLong(seg,rate,
-        (n,total)=>{status(`正在朗读第 ${idx+1} 段（${rate}×）· ${n}/${total} 句…`);},
-        ()=>{b.textContent=label;status('朗读结束');},
-        (e)=>{b.textContent=label;const err=(e&&e.error)||'浏览器限制';status(`朗读失败（${err}）：已展开原文，可对照阅读；也可在单词库切换本地音色`);el('transcript').open=true;}
-      );
+  const rate=()=>listenRate();
+  let audio=null;
+  if(row.audioUrl){
+    const label=document.createElement("div");label.className="listen-original";
+    label.append(document.createTextNode("原声录音"));
+    audio=document.createElement("audio");
+    audio.controls=true;audio.preload="none";audio.src=row.audioUrl;audio.playbackRate=rate();
+    audio.onerror=()=>status("原声录音加载失败（可能网络限制），可点下方「朗读原文」用语音合成播放");
+    box.append(label,audio);
+  }
+  const speed=listenRateSelect((v)=>{if(audio)audio.playbackRate=v;status("听力语速已调整为 "+v+"×");});
+  box.append(speed);
+  if("speechSynthesis" in window){
+    const ttsWrap=document.createElement("div");ttsWrap.className="listen-tts";
+    const ttsTitle=document.createElement("div");ttsTitle.className="listen-tts-title";ttsTitle.textContent="朗读原文（语音合成）";
+    ttsWrap.append(ttsTitle);
+    const resetLabels=()=>ttsWrap.querySelectorAll("button[data-label]").forEach(b=>{b.textContent=b.dataset.label;});
+    ttsWrap.append(button('停止朗读',()=>{window.__vocabStopSpeech&&window.__vocabStopSpeech();resetLabels();status('已停止');}));
+    segs.forEach((seg,idx)=>{
+      const label=segs.length===4?`朗读 Part ${idx+1}`:(segs.length>1?`朗读第 ${idx+1} 段`:'朗读全文');
+      const b=button(label,()=>{
+        if(!window.__vocabSpeakLong){status('此浏览器不支持朗读；可展开下方「显示听力原文」阅读');el('transcript').open=true;return;}
+        const r=rate();
+        b.textContent='朗读中…';
+        status(`正在朗读${segs.length>1?`第 ${idx+1} 段`:"全文"}（${r}×）…`);
+        window.__vocabSpeakLong(seg,r,
+          (n,total)=>{status(`正在朗读第 ${idx+1} 段（${r}×）· ${n}/${total} 句…`);},
+          ()=>{b.textContent=label;status('朗读结束');},
+          (e)=>{b.textContent=label;const err=(e&&e.error)||'浏览器限制';status(`朗读失败（${err}）：已展开原文，可对照阅读；也可在单词库切换本地音色`);el('transcript').open=true;}
+        );
+      });
+      b.dataset.label=label;
+      ttsWrap.append(b);
     });
-    b.dataset.label=label;
-    box.append(b);
-  });
+    box.append(ttsWrap);
+  }else{
+    status('此浏览器不支持语音合成：如原声录音无法播放，可展开下方「显示听力原文」阅读');
+  }
   const tb=el('transcript');tb.hidden=false;tb.open=false;const p=tb.querySelector('p');if(p)p.textContent=row.transcript;
 }
 async function importBundle(){

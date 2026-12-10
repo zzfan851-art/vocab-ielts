@@ -28,6 +28,7 @@ export function validatePack(input,files=new Map()) {
       const row={id,source:'real_exam',examId:x.examId.trim(),skill,text:hasText?x.text:'',title:String(x.title||''),category:String(x.category||''),sourceLabel:String(x.sourceLabel||''),month:String(x.month||''),testNo:Number.isInteger(x.testNo)?x.testNo:null,passage:Number.isInteger(x.passage)?x.passage:null};
       for(const key of ['questions','key','transcript'])if(x[key]!==undefined){if(typeof x[key]!=='string')throw Error(`${key} 应为文本`);row[key]=x[key];}
       if(typeof x.image==='string'&&x.image.startsWith('data:image/')&&x.image.length<2500000)row.image=x.image;
+      if(typeof x.audioUrl==='string'&&/^https?:\/\//.test(x.audioUrl)&&x.audioUrl.length<600)row.audioUrl=x.audioUrl;
       return row;
     }
     if(!Number.isInteger(x.book)||x.book<7||x.book>20||!Number.isInteger(x.test)||x.test<1||x.test>4||!Object.hasOwn(skills,x.skill)||typeof x.text!=='string'||!x.text.trim())throw Error('检查册号（7–20）、套号（1–4）、科目和英文题干');
