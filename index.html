@@ -282,6 +282,7 @@
         <label>邮箱地址<input id="account-email" type="email" placeholder="you@example.com" autocomplete="email"></label>
         <label>密码<input id="account-password" type="password" placeholder="至少 6 位" autocomplete="current-password"></label>
         <div class="account-actions"><button class="primary-button" id="account-login">登录</button><button class="secondary-button" id="account-signup">创建账号</button></div>
+        <div class="account-links"><button type="button" class="text-button" id="forgot-password">忘记密码？</button><button type="button" class="text-button hidden" id="resend-verify">重发验证邮件</button></div>
       </div>
       <div id="account-signed-in" class="account-signed-in hidden"><button id="ops-open" class="secondary-button hidden">运营后台</button>
         <div class="account-profile" id="account-profile">
@@ -293,10 +294,17 @@
           </div>
         </div>
         <div class="signed-in-label">当前登录账号</div><strong id="account-email-label"></strong>
+        <div class="account-reset hidden" id="account-reset-password">
+          <label>设置新密码<input id="reset-password" type="password" minlength="6" placeholder="至少 6 位" autocomplete="new-password"></label>
+          <button class="primary-button" id="reset-password-save">保存新密码</button>
+        </div>
         <button class="primary-button" id="sync-now">立即同步</button><button class="secondary-button" id="account-logout">退出登录</button>
+        <button type="button" class="text-button danger-text" id="delete-cloud-data">删除云端学习数据</button>
+        <small class="account-danger-note">如需注销账号（彻底删除账户），请联系管理员处理；删除云端数据不影响本机记录。</small>
       </div>
       <div class="account-status" id="account-status">学习记录保存在当前设备。</div>
       <div class="account-actions"><button class="secondary-button" id="copy-diagnostics">复制诊断信息</button></div>
+      <div class="account-meta"><span id="app-version"></span></div>
     </section>
   </div>
   <div class="modal-backdrop" id="avatar-modal" aria-hidden="true">

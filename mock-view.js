@@ -246,10 +246,10 @@ function openPassageModal({title,text,highlight}){
 }
 function renderObjectiveReport(box,subject,parts,keys,a,score){
  const analysis=analyzeAttempt({subject,parts,answers:a.answers,keys,played:a.played});
- const pct=keys.length?Math.round(score.raw/keys.length*100):0;
+ const validTotal=score.validTotal??keys.length;const pct=validTotal?Math.round(score.raw/validTotal*100):0;
  const card=node('section');card.className='metric-card';
  card.append(node('h3',`${subjects[subject]}估分 Band ${score.band.toFixed(1)}`));
- line(card,`答对 ${score.raw} / ${keys.length}（${pct}%）${score.scaled?`，折算 ${score.scaledRaw}/40`:''}，错 ${analysis.wrong.length} 题。Band 按官方换算表估算，正式考试分界会随试卷变化。`);
+ line(card,`答对 ${score.raw} / ${validTotal}（${pct}%）${score.scaled?`，折算 ${score.scaledRaw}/40`:''}${score.missing?`（另有 ${score.missing} 题原题答案缺失，不计入）`:''}，错 ${analysis.wrong.length} 题。Band 按官方换算表估算，正式考试分界会随试卷变化。`);
  const target=score.band<6?6:score.band<7?6.5:7.5;
  const gap=bandGap(score,subject,target);
  if(gap)line(card,gap.reached?`已达到 ${target.toFixed(1)} 档，下一档可冲 ${Math.min(9,target+0.5).toFixed(1)}。`:`按练习换算表，${target.toFixed(1)} 分约需答对 ${gap.need} 题，你差 ${gap.gap} 题。`);
@@ -298,7 +298,7 @@ function renderObjectiveReport(box,subject,parts,keys,a,score){
  card.append(node('h4','怎么改：下一步建议'));
  const ul=node('ul');plan.forEach(p=>{const li=node('li');li.append(node('strong',p.title));li.append(node('div',p.detail));ul.append(li);});card.append(ul);
  box.append(card);
- const record={at:a.end,subject,band:score.band,raw:score.raw,total:keys.length,scaledRaw:score.scaledRaw??score.raw,wrong:analysis.wrong.length,
+ const record={at:a.end,subject,band:score.band,raw:score.raw,total:score.validTotal??keys.length,scaledRaw:score.scaledRaw??score.raw,wrong:analysis.wrong.length,
   byType:analysis.byType.map(t=>({label:t.label,wrong:t.wrong,total:t.total})),
   byPart:analysis.byPart.map(p=>({title:String(p.title||'').slice(0,40),correct:p.correct,total:p.total})),
   wrongItems:analysis.wrong.map(w=>({index:w.index,prompt:(w.prompt||'').slice(0,120),answer:(w.answer||'').slice(0,60),key:String(w.key||'').slice(0,80),reason:(w.reason||'').slice(0,90),evidence:(w.evidence||'').slice(0,180),evidenceLabel:w.evidenceLabel||'',keyText:(w.keyText||'').slice(0,140)}))};
@@ -322,7 +322,7 @@ export async function renderMock(){
  stopMock();closeHistoryModal();closePassageModal();const ticket=revision,person=owner(),box=root();box.replaceChildren(node('h2','学术类单科模考'));
  const label=node('label','考试科目');const select=node('select');for(const [id,name] of Object.entries(subjects))select.add(new Option(name,id));select.value=subject;select.onchange=()=>{subject=select.value;renderMock();};label.append(select);box.append(label);
  const minutes=subject==='listening'?30:60;
- line(box,`${subjects[subject]} · ${minutes} 分钟 · ${subject==='writing'?'两项写作任务，建议分配 20 / 40 分钟':'40 题，每题 1 分'}。`);
+ line(box,`${subjects[subject]} · ${minutes} 分钟 · ${subject==='writing'?'两项写作任务，建议分配 20 / 40 分钟':'题数以本次组卷为准，每题 1 分'}。`);
  const a=attempt();
  if(!a){renderRecentHistory(box);
  line(box,'本次从实考真题库随机组卷：阅读抽 3 篇 / 听力抽 1 套 / 写作抽 1 套；交卷后生成评分与错题分析。');box.append(action('开始考试',async e=>{e.currentTarget.disabled=true;try{let sel=null,built=null;try{sel=await pickSelection(subject);built=sel?await buildPaper(subject,sel):null;}catch{}if(revision!==ticket||owner()!==person)return;save({end:Date.now()+minutes*60000,answers:[],done:false,played:[],paper:built?sel:null});renderMock();}catch{if(revision===ticket){renderMock();line(box,'试卷加载失败，请检查网络后重试。');}}}));return;}

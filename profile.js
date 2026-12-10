@@ -60,6 +60,7 @@ export function paintAvatar(node, profile, fallbackName = '') {
 export function fileToAvatar(file, size = 192) {
   return new Promise((resolve, reject) => {
     if (!file || !/^image\//.test(file.type)) { reject(new Error('请选择图片文件')); return; }
+    if (file.size > 10 * 1024 * 1024) { reject(new Error('图片太大，请选择小于 10MB 的图片')); return; }
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {

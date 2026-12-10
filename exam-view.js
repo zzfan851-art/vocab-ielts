@@ -50,6 +50,7 @@ async function speaking(ticket){
   panel.append(node('h4','口语评分（自评 + 录音指标）'));
   const dur=Number(p.speakingDuration||0),words=(p.speechTranscript||'').trim().split(/\s+/).filter(Boolean).length;
   if(dur)line(panel,`本次录音：约 ${dur} 秒${words?` · 识别到 ${words} 词 · 语速约 ${Math.round(words/(dur/60))} 词/分钟`:''}`);
+  if(dur&&!words&&SpeechRec)line(panel,'本次没有识别到文字（浏览器语音识别可能不可用或网络受限），可以直接回放录音并按标准自评。');
   if(!SpeechRec)line(panel,'当前浏览器不支持语音转写：可回放录音，按 IELTS 口语标准自评。');
   const criteria=['流利度与连贯','词汇多样性','语法准确性','发音与清晰度'];
   const selects=criteria.map((c,i)=>{

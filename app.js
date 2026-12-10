@@ -51,7 +51,9 @@ function ensureWordPacks(){
 }
 let editingWordId = null;
 let currentView = "home", sessionWords = [], sessionIndex = 0, studyMode = "recognition", toastTimer, answerAttempts = 0, answerPending = false, answerCommitted = false;
+const APP_VERSION=typeof __APP_VERSION__!=="undefined"?__APP_VERSION__:"dev";
 let supabaseClient = null, currentUser = null, syncTimer = null, cloudInit = null, syncQueue = Promise.resolve();
+let recoveryMode=false, pendingProfilePrompt=false;
 
 let studyClock = null, extraPractice = false, studyGeneration = 0;
 function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],profile:{...DEFAULT_PROFILE},updatedAt:new Date().toISOString()};}
@@ -130,6 +132,7 @@ function diagnosticsText(){
  const log=diagRead();
  let voices=0;try{voices=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang)).length;}catch{}
  return [
+  `app: ${APP_VERSION}`,
   `time: ${new Date().toISOString()}`,
   `url: ${location.href}`,
   `ua: ${navigator.userAgent}`,
@@ -556,7 +559,7 @@ function saveAvatar(){
  toast("头像已更新");
 }
 function maybePromptProfile(){
- if(!currentUser)return;
+ if(!currentUser||recoveryMode)return;
  if(profileOf().name)return;
  const modal=$("#account-modal");
  if(modal&&!modal.classList.contains("open"))openAccount();
@@ -579,6 +582,14 @@ function refreshAccountUI(){
   if(!configured)setSyncStatus("本机模式 · 尚未配置云端服务","muted");
   else if(currentUser)setSyncStatus("已登录 · 云端同步已连接","good");
   else setSyncStatus("云端服务已配置 · 请登录","muted");
+  const forgot=$("#forgot-password");
+  if(forgot)forgot.classList.toggle("hidden",!configured||!!currentUser);
+  const resend=$("#resend-verify");
+  if(resend)resend.classList.toggle("hidden",!(configured&&currentUser&&!currentUser.email_confirmed_at));
+  const resetBox=$("#account-reset-password");
+  if(resetBox)resetBox.classList.toggle("hidden",!recoveryMode);
+  const ver=$("#app-version");
+  if(ver)ver.textContent=`Vocab IELTS v${APP_VERSION}`;
   renderProfileHeader();renderAccountProfile();
 }
 function hasCloudConfig(){
@@ -621,6 +632,7 @@ async function initCloud(){
     const nextUser=session?.user||null;
     const changed=nextUser?.id!==currentUser?.id;
     currentUser=nextUser;
+    if(_event==="PASSWORD_RECOVERY"){recoveryMode=true;openAccount();refreshAccountUI();toast("请设置新密码");return;}
     if(changed)refreshAccountUI();
     if(changed&&currentUser)setTimeout(syncFromCloud,0);
   });
@@ -663,6 +675,7 @@ async function syncFromCloud(){
   const {error:upsertError}=await supabaseClient.from("user_state").upsert({user_id:currentUser.id,payload:data,updated_at:new Date().toISOString()},{onConflict:"user_id"});
   if(upsertError){record(supabaseClient,"sync_failed",upsertError);console.error(upsertError);setSyncStatus("云端写入失败","bad");return;}
   setSyncStatus("已同步 · 学习记录已保存到云端","good");renderAll();renderProfileHeader();renderAccountProfile();
+  if(pendingProfilePrompt){pendingProfilePrompt=false;maybePromptProfile();}
 }
 function scheduleCloudSync(){
   if(!supabaseClient||!currentUser)return;
@@ -689,11 +702,42 @@ function authErrorMessage(error){
   if(raw.includes("signups not allowed")||raw.includes("signup is disabled"))return "当前暂未开放注册";
   return error?.message||"服务暂时不可用，请稍后重试";
 }
+async function requestPasswordReset(){
+ const email=$("#account-email").value.trim();
+ if(!email){toast("请先填写邮箱地址，再点忘记密码");return;}
+ if(!supabaseClient){toast("云端服务未连接，请稍后再试");return;}
+ const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+ if(error){const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}
+ else{setSyncStatus("重置密码邮件已发送，请查收邮箱（含垃圾箱）","good");toast("重置密码邮件已发送");}
+}
+async function resendVerification(){
+ if(!currentUser)return;
+ const {error}=await supabaseClient.auth.resend({type:"signup",email:currentUser.email});
+ if(error)toast(authErrorMessage(error));
+ else toast("验证邮件已重新发送，请查收邮箱");
+}
+async function saveResetPassword(){
+ const input=$("#reset-password"),password=input?.value||"";
+ if(password.length<6){toast("新密码至少 6 位");return;}
+ const {error}=await supabaseClient.auth.updateUser({password});
+ if(error){toast(authErrorMessage(error));return;}
+ recoveryMode=false;if(input)input.value="";
+ setSyncStatus("密码已更新，当前账号已登录","good");toast("密码已更新");
+ refreshAccountUI();
+}
+async function deleteCloudData(){
+ if(!currentUser||!supabaseClient){toast("请先登录");return;}
+ if(!window.confirm("确认删除云端学习数据？本机记录不受影响；删除后其他设备也无法恢复。"))return;
+ const {error}=await supabaseClient.from("user_state").delete().eq("user_id",currentUser.id);
+ if(error){toast("删除失败："+authErrorMessage(error));return;}
+ setSyncStatus("云端数据已删除 · 本机记录仍保留","muted");toast("云端学习数据已删除");
+}
 async function signIn(){
   const email=$("#account-email").value.trim(),password=$("#account-password").value;
   if(!email||!password){toast("请输入邮箱和密码");return;}
   const {error}=await supabaseClient.auth.signInWithPassword({email,password});
-  if(error){const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}else{toast("登录成功");setTimeout(()=>maybePromptProfile(),700);}
+  if(error){const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}
+  else{toast("登录成功");pendingProfilePrompt=true;setTimeout(()=>{if(pendingProfilePrompt){pendingProfilePrompt=false;maybePromptProfile();}},3500);}
 }
 async function signUp(){
   const email=$("#account-email").value.trim(),password=$("#account-password").value;
@@ -702,7 +746,7 @@ async function signUp(){
   if(error){record(supabaseClient,"signup_failed",error);const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}
   else if(!result.user?.identities?.length){setSyncStatus("该邮箱已注册，请直接登录","bad");toast("该邮箱已注册，请直接登录");}
   else if(!result.session){setSyncStatus("注册成功，请查收邮箱完成验证","good");toast("验证邮件已发送");}
-  else{toast("注册成功");setTimeout(()=>maybePromptProfile(),700);}
+  else{toast("注册成功");pendingProfilePrompt=true;setTimeout(()=>{if(pendingProfilePrompt){pendingProfilePrompt=false;maybePromptProfile();}},3500);}
 }
 async function signOut(){
   if(!supabaseClient)return;const {error}=await supabaseClient.auth.signOut();
@@ -895,6 +939,10 @@ function init(){
   $("#card-sound").addEventListener("click",e=>speak(e.currentTarget.dataset.speak));
   $("#account-button").addEventListener("click",openAccount);$("#account-close").addEventListener("click",closeAccount);
   $("#save-profile")?.addEventListener("click",saveAccountProfile);
+  $("#forgot-password")?.addEventListener("click",requestPasswordReset);
+  $("#resend-verify")?.addEventListener("click",resendVerification);
+  $("#reset-password-save")?.addEventListener("click",saveResetPassword);
+  $("#delete-cloud-data")?.addEventListener("click",deleteCloudData);
   $("#edit-avatar")?.addEventListener("click",openAvatarPicker);
   $("#avatar-close")?.addEventListener("click",closeAvatarPicker);
   $("#avatar-save")?.addEventListener("click",saveAvatar);

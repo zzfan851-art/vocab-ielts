@@ -1,3 +1,4 @@
+export const MISSING_ANSWER='__MISSING__';
 const normalize = value => String(value ?? '').normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
 // 官方 Academic 换算表（40 题制）
 function thresholds(subject) {
@@ -8,11 +9,14 @@ function thresholds(subject) {
 export function objectiveScore(answers, keys, subject) {
   const total = keys.length;
   if (!total) throw Error('试卷没有答案');
-  const correct = keys.map((key,i) => String(key ?? '').split('|').some(option => normalize(option) === normalize(answers[i])));
+  const valid = keys.map((key,i)=>({key,i})).filter(item=>item.key!==MISSING_ANSWER);
+  const validTotal = valid.length;
+  if (!validTotal) throw Error('试卷没有可用答案');
+  const correct = keys.map((key,i) => key === MISSING_ANSWER ? false : String(key ?? '').split('|').some(option => normalize(option) === normalize(answers[i])));
   const raw = correct.filter(Boolean).length;
-  const scaledRaw = total === 40 ? raw : Math.round(raw * 40 / total);
+  const scaledRaw = validTotal === 40 ? raw : Math.round(raw * 40 / validTotal);
   const band = thresholds(subject).reduce((band,min,i)=>scaledRaw>=min?i/2:band,0);
-  return {raw, correct, band, total, scaledRaw, scaled: total !== 40};
+  return {raw, correct, band, total, validTotal, missing: total - validTotal, scaledRaw, scaled: validTotal !== 40};
 }
 export function rawForBand(subject, band) {
   const t = thresholds(subject);
@@ -22,7 +26,7 @@ export function rawForBand(subject, band) {
 export function bandGap(score, subject, target = 6) {
   const need40 = rawForBand(subject, target);
   if (need40 === null) return null;
-  const total = score.total ?? 40;
+  const total = score.validTotal ?? score.total ?? 40;
   const need = Math.round(need40 * total / 40);
   const currentScaled = score.scaledRaw ?? score.raw;
   return { target, need, current: score.raw, gap: Math.max(0, need - score.raw), reached: currentScaled >= need40 };

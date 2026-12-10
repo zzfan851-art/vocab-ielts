@@ -1,4 +1,5 @@
 // 模考错题分析：题型分类、错因判断、原文定位、改进建议
+const MISSING='__MISSING__';
 export function normalize(value) {
   return String(value ?? '').normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
 }
@@ -103,6 +104,7 @@ export function analyzeAttempt({ subject, parts, answers, keys, played = [] }) {
     const partPlayed = subject !== 'listening' || played.includes(partIndex);
     partKeys.forEach((key, i) => {
       const index = offset + i;
+      if (String(key).includes(MISSING)) { return; }
       const answer = answers[index] ?? '';
       const prompt = (part.prompts || [])[i] || '';
       const type = classifyQuestion({ subject, prompt, key });

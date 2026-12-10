@@ -171,6 +171,8 @@ async function main(){
    assert(await ev(`document.querySelector('#account-profile')?.classList.contains('hidden')`),'未登录时不应显示资料编辑');
    assert(await ev(`document.querySelector('#account-label')?.textContent==='登录 / 同步'`),'页头账号文案异常');
    assert(await ev(`document.querySelector('#account-label')?.textContent==='登录 / 同步' && !!document.querySelector('#top-avatar')`),'缺少页头头像位');
+   assert(await ev(`!!document.querySelector('#forgot-password') && !document.querySelector('#forgot-password').classList.contains('hidden')`),'缺少忘记密码入口');
+   assert(await ev(`/v${''}|v\\d/.test(document.querySelector('#app-version')?.textContent||'') || /Vocab IELTS v/.test(document.querySelector('#app-version')?.textContent||'')`),'缺少版本号展示');
    await ev(`document.querySelector('#account-close').click()`);
   });
   await step('Service Worker 已注册（PWA/离线）',async()=>{
