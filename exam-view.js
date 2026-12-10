@@ -2,6 +2,7 @@ import {setupMock,renderMock,stopMock} from './mock-view.js';
 import {skills,examples,sources,validatePack,countWords,getRow,storeRows,listRealExams,realExamLabel} from './exam-library.js';
 const el=id=>document.getElementById('ex-'+id);
 let owner,entries,commit,item,version=0,urls=[],recorder,quote='';
+let realRows=[];
 const scope=()=>`${owner()}:${item.id}`;
 function progress(){return entries()[scope()]||{answer:'',notes:[]};}
 function save(fields){commit(scope(),{...progress(),...fields,updatedAt:new Date().toISOString()});}
@@ -37,17 +38,89 @@ async function translate(){
   }catch{if(seq===request&&version===ticket)output.textContent='在线翻译暂不可用，可用下方链接查看译文。';}finally{online.disabled=false;}
  });target.append(picker,output,online,fallback);picker.onchange=display;display();
 }
-async function speaking(ticket){const container=el('speaking'),id=scope();const play=document.createElement('audio');play.controls=true;const old=await getRow('recordings',id);if(ticket!==version)return;if(old){play.src=objectUrl(old.blob);container.append(play);}
- const control=button('开始录音',async()=>{if(recorder?.state==='recording'){recorder.stop();return;}control.disabled=true;let stream;
- try{stream=await navigator.mediaDevices.getUserMedia({audio:true});if(ticket!==version){stream.getTracks().forEach(t=>t.stop());return;}const current=new MediaRecorder(stream),chunks=[];recorder=current;
- current.ondataavailable=e=>chunks.push(e.data);current.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());if(recorder===current)recorder=null;const blob=new Blob(chunks,{type:current.mimeType});try{await storeRows('recordings',[{id,blob}]);if(ticket===version){play.src=objectUrl(blob);container.append(play);control.textContent='重新录音';status('录音已保存到本机');}}catch{if(ticket===version)status('录音保存失败，请检查存储空间');}};
- current.start();control.textContent='停止并保存录音';}catch{stream?.getTracks().forEach(t=>t.stop());status('无法录音，请检查麦克风权限或使用文字作答。');}finally{control.disabled=false;}});container.prepend(control);
+async function speaking(ticket){
+ const container=el('speaking');container.replaceChildren();const id=scope();
+ const play=document.createElement('audio');play.controls=true;
+ let transcript='',recStart=0,recognition=null;
+ const SpeechRec=window.SpeechRecognition||window.webkitSpeechRecognition;
+ function renderScorePanel(){
+  container.querySelectorAll('.speaking-score').forEach(x=>x.remove());
+  const p=progress();
+  const panel=document.createElement('div');panel.className='speaking-score';
+  panel.append(node('h4','口语评分（自评 + 录音指标）'));
+  const dur=Number(p.speakingDuration||0),words=(p.speechTranscript||'').trim().split(/\s+/).filter(Boolean).length;
+  if(dur)line(panel,`本次录音：约 ${dur} 秒${words?` · 识别到 ${words} 词 · 语速约 ${Math.round(words/(dur/60))} 词/分钟`:''}`);
+  if(!SpeechRec)line(panel,'当前浏览器不支持语音转写：可回放录音，按 IELTS 口语标准自评。');
+  const criteria=['流利度与连贯','词汇多样性','语法准确性','发音与清晰度'];
+  const selects=criteria.map((c,i)=>{
+   const label=node('label',c);
+   const select=node('select');
+   select.add(new Option('请选择',''));
+   for(let n=0;n<=9;n++)select.add(new Option(n,n));
+   if(Array.isArray(p.speakingMarks)&&p.speakingMarks[i]!==undefined&&p.speakingMarks[i]!=='')select.value=String(p.speakingMarks[i]);
+   label.append(select);panel.append(label);return select;
+  });
+  panel.append(button(p.speakingBand!=null?'更新评分':'保存评分',()=>{
+   if(selects.some(s=>s.value==='')){status('请为四项评分都选择分数（0–9）');return;}
+   const vals=selects.map(s=>Number(s.value));
+   const band=Math.round((vals.reduce((a,b)=>a+b,0)/4)*2)/2;
+   save({speakingMarks:vals,speakingBand:band});
+   status(`口语评分已保存：Band ${band.toFixed(1)}（自评）`);
+   renderScorePanel();
+  }));
+  if(p.speakingBand!=null)line(panel,`本次口语估分：Band ${Number(p.speakingBand).toFixed(1)}（自评，仅供参考）`);
+  container.append(panel);
+ }
+ const old=await getRow('recordings',id);
+ if(ticket!==version)return;
+ if(old){play.src=objectUrl(old.blob);container.append(play);}
+ const control=button('开始录音',async()=>{
+  if(recorder?.state==='recording'){recorder.stop();return;}
+  control.disabled=true;let stream;
+  try{
+   stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   if(ticket!==version){stream.getTracks().forEach(t=>t.stop());return;}
+   const current=new MediaRecorder(stream),chunks=[];recorder=current;
+   recStart=Date.now();transcript='';
+   if(SpeechRec){
+    try{
+     recognition=new SpeechRec();recognition.lang='en-GB';recognition.continuous=true;recognition.interimResults=false;
+     recognition.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)transcript+=r[0].transcript+' ';}};
+     recognition.onerror=()=>{};
+     recognition.start();
+    }catch{recognition=null;}
+   }
+   current.ondataavailable=e=>chunks.push(e.data);
+   current.onstop=async()=>{
+    stream.getTracks().forEach(t=>t.stop());
+    if(recognition){try{recognition.stop();}catch{}recognition=null;}
+    if(recorder===current)recorder=null;
+    const blob=new Blob(chunks,{type:current.mimeType});
+    const seconds=Math.max(1,Math.round((Date.now()-recStart)/1000));
+    try{
+     await storeRows('recordings',[{id,blob}]);
+     if(ticket===version){
+      save({speakingDuration:seconds,speechTranscript:transcript.trim()});
+      play.src=objectUrl(blob);container.append(play);control.textContent='重新录音';
+      status(`录音已保存（约 ${seconds} 秒），可下方自评打分`);
+      renderScorePanel();
+     }
+    }catch{if(ticket===version)status('录音保存失败，请检查存储空间');}
+   };
+   current.start();control.textContent='停止并保存录音';
+  }catch{stream?.getTracks().forEach(t=>t.stop());status('无法录音，请检查麦克风权限或使用文字作答。');}
+  finally{control.disabled=false;}
+ });
+ container.prepend(control);
+ renderScorePanel();
 }
+function node(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
+function line(container,text){container.append(node('p',text));}
 function controlVisibility(){
  const real=el('source').value==='real_exam';el('cambridge-controls').hidden=real;el('real-wrap').hidden=!real;if(el('bundle-wrap'))el('bundle-wrap').hidden=!real;
 }
 async function populateReal(selectId){
- const rows=await listRealExams();
+ const rows=await listRealExams();realRows=rows;
  const skill=el('real-skill')?el('real-skill').value:'';
  const filtered=rows.filter(r=>!skill||r.skill===skill||r.skill===undefined);
  const select=el('real');select.replaceChildren();
@@ -145,7 +218,7 @@ function renderListening(row){
         window.__vocabSpeakLong(seg,r,
           (n,total)=>{status(`正在朗读第 ${idx+1} 段（${r}×）· ${n}/${total} 句…`);},
           ()=>{b.textContent=label;status('朗读结束');},
-          (e)=>{b.textContent=label;const err=(e&&e.error)||'浏览器限制';status(`朗读失败（${err}）：已展开原文，可对照阅读；也可在单词库切换本地音色`);el('transcript').open=true;}
+          (e)=>{b.textContent=label;const err=(e&&e.error)||'浏览器限制';window.__diag?.('speech',err);status(`朗读失败（${err}）：已展开原文，可对照阅读；也可在单词库切换本地音色`);el('transcript').open=true;}
         );
       });
       b.dataset.label=label;
@@ -201,6 +274,13 @@ export async function renderExam(){
   if(row.skill==='listening')renderListening(row);
   if(row.questions){el('questions').hidden=false;el('questions').textContent=row.questions;}
   if(isReal&&row.skill==='speaking')await speaking(ticket);
+  if(isReal&&realRows.length>1)el('media').append(button('随机换一题',()=>{
+   const want=el('real-skill')?el('real-skill').value:'';
+   const pool=realRows.filter(r=>(!want||r.skill===want)&&r.examId!==row.examId);
+   if(!pool.length)return;
+   el('real').value=pool[Math.floor(Math.random()*pool.length)].examId;
+   renderExam();
+  }));
   if(row.audio){const a=document.createElement('audio');a.controls=true;a.src=objectUrl(row.audio);el('media').append(a);}else if(row.script){el('media').append(button('朗读练习材料',()=>{if(!window.speechSynthesis){status('此浏览器不支持朗读');return;}speechSynthesis.cancel();const voice=new SpeechSynthesisUtterance(row.script);voice.lang='en-GB';speechSynthesis.speak(voice);}));}
   if(row.pdf){const a=document.createElement('a');a.href=objectUrl(row.pdf);a.target='_blank';a.rel='noopener';a.textContent='打开原卷 PDF';el('media').append(a);}
   el('answer').value=progress().answer;el('count').textContent=countWords(el('answer').value)+' 词';el('key').hidden=!row.key;el('key').open=false;el('key').querySelector('p').textContent=row.key||'';showNotes();if(!isReal&&skill==='speaking')await speaking(ticket);

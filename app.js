@@ -99,8 +99,29 @@ function diagPush(type,detail){
   const log=diagRead();log.push({at:new Date().toISOString(),type,detail:String(detail??'').slice(0,400)});
   while(log.length>60)log.shift();
   localStorage.setItem(DIAG_KEY,JSON.stringify(log));
+  remoteReport(type,detail);
  }catch{}
 }
+const REMOTE_KEY='vocab-ielts-device-id';
+let lastRemoteAt=0,remoteSent=0;
+function remoteDeviceId(){
+ try{let v=localStorage.getItem(REMOTE_KEY);if(!v){v=(crypto.randomUUID&&crypto.randomUUID())||String(Date.now())+Math.random();localStorage.setItem(REMOTE_KEY,v);}return v;}catch{return 'unknown';}
+}
+function remoteReport(type,detail){
+ try{
+  const cfg=window.VOCAB_SUPABASE_CONFIG;
+  if(!cfg||!cfg.url||!cfg.anonKey||!navigator.onLine||remoteSent>=30)return;
+  const now=Date.now();
+  if(now-lastRemoteAt<3000)return;
+  lastRemoteAt=now;remoteSent++;
+  fetch(cfg.url+'/rest/v1/client_events',{
+   method:'POST',keepalive:true,
+   headers:{apikey:cfg.anonKey,Authorization:'Bearer '+cfg.anonKey,'Content-Type':'application/json','Prefer':'return=minimal'},
+   body:JSON.stringify([{device_id:remoteDeviceId(),type:String(type).slice(0,40),detail:String(detail??'').slice(0,500),page:location.pathname,ua:navigator.userAgent.slice(0,300)}])
+  }).catch(()=>{});
+ }catch{}
+}
+window.__remoteReport=remoteReport;
 window.__diag=diagPush;
 window.addEventListener('error',e=>diagPush('error',`${e.message||'unknown'} @ ${(e.filename||'').split('/').pop()}:${e.lineno||''}`));
 window.addEventListener('unhandledrejection',e=>diagPush('rejection',(e.reason&&e.reason.message)||String(e.reason||'unknown')));

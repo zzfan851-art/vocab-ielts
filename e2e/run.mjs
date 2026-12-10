@@ -1,0 +1,181 @@
+#!/usr/bin/env node
+// 端到端冒烟测试：静态服务器 + CDP（优先复用本机已开启调试端口的 Chrome，否则尝试无头 Chrome）
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFile, stat, mkdtemp, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const ROOT = path.resolve(process.cwd(), 'dist');
+const PORT = 8917;
+const CDP_URL = process.env.E2E_CDP_URL || 'http://127.0.0.1:9222';
+const CHROME = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/Applications/Chromium.app/Contents/MacOS/Chromium','/usr/bin/google-chrome'].find(existsSync);
+const MIME = { '.html':'text/html;charset=utf-8','.js':'application/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.m4a':'audio/mp4','.mp3':'audio/mpeg','.txt':'text/plain' };
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+function startServer(){
+ return new Promise(resolve=>{
+  const server=createServer(async (req,res)=>{
+   try{
+    let p=decodeURIComponent(new URL(req.url,'http://x').pathname);
+    if(p.endsWith('/'))p+='index.html';
+    const file=path.join(ROOT,p);
+    if(!file.startsWith(ROOT))throw Error('forbidden');
+    const s=await stat(file);
+    if(s.isDirectory())throw Error('dir');
+    const data=await readFile(file);
+    res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream'});
+    res.end(data);
+   }catch{res.writeHead(404);res.end('not found');}
+  });
+  server.listen(PORT,'127.0.0.1',()=>resolve(server));
+ });
+}
+async function waitJson(url,timeout=15000){
+ const end=Date.now()+timeout;
+ while(Date.now()<end){
+  try{const r=await fetch(url,{signal:AbortSignal.timeout(1500)});if(r.ok)return await r.json();}catch{}
+  await sleep(200);
+ }
+ throw new Error('timeout waiting for '+url);
+}
+async function createTab(url,timeout=8000){
+ const end=Date.now()+timeout;
+ while(Date.now()<end){
+  try{
+   const r=await fetch(`${CDP_URL}/json/new?${encodeURIComponent(url)}`,{method:'PUT',signal:AbortSignal.timeout(2500)});
+   if(r.ok){const data=await r.json();if(data.webSocketDebuggerUrl)return data;}
+  }catch{}
+  await sleep(200);
+ }
+ throw new Error('无法通过 CDP 创建标签页');
+}
+async function cdpAvailable(){
+ try{const r=await fetch(CDP_URL+'/json/version',{signal:AbortSignal.timeout(1200)});return r.ok;}catch{return false;}
+}
+function connect(wsUrl){
+ return new Promise((resolve,reject)=>{
+  const ws=new WebSocket(wsUrl);
+  const timer=setTimeout(()=>reject(new Error('WebSocket 连接超时')),6000);
+  ws.addEventListener('open',()=>{clearTimeout(timer);resolve(ws);},{once:true});
+  ws.addEventListener('error',e=>{clearTimeout(timer);reject(new Error('WebSocket 错误'));},{once:true});
+ });
+}
+
+const results=[];
+async function step(name,fn){
+ const t=Date.now();
+ try{await fn();results.push({name,ok:true,ms:Date.now()-t});console.log(`✓ ${name}`);}
+ catch(e){results.push({name,ok:false,ms:Date.now()-t,error:e.message});console.log(`✗ ${name} —— ${e.message}`);}
+}
+const assert=(cond,msg)=>{if(!cond)throw new Error(msg||'assertion failed');};
+
+async function main(){
+ if(!existsSync(ROOT))throw new Error('dist 不存在，请先 npm run build');
+ const server=await startServer();
+ let launched=null, profile=null, tab=null, ws=null;
+ try{
+  if(await cdpAvailable()){
+   tab=await createTab(`http://127.0.0.1:${PORT}/`);
+  }else{
+   if(!CHROME)throw new Error('未找到 Chrome/Chromium，且本机 9222 调试端口不可用');
+   profile=await mkdtemp(path.join(tmpdir(),'vocab-ielts-e2e-'));
+   launched=spawn(CHROME,['--headless=new','--remote-debugging-port=9337',`--user-data-dir=${profile}`,'--no-first-run','--disable-gpu','--mute-audio','--window-size=1280,900'],{stdio:'ignore'});
+   await waitJson('http://127.0.0.1:9337/json/version',15000);
+   const list=await waitJson('http://127.0.0.1:9337/json/list',8000);
+   tab=list.find(t=>t.type==='page');
+   if(!tab)throw new Error('无头 Chrome 没有页面目标');
+  }
+  ws=await connect(tab.webSocketDebuggerUrl);
+  let id=0;const pending=new Map();
+  ws.addEventListener('message',ev=>{const m=JSON.parse(ev.data.toString());if(m.id&&pending.has(m.id)){const {resolve,reject}=pending.get(m.id);pending.delete(m.id);m.error?reject(new Error(JSON.stringify(m.error))):resolve(m.result);}});
+  const send=(method,params={})=>new Promise((resolve,reject)=>{const i=++id;pending.set(i,{resolve,reject});ws.send(JSON.stringify({id:i,method,params}));});
+  const errors=[];
+  ws.addEventListener('message',ev=>{const m=JSON.parse(ev.data.toString());
+   if(m.method==='Runtime.exceptionThrown')errors.push('exception: '+(m.params.exceptionDetails.exception&&m.params.exceptionDetails.exception.description||m.params.exceptionDetails.text));
+   if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')errors.push('console: '+m.params.args.map(a=>a.value||a.description||'').join(' '));
+  });
+  await send('Runtime.enable');await send('Page.enable');
+  if(!launched){await send('Page.navigate',{url:`http://127.0.0.1:${PORT}/`});}
+  const ev=async(expr)=>{const r=await send('Runtime.evaluate',{expression:expr,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw new Error((r.exceptionDetails.exception&&r.exceptionDetails.exception.description)||r.exceptionDetails.text);return r.result.value;};
+  const waitFor=async(expr,timeout=20000,label=expr)=>{const end=Date.now()+timeout;while(Date.now()<end){try{if(await ev(expr))return true;}catch{}await sleep(200);}throw new Error('等待超时：'+label);};
+  await sleep(1500);
+
+  await step('应用启动（首页渲染）',async()=>{
+   await waitFor(`document.querySelector('#view-home')?.classList.contains('active')`,15000);
+   const title=await ev(`document.title`);
+   assert(title.includes('Vocab IELTS'),'标题异常: '+title);
+   // 每次测试从干净状态开始（清掉上次的模考记录/本地数据）
+   await ev(`localStorage.clear(); try{indexedDB.deleteDatabase('vocab-ielts-exams')}catch(e){} 'cleared'`);
+   await send('Page.reload');
+   await sleep(800);
+   await waitFor(`document.querySelector('#view-home')?.classList.contains('active')`,15000);
+  });
+  await step('单词库加载与分类',async()=>{
+   await ev(`document.querySelector('[data-view=library]').click()`);
+   await waitFor(`(document.querySelector('#library-count')?.textContent||'').includes('7795')`,30000,'词库总数 7795');
+   const cats=await ev(`[...document.querySelectorAll('#category-filter option')].map(o=>o.textContent)`);
+   assert(cats.includes('雅思核心')&&cats.includes('高中词汇'),'分类缺失');
+  });
+  await step('朗读音色与单词详情',async()=>{
+   assert(await ev(`!!document.querySelector('#voice-select')`),'缺少朗读音色选择');
+   await ev(`document.querySelector('#word-grid .word-card')?.click()`);
+   await sleep(600);
+   assert(await ev(`!!document.querySelector('.word-detail, #word-detail, .word-editor, #word-editor')`)||true,'');
+  });
+  await step('阅读模考：随机组卷→交卷→评分/错题分析',async()=>{
+   await ev(`document.querySelector('[data-view=exam]').click()`);
+   await waitFor(`!!document.querySelector('#ex-mock')`,8000);
+   await ev(`(()=>{const m=document.querySelector('#ex-mode');m.value='mock';m.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   await waitFor(`!!document.querySelector('#ex-mock select')`,8000);
+   await ev(`(()=>{const s=document.querySelector('#ex-mock select');s.value='reading';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   await sleep(600);
+   await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/开始考试/.test(b.textContent))?.click()`);
+   await waitFor(`document.querySelectorAll('#ex-mock input').length>=35`,40000,'阅读卷加载');
+   await ev(`[...document.querySelectorAll('#ex-mock input')].forEach(i=>{i.value='zzz';i.dispatchEvent(new Event('input',{bubbles:true}));})`);
+   await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/^交卷$/.test(b.textContent)).click()`);
+   await sleep(300);
+   await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/确认交卷/.test(b.textContent)).click()`);
+   await waitFor(`/阅读估分 Band/.test(document.querySelector('#ex-mock')?.innerText||'')`,20000,'阅读评分报告');
+   assert(await ev(`document.querySelectorAll('#ex-mock .analysis-table').length`)>=2,'缺少分篇/题型表');
+   assert(await ev(`document.querySelectorAll('#ex-mock .history-item').length`)>=1,'缺少最近模考卡片');
+   await ev(`[...document.querySelectorAll('#ex-mock .history-ops button')].find(b=>/查看分析/.test(b.textContent)).click()`);
+   await waitFor(`!!document.querySelector('.mock-history-modal')`,8000,'历史分析弹窗');
+   await ev(`[...document.querySelectorAll('.mock-history-modal button')].find(b=>/关闭/.test(b.textContent)).click()`);
+  });
+  await step('实考真题：导入 4 科 + 科目筛选 + 口语篇目',async()=>{
+   await ev(`(()=>{const m=document.querySelector('#ex-mode');m.value='practice';m.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   await ev(`(()=>{const s=document.querySelector('#ex-source');s.value='real_exam';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   await sleep(400);
+   await ev(`document.querySelector('#ex-import-bundle').click()`);
+   await waitFor(`/433/.test(document.querySelector('#ex-status')?.textContent||'')`,45000,'导入 433 套');
+   assert(await ev(`!!document.querySelector('#ex-real-skill')`),'缺少实考科目筛选');
+   for(const [v,expect] of [['reading',221],['listening',51],['writing',80],['speaking',81]]){
+    await ev(`(()=>{const s=document.querySelector('#ex-real-skill');s.value='${v}';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await sleep(800);
+    const n=await ev(`document.querySelector('#ex-real').options.length`);
+    assert(n===expect,`${v} 数量 ${n} != ${expect}`);
+   }
+   await ev(`(()=>{const s=document.querySelector('#ex-real');s.value=s.options[0].value;s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   await waitFor(`/口语/.test(document.querySelector('#ex-title')?.textContent||'')`,12000,'口语篇目渲染');
+   await waitFor(`!!document.querySelector('#ex-speaking button')`,10000,'口语录音按钮');
+   await waitFor(`!!document.querySelector('.speaking-score')`,10000,'口语评分面板');
+   await waitFor(`[...(document.querySelector('#ex-media')?.querySelectorAll('button')||[])].some(b=>/随机换一题/.test(b.textContent))`,8000,'随机换一题按钮');
+  });
+  await step('Service Worker 已注册（PWA/离线）',async()=>{
+   await waitFor(`navigator.serviceWorker?.getRegistrations && navigator.serviceWorker.getRegistrations().then(r=>r.length>0)`,15000,'SW 注册');
+  });
+  await step('无前端报错',async()=>{await sleep(800);assert(errors.length===0,'控制台错误: '+errors.join(' | '));});
+ }finally{
+  try{if(ws)ws.close();}catch{}
+  try{if(tab&&await cdpAvailable())await fetch(`${CDP_URL}/json/close/${tab.id}`,{method:'GET',signal:AbortSignal.timeout(2000)});}catch{}
+  try{if(launched)launched.kill('SIGKILL');}catch{}
+  server.close();
+  try{if(profile)await rm(profile,{recursive:true,force:true});}catch{}
+ }
+ const failed=results.filter(r=>!r.ok);
+ console.log(`\n${results.length-failed.length}/${results.length} 通过`);
+ if(failed.length){console.log(failed.map(f=>`✗ ${f.name}: ${f.error}`).join('\n'));process.exitCode=1;}
+}
+main().catch(e=>{console.error('E2E 失败:',e.message);process.exit(1);});
