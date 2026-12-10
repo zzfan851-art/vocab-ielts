@@ -48,9 +48,9 @@
         <div class="top-actions">
           <span class="today-date" id="today-date"></span>
           <button class="install-app-button hidden" id="install-app-button">安装 App</button>
-          <button class="account-button" id="account-button"><span class="account-dot"></span><span>登录 / 同步</span></button>
+          <button class="account-button" id="account-button"><span class="account-dot" id="account-dot"></span><span id="account-label">登录 / 同步</span></button>
           <button class="icon-button" id="top-theme" aria-label="切换深浅色">◐</button>
-          <div class="avatar">V</div>
+          <div class="avatar" id="top-avatar" aria-hidden="true">V</div>
         </div>
       </header>
 
@@ -284,11 +284,29 @@
         <div class="account-actions"><button class="primary-button" id="account-login">登录</button><button class="secondary-button" id="account-signup">创建账号</button></div>
       </div>
       <div id="account-signed-in" class="account-signed-in hidden"><button id="ops-open" class="secondary-button hidden">运营后台</button>
+        <div class="account-profile" id="account-profile">
+          <div class="account-profile-avatar" id="account-profile-avatar" aria-hidden="true"></div>
+          <div class="account-profile-fields">
+            <label>昵称<input id="account-name" maxlength="20" placeholder="给自己起个名字（最多 20 字）" autocomplete="nickname"></label>
+            <div class="account-actions"><button class="primary-button" id="save-profile">保存昵称</button><button class="secondary-button" id="edit-avatar">编辑头像</button></div>
+            <small id="account-profile-hint" class="account-profile-hint">还没有昵称，起一个名字吧</small>
+          </div>
+        </div>
         <div class="signed-in-label">当前登录账号</div><strong id="account-email-label"></strong>
         <button class="primary-button" id="sync-now">立即同步</button><button class="secondary-button" id="account-logout">退出登录</button>
       </div>
       <div class="account-status" id="account-status">学习记录保存在当前设备。</div>
       <div class="account-actions"><button class="secondary-button" id="copy-diagnostics">复制诊断信息</button></div>
+    </section>
+  </div>
+  <div class="modal-backdrop" id="avatar-modal" aria-hidden="true">
+    <section class="account-modal avatar-modal" role="dialog" aria-modal="true" aria-labelledby="avatar-title">
+      <div class="account-modal-head"><div><div class="eyebrow">YOUR AVATAR</div><h2 id="avatar-title">编辑头像</h2></div><button class="close-button" id="avatar-close" aria-label="关闭">×</button></div>
+      <p class="account-intro">选一个渐变底色，或上传一张照片（会自动裁成正方形并压缩保存）。</p>
+      <div class="avatar-preview" id="avatar-preview" aria-hidden="true"></div>
+      <div class="avatar-presets" id="avatar-presets"></div>
+      <label class="secondary-button avatar-upload">上传照片<input type="file" id="avatar-file" accept="image/*" hidden></label>
+      <div class="account-actions"><button class="primary-button" id="avatar-save">保存头像</button></div>
     </section>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

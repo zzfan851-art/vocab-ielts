@@ -163,6 +163,16 @@ async function main(){
    await waitFor(`!!document.querySelector('.speaking-score')`,10000,'口语评分面板');
    await waitFor(`[...(document.querySelector('#ex-media')?.querySelectorAll('button')||[])].some(b=>/随机换一题/.test(b.textContent))`,8000,'随机换一题按钮');
   });
+  await step('账号资料入口（昵称/头像）',async()=>{
+   await ev(`document.querySelector('#account-button').click()`);
+   await waitFor(`document.querySelector('#account-modal')?.classList.contains('open')`,8000,'账号弹窗');
+   assert(await ev(`!!document.querySelector('#account-name')`),'缺少昵称输入');
+   assert(await ev(`!!document.querySelector('#edit-avatar')`),'缺少编辑头像按钮');
+   assert(await ev(`document.querySelector('#account-profile')?.classList.contains('hidden')`),'未登录时不应显示资料编辑');
+   assert(await ev(`document.querySelector('#account-label')?.textContent==='登录 / 同步'`),'页头账号文案异常');
+   assert(await ev(`document.querySelector('#account-label')?.textContent==='登录 / 同步' && !!document.querySelector('#top-avatar')`),'缺少页头头像位');
+   await ev(`document.querySelector('#account-close').click()`);
+  });
   await step('Service Worker 已注册（PWA/离线）',async()=>{
    await waitFor(`navigator.serviceWorker?.getRegistrations && navigator.serviceWorker.getRegistrations().then(r=>r.length>0)`,15000,'SW 注册');
   });

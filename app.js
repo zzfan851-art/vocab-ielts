@@ -1,4 +1,5 @@
 import {setupExams, renderExam, leaveExam} from "./exam-view.js";
+import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
 import {record, flush, showOperations} from "./operations.js";
 import {createClock, minimumMs, quizPool} from "./study-session.js";
 import "./supabase-config.js";
@@ -53,9 +54,9 @@ let currentView = "home", sessionWords = [], sessionIndex = 0, studyMode = "reco
 let supabaseClient = null, currentUser = null, syncTimer = null, cloudInit = null, syncQueue = Promise.resolve();
 
 let studyClock = null, extraPractice = false, studyGeneration = 0;
-function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],updatedAt:new Date().toISOString()};}
+function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],profile:{...DEFAULT_PROFILE},updatedAt:new Date().toISOString()};}
 function loadData(){
-  try { const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}"); return {...freshData(),...saved,words:saved.words||{},customWords:Array.isArray(saved.customWords)?saved.customWords:[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[]}; }
+  try { const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}"); return {...freshData(),...saved,words:saved.words||{},customWords:Array.isArray(saved.customWords)?saved.customWords:[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[],profile:normalizeProfile(saved.profile)}; }
   catch(e){return freshData();}
 }
 function saveData(sync=true){
@@ -475,6 +476,99 @@ function toggleTheme(){document.body.classList.toggle("dark");try{localStorage.s
 function openAccount(){$("#account-modal").classList.add("open");$("#account-modal").setAttribute("aria-hidden","false");if(supabaseClient||!hasCloudConfig())refreshAccountUI();else startCloud();}
 function closeAccount(){$("#account-modal").classList.remove("open");$("#account-modal").setAttribute("aria-hidden","true");}
 function setSyncStatus(msg,kind="muted"){const el=$("#sync-status");el.textContent=msg;el.className=`sync-status ${kind}`;$("#account-status").textContent=msg;}
+const profileOf=()=>normalizeProfile(data.profile);
+function renderProfileHeader(){
+ const p=profileOf();
+ const label=$("#account-label");
+ if(label)label.textContent=currentUser?displayName(p,currentUser.email):"登录 / 同步";
+ const dot=$("#account-dot");
+ if(dot)dot.classList.toggle("online",!!currentUser);
+ const top=$("#top-avatar");
+ if(top){
+  if(currentUser)paintAvatar(top,p,displayName(p,currentUser.email));
+  else{top.replaceChildren();top.textContent="V";top.style.background="";}
+ }
+}
+function renderAccountProfile(){
+ const signed=!!currentUser;
+ const wrap=$("#account-profile");
+ if(wrap)wrap.classList.toggle("hidden",!signed);
+ if(!signed)return;
+ const p=profileOf();
+ paintAvatar($("#account-profile-avatar"),p,displayName(p,currentUser.email));
+ const name=$("#account-name");
+ if(name)name.value=p.name||"";
+ const hint=$("#account-profile-hint");
+ if(hint)hint.textContent=p.name?(p.avatarType==="photo"?"已设置头像照片":"已选择预设头像"):"还没有昵称，起一个名字吧";
+}
+function saveAccountProfile(){
+ if(!currentUser){toast("请先登录");return;}
+ const input=$("#account-name");
+ const name=(input?.value||"").trim().slice(0,20);
+ if(!name){toast("请输入昵称（最多 20 个字符）");return;}
+ data.profile={...profileOf(),name,updatedAt:new Date().toISOString()};
+ saveData();
+ renderProfileHeader();renderAccountProfile();
+ toast("昵称已保存");
+}
+let avatarDraft=null;
+function renderAvatarPicker(){
+ const preview=$("#avatar-preview");
+ const base=profileOf();
+ const draft=avatarDraft||{avatarType:base.avatarType,avatarIndex:base.avatarIndex,photo:base.photo};
+ paintAvatar(preview,{...base,...draft},displayName(base,currentUser?.email));
+ const presets=$("#avatar-presets");
+ if(!presets)return;
+ presets.replaceChildren();
+ AVATAR_PRESETS.forEach((preset,i)=>{
+  const b=document.createElement("button");
+  b.type="button";
+  b.className="avatar-preset"+(draft.avatarType==="initial"&&draft.avatarIndex===i?" selected":"");
+  b.style.background=preset.bg;
+  b.textContent=initialsOf(base.name||displayName(base,currentUser?.email));
+  b.onclick=()=>{avatarDraft={avatarType:"initial",avatarIndex:i,photo:""};renderAvatarPicker();};
+  presets.append(b);
+ });
+}
+function openAvatarPicker(){
+ if(!currentUser){toast("登录后才能编辑头像");return;}
+ avatarDraft=null;renderAvatarPicker();
+ $("#avatar-modal").classList.add("open");$("#avatar-modal").setAttribute("aria-hidden","false");
+}
+function closeAvatarPicker(){
+ $("#avatar-modal").classList.remove("open");$("#avatar-modal").setAttribute("aria-hidden","true");
+}
+async function handleAvatarUpload(file){
+ try{
+  const photo=await fileToAvatar(file);
+  const base=profileOf();
+  avatarDraft={avatarType:"photo",avatarIndex:avatarDraft?.avatarIndex??base.avatarIndex,photo};
+  renderAvatarPicker();
+  toast("照片已就绪，点「保存头像」生效");
+ }catch(error){toast(error.message||"图片处理失败");}
+}
+function saveAvatar(){
+ if(!currentUser||!avatarDraft){toast("请先选择头像");return;}
+ data.profile={...profileOf(),...avatarDraft,updatedAt:new Date().toISOString()};
+ saveData();
+ closeAvatarPicker();
+ renderProfileHeader();renderAccountProfile();
+ toast("头像已更新");
+}
+function maybePromptProfile(){
+ if(!currentUser)return;
+ if(profileOf().name)return;
+ const modal=$("#account-modal");
+ if(modal&&!modal.classList.contains("open"))openAccount();
+ toast("给自己的账户起个名字吧");
+ setTimeout(()=>{
+  const input=$("#account-name");
+  if(!input||input.value)return;
+  input.focus();
+  input.classList.add("highlight");
+  setTimeout(()=>input.classList.remove("highlight"),1800);
+ },600);
+}
 function refreshAccountUI(){
   const configured=!!supabaseClient;
   $("#account-config-note").classList.toggle("hidden",configured);
@@ -485,6 +579,7 @@ function refreshAccountUI(){
   if(!configured)setSyncStatus("本机模式 · 尚未配置云端服务","muted");
   else if(currentUser)setSyncStatus("已登录 · 云端同步已连接","good");
   else setSyncStatus("云端服务已配置 · 请登录","muted");
+  renderProfileHeader();renderAccountProfile();
 }
 function hasCloudConfig(){
   const cfg=window.VOCAB_SUPABASE_CONFIG||{};
@@ -551,6 +646,8 @@ function mergeCloudData(local,remote){
   for(const [day,quiz] of Object.entries(local.quizzes||{})){
     if(!merged.quizzes[day] || quiz.answers.length>=merged.quizzes[day].answers.length)merged.quizzes[day]=quiz;
   }
+  const localProfile=normalizeProfile(local.profile),remoteProfile=normalizeProfile(remote.profile);
+  merged.profile=new Date(remoteProfile.updatedAt||0)>new Date(localProfile.updatedAt||0)?remoteProfile:localProfile;
   merged.examEntries={...remote.examEntries};
   for(const [id,item] of Object.entries(local.examEntries||{})){if(!merged.examEntries[id]||item.updatedAt>=merged.examEntries[id].updatedAt)merged.examEntries[id]=item;}
   return merged;
@@ -565,7 +662,7 @@ async function syncFromCloud(){
   saveData(false);
   const {error:upsertError}=await supabaseClient.from("user_state").upsert({user_id:currentUser.id,payload:data,updated_at:new Date().toISOString()},{onConflict:"user_id"});
   if(upsertError){record(supabaseClient,"sync_failed",upsertError);console.error(upsertError);setSyncStatus("云端写入失败","bad");return;}
-  setSyncStatus("已同步 · 学习记录已保存到云端","good");renderAll();
+  setSyncStatus("已同步 · 学习记录已保存到云端","good");renderAll();renderProfileHeader();renderAccountProfile();
 }
 function scheduleCloudSync(){
   if(!supabaseClient||!currentUser)return;
@@ -596,7 +693,7 @@ async function signIn(){
   const email=$("#account-email").value.trim(),password=$("#account-password").value;
   if(!email||!password){toast("请输入邮箱和密码");return;}
   const {error}=await supabaseClient.auth.signInWithPassword({email,password});
-  if(error){const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}else toast("登录成功");
+  if(error){const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}else{toast("登录成功");setTimeout(()=>maybePromptProfile(),700);}
 }
 async function signUp(){
   const email=$("#account-email").value.trim(),password=$("#account-password").value;
@@ -605,11 +702,11 @@ async function signUp(){
   if(error){record(supabaseClient,"signup_failed",error);const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}
   else if(!result.user?.identities?.length){setSyncStatus("该邮箱已注册，请直接登录","bad");toast("该邮箱已注册，请直接登录");}
   else if(!result.session){setSyncStatus("注册成功，请查收邮箱完成验证","good");toast("验证邮件已发送");}
-  else toast("注册成功");
+  else{toast("注册成功");setTimeout(()=>maybePromptProfile(),700);}
 }
 async function signOut(){
   if(!supabaseClient)return;const {error}=await supabaseClient.auth.signOut();
-  if(error){setSyncStatus("退出登录失败","bad");return;}currentUser=null;refreshAccountUI();toast("已退出登录");
+  if(error){setSyncStatus("退出登录失败","bad");return;}currentUser=null;refreshAccountUI();renderProfileHeader();toast("已退出登录");
 }
 
 let deferredInstallPrompt=null;
@@ -797,6 +894,14 @@ function init(){
   $("#type-answer").addEventListener("keydown",e=>{if(e.key==="Enter")$("#check-answer").click();});
   $("#card-sound").addEventListener("click",e=>speak(e.currentTarget.dataset.speak));
   $("#account-button").addEventListener("click",openAccount);$("#account-close").addEventListener("click",closeAccount);
+  $("#save-profile")?.addEventListener("click",saveAccountProfile);
+  $("#edit-avatar")?.addEventListener("click",openAvatarPicker);
+  $("#avatar-close")?.addEventListener("click",closeAvatarPicker);
+  $("#avatar-save")?.addEventListener("click",saveAvatar);
+  $("#avatar-modal")?.addEventListener("click",e=>{if(e.target.id==="avatar-modal")closeAvatarPicker();});
+  $("#avatar-file")?.addEventListener("change",e=>{const file=e.target.files?.[0];if(file)handleAvatarUpload(file);e.target.value="";});
+  $("#account-name")?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();saveAccountProfile();}});
+  renderProfileHeader();
   $("#account-modal").addEventListener("click",e=>{if(e.target.id==="account-modal")closeAccount();});
   $("#account-login").addEventListener("click",signIn);$("#account-signup").addEventListener("click",signUp);$("#account-logout").addEventListener("click",signOut);$("#sync-now").addEventListener("click",syncFromCloud);
   $("#top-theme").addEventListener("click",toggleTheme);
