@@ -111,6 +111,15 @@ async function main(){
    await send('Page.reload');
    await sleep(800);
    await waitFor(`document.querySelector('#view-home')?.classList.contains('active')`,15000);
+   // 首次打开应自动弹出新手指南，可跳过
+   await waitFor(`document.querySelector('#onboarding-modal')?.classList.contains('open')`,8000,'新手指南');
+   const slides=await ev(`document.querySelectorAll('#onboarding-dots .onboarding-dot').length`);
+   assert(slides>=7,'新手指南页数异常: '+slides);
+   await ev(`document.querySelector('#onboarding-next').click()`);
+   await sleep(300);
+   assert((await ev(`document.querySelector('#onboarding-title')?.textContent||''`))!=='', '教程翻页失败');
+   await ev(`document.querySelector('#onboarding-skip').click()`);
+   await waitFor(`!document.querySelector('#onboarding-modal')?.classList.contains('open')`,5000,'教程关闭');
   });
   await step('单词库加载与分类',async()=>{
    await ev(`document.querySelector('[data-view=library]').click()`);

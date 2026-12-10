@@ -1058,6 +1058,60 @@ async function aiGrade(payload){
  if(data&&data.error)throw Error(data.error);
  return data;
 }
+const ONBOARDING_KEY='vocab-ielts-onboarding-v1';
+const ONBOARDING=[
+ {eyebrow:'WELCOME',title:'欢迎使用 Vocab IELTS',paragraphs:['这是一个把「背单词、听说读写真题、模考分析、AI 批改」放在一起的雅思学习工具，已经可以安装到手机/电脑桌面使用。','第一次打开只需要 1 分钟看完这 7 页，以后可以在侧边栏「新手指南」里重看。']},
+ {eyebrow:'DAILY STUDY',title:'每天先完成「今日学习」',paragraphs:['首页的「开始今日学习」会从词库中安排新词，并根据你的记忆情况自动安排复习。'],bullets:['建议每天 15–20 个新词，少量多次比一次背很多有效','到期词汇会自动出现在「复习计划」，先复习再学新词','学习完成后可以切换「看义拼词 / 听音拼词」模式']},
+ {eyebrow:'WORD LIBRARY',title:'单词库：7795 个词',paragraphs:['「单词库」里包含雅思 6 个主题词、雅思基础/核心/进阶三档（4417 词）和高中核心/认知/基础（3206 词）。'],bullets:['支持中英文搜索、按主题/难度/状态筛选','单词卡片可以收藏、查看例句/搭配、切换朗读音色','支持 CSV 导入/导出和本机备份']},
+ {eyebrow:'PRACTICE TESTS',title:'听说读写：433 套实考真题',paragraphs:['「听说读写」里收录了实考真题：阅读 221 篇、听力 51 套、写作 80 套、口语 81 套，按科目切换查看。'],bullets:['写作题点「随机换一题」可以换一套；听力和口语可以直接播放/录音','实考真题需要先点一次「导入内置实考真题」，导入后保存在本机']},
+ {eyebrow:'MOCK EXAM',title:'模考 + 错题分析',paragraphs:['「学术类单科模考」会从真题库随机组卷，交卷后给出 Band、分篇/题型正确率、逐题错因和原文定位。'],bullets:['最近 3 次模考可以回看完整分析','听力/阅读错题会标出「原文定位」，点「查看原文」直接高亮答案句','写作模考交卷后可做 AI 批改']},
+ {eyebrow:'AI FEEDBACK',title:'AI 批改（登录后可用）',paragraphs:['登录账号后，写作练习/模考可以点「AI 批改」，获得四项评分、逐句纠错和改写建议；口语有语音转写后也可以批改。'],bullets:['每天 20 次，结果会记入「学习统计 → AI 批改记录」','未登录也可以使用其他全部功能']},
+ {eyebrow:'SYNC & INSTALL',title:'同步、安装和安全',paragraphs:['登录后，单词进度、收藏、模考记录会同步到云端，手机和电脑可以接着学。'],bullets:['可以点右上角「安装 App」把网站安装到桌面，已加载过的内容支持离线使用','侧边栏「关于与条款」可查看隐私政策、用户协议；「支持开发」是自愿打赏','遇到问题可在账号面板「复制诊断信息」反馈']},
+ {eyebrow:'READY',title:'开始吧',paragraphs:['建议节奏：每天 15–20 个新词，每周 1 次单科模考 + 1 篇写作 AI 批改。'],bullets:['先完成首页「开始今日学习」','再去「单词库」挑一个主题拓展词汇','最后用「听说读写」做一次真题练习']}
+];
+let onboardingIndex=0,onboardingAutoTimer=null;
+function onboardingSeen(){try{return localStorage.getItem(ONBOARDING_KEY)==='1'}catch{return true}}
+function renderOnboarding(){
+ const slide=ONBOARDING[onboardingIndex]||ONBOARDING[0];
+ const eyebrow=$("#onboarding-eyebrow"),title=$("#onboarding-title"),content=$("#onboarding-content"),dots=$("#onboarding-dots");
+ if(!eyebrow||!title||!content||!dots)return;
+ eyebrow.textContent=slide.eyebrow;title.textContent=slide.title;
+ content.replaceChildren();
+ (slide.paragraphs||[]).forEach(text=>{const p=document.createElement("p");p.textContent=text;content.append(p);});
+ if(slide.bullets&&slide.bullets.length){const ul=document.createElement("ul");slide.bullets.forEach(text=>{const li=document.createElement("li");li.textContent=text;ul.append(li);});content.append(ul);}
+ dots.replaceChildren();
+ ONBOARDING.forEach((_,i)=>{const dot=document.createElement("span");dot.className="onboarding-dot"+(i===onboardingIndex?" active":"");dots.append(dot);});
+ const prev=$("#onboarding-prev"),next=$("#onboarding-next");
+ if(prev)prev.disabled=onboardingIndex===0;
+ if(next)next.textContent=onboardingIndex===ONBOARDING.length-1?"开始使用":"下一步";
+}
+function openOnboarding(){
+ onboardingIndex=0;renderOnboarding();
+ $("#onboarding-modal").classList.add("open");$("#onboarding-modal").setAttribute("aria-hidden","false");
+}
+function closeOnboarding(){
+ $("#onboarding-modal").classList.remove("open");$("#onboarding-modal").setAttribute("aria-hidden","true");
+ try{localStorage.setItem(ONBOARDING_KEY,"1")}catch{}
+}
+function setupOnboarding(){
+ if(!$("#onboarding-modal"))return;
+ $("#onboarding-prev")?.addEventListener("click",()=>{onboardingIndex=Math.max(0,onboardingIndex-1);renderOnboarding();});
+ $("#onboarding-next")?.addEventListener("click",()=>{
+  if(onboardingIndex>=ONBOARDING.length-1){closeOnboarding();toast("开始学习吧！");return;}
+  onboardingIndex+=1;renderOnboarding();
+ });
+ $("#onboarding-skip")?.addEventListener("click",closeOnboarding);
+ $("#onboarding-close")?.addEventListener("click",closeOnboarding);
+ $("#onboarding-modal")?.addEventListener("click",e=>{if(e.target.id==="onboarding-modal")closeOnboarding();});
+ $("#open-onboarding")?.addEventListener("click",openOnboarding);
+ $("#open-onboarding-2")?.addEventListener("click",openOnboarding);
+ document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&$("#onboarding-modal")?.classList.contains("open"))closeOnboarding();
+ });
+ if(!onboardingSeen()&&!isTemporaryPreview()){
+  onboardingAutoTimer=setTimeout(()=>{if(!$("#onboarding-modal")?.classList.contains("open"))openOnboarding();},1600);
+ }
+}
 function init(){
   setupExams(()=>currentUser?.id||"guest",()=>data.examEntries||{},(id,entry)=>{data.examEntries??={};data.examEntries[id]=entry;saveData();});
   setupStudyTracking();
@@ -1155,7 +1209,7 @@ function init(){
    }
    renderSupport(amount);
   }));
-  setupReminder();setupStorageSettings();
+  setupReminder();setupStorageSettings();setupOnboarding();
   $("#save-profile")?.addEventListener("click",saveAccountProfile);
   $("#forgot-password")?.addEventListener("click",requestPasswordReset);
   $("#resend-verify")?.addEventListener("click",resendVerification);
