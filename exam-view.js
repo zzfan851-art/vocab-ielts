@@ -48,7 +48,7 @@ function controlVisibility(){
 }
 async function populateReal(selectId){
  const rows=await listRealExams();
- const skill=el('skill').value;
+ const skill=el('real-skill')?el('real-skill').value:'';
  const filtered=rows.filter(r=>!skill||r.skill===skill||r.skill===undefined);
  const select=el('real');select.replaceChildren();
  if(!rows.length){select.add(new Option('（尚未导入，点下方按钮导入）',''));return 0;}
@@ -213,7 +213,8 @@ async function importFiles(){const input=el('files'),files=[...input.files];if(!
  else{el('source').value='cambridge';controlVisibility();const first=rows[0];el('book').value=first.book;el('test').value=first.test;el('skill').value=first.skill;await renderExam();status(`已导入 ${rows.length} 个科目单元`);}
  }catch(e){status('导入失败：'+e.message);}finally{input.value='';input.disabled=false;}}
 export function setupExams(getOwner,getEntries,write){owner=getOwner;entries=getEntries;commit=write;
- for(let b=7;b<=20;b++)el('book').add(new Option('剑 '+b,b));for(let t=1;t<=4;t++)el('test').add(new Option('Test '+t,t));for(const [key,label] of Object.entries(skills))el('skill').add(new Option(label,key));for(const id of ['book','test','skill','real'])el(id).onchange=()=>{if(id==='skill'&&el('source').value==='real_exam')populateReal().then(()=>renderExam());else renderExam();};el('source').onchange=()=>{controlVisibility();renderExam();};controlVisibility();el('import-bundle').onclick=importBundle;populateReal();
+ for(let b=7;b<=20;b++)el('book').add(new Option('剑 '+b,b));for(let t=1;t<=4;t++)el('test').add(new Option('Test '+t,t));for(const [key,label] of Object.entries(skills))el('skill').add(new Option(label,key));for(const id of ['book','test','skill','real'])el(id).onchange=()=>{if(id==='skill'&&el('source').value==='real_exam')populateReal().then(()=>renderExam());else renderExam();};
+ if(el('real-skill'))el('real-skill').onchange=()=>populateReal().then(()=>renderExam());el('source').onchange=()=>{controlVisibility();renderExam();};controlVisibility();el('import-bundle').onclick=importBundle;populateReal();
  document.addEventListener('selectionchange',()=>{const s=window.getSelection();if(s?.rangeCount && el('text').contains(s.anchorNode)&&el('text').contains(s.focusNode))quote=s.toString().trim();});el('translate').onclick=translate;
  let quoted='';
  el('note').onclick=()=>{quoted=quote;el('citation').textContent=quoted;el('notepad').hidden=false;el('note-body').value='';el('note-body').focus();};

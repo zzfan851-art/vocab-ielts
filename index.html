@@ -193,7 +193,7 @@
         <div class="exam-controls">
           <label>来源<select id="ex-source"><option value="cambridge">剑桥真题</option><option value="real_exam">实考真题</option></select></label>
           <span id="ex-cambridge-controls" class="exam-controls-inline"><label>材料<select id="ex-book"><option value="demo">原创体验</option></select></label><label>套题<select id="ex-test"></select></label><label>科目<select id="ex-skill"></select></label></span>
-          <label id="ex-real-wrap" hidden>篇目<select id="ex-real"></select></label>
+          <span id="ex-real-wrap" hidden class="exam-controls-inline"><label>科目<select id="ex-real-skill"><option value="">全部科目</option><option value="reading">阅读</option><option value="listening">听力</option><option value="writing">写作</option><option value="speaking">口语</option></select></label><label>篇目<select id="ex-real"></select></label></span>
           <span id="ex-bundle-wrap" hidden><button id="ex-import-bundle" class="text-button">导入内置实考真题（阅读 221 + 听力 51 + 写作 80 + 口语 81）</button></span>
         </div>
         <details class="exam-import"><summary>导入自己的材料</summary><p>结构化题包可批量导入。选择一个 JSON 清单及其引用的全部音频、PDF，材料保存在本机。也可选好册号、套题和科目后，直接导入 TXT、PDF 或音频。</p><button id="ex-template" class="text-button">下载题包模板</button> <input type="file" multiple id="ex-files" accept=".json,.txt,.pdf,audio/*"></details>
