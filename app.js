@@ -155,7 +155,7 @@ function setView(view){
   if(!wordPacksLoaded && (view==="library" || view==="review")) ensureWordPacks().then(()=>{ if(currentView===view) renderCurrentView(); });
   currentView=view;$$(".view").forEach(el=>el.classList.toggle("active",el.id===`view-${view}`));
   $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
-  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",exam:"听说读写"};$("#crumb-current").textContent=names[view];
+  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",exam:"真题与模考"};$("#crumb-current").textContent=names[view];
   renderCurrentView(); window.scrollTo(0,0);
 }
 const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,exam:renderExam};
@@ -171,6 +171,13 @@ function renderHome(){
   $("#today-learned").textContent=learned;$("#goal-number").textContent=data.goal;$("#today-progress").style.width=Math.min(100,learned/data.goal*100)+"%";
   $("#goal-hint").textContent=learned>=data.goal?"今日目标已达成":`距离今日目标还差 ${Math.max(0,data.goal-learned)} 个词`;
   $("#mastered-total").textContent=mastered;$("#streak-total").textContent=data.streak||0;
+  const dueCount=dueWords().length;
+  const heroLearned=$("#hero-learned");if(heroLearned)heroLearned.textContent=learned;
+  const ring=$("#hero-ring");
+  if(ring){const circumference=2*Math.PI*86;ring.style.strokeDasharray=String(circumference);ring.style.strokeDashoffset=String(circumference*(1-Math.min(1,learned/Math.max(1,data.goal))));}
+  const heroReview=$("#hero-review-count");if(heroReview)heroReview.textContent=dueCount;
+  const quickReview=$("#quick-review-count");if(quickReview)quickReview.textContent=dueCount;
+  const heroReviewBtn=$("#start-review-hero");if(heroReviewBtn)heroReviewBtn.disabled=dueCount===0;
   const recent=(data.history||[]).map(id=>WORDS.find(w=>w.id===id)).filter(Boolean).slice(0,4);
   $("#recent-list").innerHTML=recent.length?recent.map(w=>{const s=statusClass(wordState(w).status);return `<div class="recent-row"><span class="recent-word">${escapeHtml(w.word)}</span><span class="recent-meaning">${escapeHtml(w.meaning)}</span><span class="status-chip ${s}">${statusText(s)}</span></div>`}).join(""):`<div class="empty-state">你的学习记录会显示在这里。先从今天的第一个单词开始吧。</div>`;
   updateReviewBadge();
@@ -223,7 +230,10 @@ function renderReview(){
   const list=dueWords(),upcoming=WORDS.filter(w=>{const s=wordState(w);return s.dueAt&&new Date(s.dueAt)>Date.now();}).length;
   $("#review-total").textContent=list.length;$("#review-title").textContent=list.length?`今天有 ${list.length} 个词需要复习`:"今天暂时没有到期复习";
   $("#review-desc").textContent=list.length?"按记忆间隔安排复习，先处理到期的词汇。":upcoming?`还有 ${upcoming} 个词已安排在之后复习。也可以继续学习新词。`:"开始学习并完成第一次练习，系统就会为你安排复习。";
-  reviewPage=renderPagedGrid("review",list,reviewPage,"当前没有到期词汇。你可以继续学习新单词，系统会自动安排下一次复习。");updateReviewBadge(list.length);
+  reviewPage=renderPagedGrid("review",list,reviewPage,"当前没有到期词汇。你可以继续学习新单词，系统会自动安排下一次复习。");
+ const startBtn=$("#start-review");
+ if(startBtn){startBtn.disabled=!list.length;startBtn.textContent=list.length?`开始复习 ${list.length} 词`:"暂无到期词汇";}
+ updateReviewBadge(list.length);
 }
 function recordAiGrade(entry){
  if(!entry||!Number.isFinite(Number(entry.band)))return;
@@ -268,6 +278,11 @@ function renderStats(){
   $("#bar-mastered-label").textContent=counts.mastered;$("#bar-learning-label").textContent=counts.learning;$("#bar-new-label").textContent=counts.new;
   ["mastered","learning","new"].forEach(k=>$("#bar-"+k).style.width=(counts[k]/WORDS.length*100)+"%");
   renderAiHistory();
+}
+function startReview(){
+ const due=dueWords();
+ if(!due.length){toast("今天没有到期复习词，先学新词吧");return;}
+ openStudy(due.slice(0,20));
 }
 function openStudy(list,mode="recognition"){
   record(supabaseClient,"study_started");
@@ -1122,6 +1137,8 @@ function init(){
   $$("[data-go]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.go)));
   $("#theme-toggle").addEventListener("click",toggleTheme);$("#top-theme").addEventListener("click",toggleTheme);
   $("#start-learning").addEventListener("click",()=>{const fresh=WORDS.filter(w=>wordState(w).seen===0);openStudy(fresh.slice(0,10).length?fresh.slice(0,10):dueWords().slice(0,10));});
+  $("#start-review")?.addEventListener("click",startReview);
+  $("#start-review-hero")?.addEventListener("click",startReview);
   $("#edit-goal").addEventListener("click",()=>{const n=prompt("设置每日学习目标（5–100 个单词）",data.goal);if(n===null)return;data.goal=Math.max(5,Math.min(100,parseInt(n,10)||data.goal));saveData();renderHome();toast("每日目标已更新");});
   $("#search-input").addEventListener("input",e=>{
     if(e.isComposing)return;

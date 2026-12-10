@@ -16,6 +16,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./redesign.css">
 </head>
 <body>
   <div class="app-shell">
@@ -24,12 +25,15 @@
         <span class="brand-mark">V</span>
         <span>Vocab <span class="brand-light">IELTS</span></span>
       </a>
-      <div class="side-label">学习空间</div>
+      <div class="side-label">学习</div>
       <nav class="side-nav" aria-label="主导航">
         <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span> 今日学习</button>
         <button class="nav-item" data-view="library"><span class="nav-icon">▤</span> 单词库</button>
         <button class="nav-item" data-view="review"><span class="nav-icon">↻</span> 复习计划 <span class="nav-count" id="review-count">0</span></button>
-        <button class="nav-item" data-view="exam"><span class="nav-icon">▧</span> 听说读写</button>
+      </nav>
+      <div class="side-label side-label-gap">练习与数据</div>
+      <nav class="side-nav" aria-label="练习与数据">
+        <button class="nav-item" data-view="exam"><span class="nav-icon">▧</span> 真题与模考</button>
         <button class="nav-item" data-view="stats"><span class="nav-icon">▥</span> 学习统计</button>
       </nav>
       <div class="sidebar-bottom">
@@ -58,72 +62,66 @@
       </header>
 
       <section class="view active" id="view-home">
-        <div class="welcome-row">
-          <div>
-            <div class="eyebrow">YOUR DAILY VOCABULARY</div>
-            <h1>Hi，今天准备开始学习吗。</h1>
+        <div class="home-hero">
+          <div class="hero-copy">
+            <div class="eyebrow">TODAY'S FOCUS</div>
+            <h1>今天，让词汇<br><span class="hero-accent">自然进入记忆。</span></h1>
             <p class="subheading">循序渐进，建立真正属于你的雅思词汇量。</p>
+            <div class="hero-actions">
+              <button class="primary-button" id="start-learning">开始今日学习 <span>→</span></button>
+              <button class="secondary-button" id="start-review-hero">复习 <span id="hero-review-count">0</span> 词</button>
+            </div>
+            <div class="hero-goal">
+              <div class="hero-goal-head"><span>今日已学 <strong id="today-learned">0</strong> / <span id="goal-number">20</span> 词</span><button class="text-button" id="edit-goal">调整目标</button></div>
+              <div class="progress-track"><div class="progress-fill" id="today-progress"></div></div>
+              <div class="hero-goal-hint" id="goal-hint">今天的目标，刚刚开始</div>
+            </div>
           </div>
-          <div class="welcome-mark" aria-hidden="true"><span>V</span><i></i></div>
+          <div class="hero-ring-wrap" aria-hidden="true">
+            <svg class="hero-ring" viewBox="0 0 200 200">
+              <circle class="hero-ring-track" cx="100" cy="100" r="86"></circle>
+              <circle class="hero-ring-value" id="hero-ring" cx="100" cy="100" r="86"></circle>
+            </svg>
+            <div class="hero-ring-label"><strong id="hero-learned">0</strong><span>词</span><small>今日已学</small></div>
+          </div>
         </div>
 
-        <div class="stats-grid">
-          <article class="metric-card">
-            <div class="metric-top"><span>今日学习</span><span class="metric-symbol blue">✦</span></div>
-            <div class="metric-value"><strong id="today-learned">0</strong><span> / <span id="goal-number">20</span> 词</span></div>
-            <div class="progress-track"><div class="progress-fill" id="today-progress"></div></div>
-            <div class="metric-foot"><span id="goal-hint">今天的目标，刚刚开始</span><button class="text-button" id="edit-goal">调整目标</button></div>
-          </article>
-          <article class="metric-card">
+        <div class="quick-grid">
+          <button type="button" class="quick-card" data-go="library"><span class="quick-icon">▤</span><span class="quick-text"><strong>单词库</strong><small>7795 词 · 搜索筛选</small></span><span class="quick-arrow">→</span></button>
+          <button type="button" class="quick-card" data-go="exam"><span class="quick-icon">▧</span><span class="quick-text"><strong>真题与模考</strong><small>433 套实考真题</small></span><span class="quick-arrow">→</span></button>
+          <button type="button" class="quick-card" data-go="review"><span class="quick-icon">↻</span><span class="quick-text"><strong>复习计划</strong><small>到期 <b id="quick-review-count">0</b> 个</small></span><span class="quick-arrow">→</span></button>
+          <button type="button" class="quick-card" data-go="stats"><span class="quick-icon">▥</span><span class="quick-text"><strong>学习统计</strong><small>进度与 AI 记录</small></span><span class="quick-arrow">→</span></button>
+        </div>
+
+        <div class="home-grid">
+          <article class="metric-card insight-card">
             <div class="metric-top"><span>累计掌握</span><span class="metric-symbol green">✓</span></div>
             <div class="metric-value"><strong id="mastered-total">0</strong><span> 个单词</span></div>
             <div class="metric-foot standalone">稳稳积累，持续进步</div>
           </article>
-          <article class="metric-card">
+          <article class="metric-card insight-card">
             <div class="metric-top"><span>连续学习</span><span class="metric-symbol orange">↗</span></div>
             <div class="metric-value"><strong id="streak-total">0</strong><span> 天</span></div>
             <div class="metric-foot standalone">A little every day.</div>
           </article>
-        </div>
-
-        <div class="section-heading">
-          <div><div class="eyebrow">PICK UP WHERE YOU LEFT OFF</div><h2>继续学习</h2></div>
-          <button class="text-button" data-go="library">查看全部单词 <span>→</span></button>
-        </div>
-
-        <div class="home-content">
-          <article class="feature-card">
-            <div class="feature-copy">
-              <span class="pill">TODAY'S SESSION</span>
-              <h3>让词汇，<br>自然进入长期记忆。</h3>
-              <p>用短时专注的学习节奏，逐步扩大你的表达边界。</p>
-              <button class="primary-button" id="start-learning">开始今日学习 <span>→</span></button>
+          <section class="metric-card quiz-panel">
+            <div class="quiz-copy">
+              <div class="eyebrow">DAILY QUIZ</div>
+              <h2>今日小测</h2>
+              <p id="quiz-hint"></p>
             </div>
-            <div class="feature-art" aria-hidden="true">
-              <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
-              <div class="art-card"><span>abundant</span><small>/əˈbʌndənt/</small><b>丰富的；充裕的</b><i>adjective</i></div>
-              <div class="art-spark spark-one">✳</div><div class="art-spark spark-two">✦</div>
-            </div>
-          </article>
-
-          <article class="word-of-day">
-            <div class="word-head"><span class="eyebrow">WORD OF THE DAY</span><span class="tiny-tag">每日一词</span></div>
-            <div class="wod-word">sustainable <button class="sound-button" data-speak="sustainable" aria-label="播放发音">🔊</button></div>
-            <div class="wod-phonetic">/səˈsteɪnəbl/ <span>adjective</span></div>
-            <p>可持续的；能长期维持的</p>
-            <div class="wod-example">A sustainable lifestyle can reduce our impact on the environment.</div>
-            <div class="wod-bottom"><span>例句 · 环境与社会</span><button class="text-button" data-word="sustainable">查看单词 <span>→</span></button></div>
-          </article>
+            <button class="secondary-button" id="daily-test" disabled>开始小测</button>
+          </section>
         </div>
 
-        <section class="metric-card quiz-panel">
-          <div class="quiz-copy">
-            <div class="eyebrow">DAILY QUIZ</div>
-            <h2>今日小测</h2>
-            <p id="quiz-hint"></p>
-          </div>
-          <button class="secondary-button" id="daily-test" disabled>开始小测</button>
-        </section>
+        <article class="word-of-day">
+          <div class="word-head"><span class="eyebrow">WORD OF THE DAY</span><span class="tiny-tag">每日一词</span></div>
+          <div class="wod-word">sustainable <button class="sound-button" data-speak="sustainable" aria-label="播放发音">🔊</button></div>
+          <div class="wod-phonetic">/səˈsteɪnəbl/ <span>adjective</span></div>
+          <p>可持续的；能长期维持的</p>
+          <div class="wod-example">A sustainable lifestyle can reduce our impact on the environment.</div>
+          <div class="wod-bottom"><span>例句 · 环境与社会</span><button class="text-button" data-word="sustainable">查看单词 <span>→</span></button></div>
+        </article>
 
         <div class="section-heading recent-heading">
           <div><div class="eyebrow">YOUR VOCABULARY</div><h2>最近学习</h2></div>
@@ -181,7 +179,7 @@
         </div>
         <div class="review-banner">
           <div><span class="pill">YOUR REVIEW QUEUE</span><h2 id="review-title">今天也来巩固一下</h2><p id="review-desc">把不熟悉的单词再看一遍，记忆会更牢固。</p></div>
-          <div class="review-number"><strong id="review-total">0</strong><span>待复习</span></div>
+          <div class="review-side"><button class="primary-button" id="start-review">开始复习</button><div class="review-number"><strong id="review-total">0</strong><span>待复习</span></div></div>
         </div>
         <div class="section-heading"><div><div class="eyebrow">NEEDS ATTENTION</div><h2>需要再看一看</h2></div></div>
         <div class="word-grid" id="review-grid" tabindex="-1" aria-label="待复习单词"></div>
@@ -192,7 +190,8 @@
         </nav>
       </section>
 
-      <section class="view" id="view-exam"><h1>听说读写</h1><div class="exam-controls"><label>学习模式<select id="ex-mode"><option value="practice">日常练习</option><option value="mock">学术类单科模考</option></select></label></div><section id="ex-mock" hidden></section><div id="ex-practice">
+      <section class="view" id="view-exam">
+        <div class="page-intro"><div class="eyebrow">PRACTICE & MOCK</div><h1>真题与模考</h1><p class="subheading">实考真题按科目练习，模考从题库随机组卷，交卷后生成评分与错题分析。</p></div><div class="exam-controls"><label>学习模式<select id="ex-mode"><option value="practice">日常练习</option><option value="mock">学术类单科模考</option></select></label></div><section id="ex-mock" hidden></section><div id="ex-practice">
         <div class="exam-controls">
           <label>来源<select id="ex-source"><option value="cambridge">剑桥真题</option><option value="real_exam">实考真题</option></select></label>
           <span id="ex-cambridge-controls" class="exam-controls-inline"><label>材料<select id="ex-book"><option value="demo">原创体验</option></select></label><label>套题<select id="ex-test"></select></label><label>科目<select id="ex-skill"></select></label></span>
@@ -205,7 +204,7 @@
         <div id="ex-actions"><button class="secondary-button" id="ex-translate">查看译文</button> <button class="secondary-button" id="ex-note">添加批注</button></div><div id="ex-translation" aria-live="polite"></div><form id="ex-notepad" hidden><label for="ex-note-body">批注内容</label><blockquote id="ex-citation"></blockquote><textarea id="ex-note-body" required rows="3"></textarea><button class="secondary-button" type="submit">保存批注</button> <button class="text-button" type="button" id="ex-cancel-note">取消</button></form><div id="ex-notes"></div>
         <label for="ex-answer" id="ex-prompt">我的作答</label><textarea id="ex-answer" rows="5"></textarea><small id="ex-count"></small><div id="ex-grading" hidden></div><div id="ex-speaking"></div><details id="ex-key"><summary>核对参考答案</summary><p></p></details></article></div></section>
       <section class="view" id="view-stats">
-        <div class="page-intro"><div class="eyebrow">YOUR PROGRESS</div><h1>学习统计</h1><p class="subheading">每一次复习，都在为下一次表达做准备。</p></div>
+        <div class="page-intro page-intro-actions"><div><div class="eyebrow">YOUR PROGRESS</div><h1>学习统计</h1><p class="subheading">每一次复习，都在为下一次表达做准备。</p></div><button class="secondary-button" data-go="home">回到今日学习</button></div>
         <div class="stats-grid stats-grid-wide">
           <article class="metric-card"><div class="metric-top"><span>总学习词汇</span><span class="metric-symbol blue">✦</span></div><div class="metric-value"><strong id="stat-total">0</strong><span> 个</span></div><div class="metric-foot standalone">已经开始的积累</div></article>
           <article class="metric-card"><div class="metric-top"><span>已掌握</span><span class="metric-symbol green">✓</span></div><div class="metric-value"><strong id="stat-mastered">0</strong><span> 个</span></div><div class="metric-foot standalone">掌握状态的词汇</div></article>
@@ -229,8 +228,8 @@
     <button class="mobile-nav-item active" data-view="home"><span>⌂</span><small>今日</small></button>
     <button class="mobile-nav-item" data-view="library"><span>▤</span><small>单词库</small></button>
     <button class="mobile-nav-item" data-view="review"><span>↻</span><small>复习</small></button>
-    <button class="mobile-nav-item" data-view="exam"><span>▧</span><small>四科</small></button>
-    <button class="mobile-nav-item" data-view="stats"><span>▥</span><small>我的</small></button>
+    <button class="mobile-nav-item" data-view="exam"><span>▧</span><small>真题</small></button>
+    <button class="mobile-nav-item" data-view="stats"><span>▥</span><small>统计</small></button>
   </nav>
 
   <dialog id="operations"><form method="dialog"><button class="close-button" aria-label="关闭运营后台">×</button></form><h2>今日运营</h2><p></p><dl></dl><h3>最近 50 次错误</h3><ol></ol><button id="ops-refresh" class="secondary-button">刷新</button></dialog>
