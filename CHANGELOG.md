@@ -1,3 +1,9 @@
+# Vocab IELTS · 0.16.4
+
+- Safari/Chrome 及安装版 PWA 音频适配：原声录音 source+playsinline+preload=metadata、失败重试/浏览器打开、微信内提示；模考音频补 playsinline
+
+---
+
 # Vocab IELTS · 0.16.3
 
 - 听力新增原声录音播放（可调语速），语音合成作为备用，解决部分设备无声音问题
