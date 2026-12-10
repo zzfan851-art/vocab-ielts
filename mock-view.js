@@ -94,7 +94,7 @@ function openHistoryModal(record){
  }
  if(record.wrongItems?.length){
   const d=node('details');d.append(node('summary',`错题解析（${record.wrongItems.length} 题）`));
-  record.wrongItems.forEach(w=>{const sec=node('div');sec.className='wrong-item';sec.append(node('strong',`第 ${w.index} 题`));if(w.prompt)line(sec,`题目：${w.prompt}`);line(sec,`你的答案：${w.answer||'（空）'}　正确答案：${w.key}${w.keyText?`（${w.key.split('|')[0]}. ${w.keyText}）`:''}`);sec.append(node('small',`错因：${w.reason}`));if(w.evidence)line(sec,`${w.evidenceLabel||'原文定位'}：${w.evidence}`);d.append(sec);});
+  record.wrongItems.forEach(w=>{const sec=node('div');sec.className='wrong-item';sec.append(node('strong',`第 ${w.index} 题`));if(w.prompt)line(sec,`题目：${w.prompt}`);line(sec,`你的答案：${w.answer||'（空）'}　正确答案：${w.key}${w.keyText?`（${w.key.split('|')[0]}. ${w.keyText}）`:''}`);sec.append(node('small',`错因：${w.reason}`));if(w.evidence){const ev=node('div');ev.append(node('span',`${w.evidenceLabel||'原文定位'}：${w.evidence}`));const jump=action('查看原文片段',()=>openPassageModal({title:'原文片段（历史记录）',text:'',highlight:w.evidence}));jump.className='secondary-button passage-link';ev.append(jump);sec.append(ev);}d.append(sec);});
   panel.append(d);
  }else{
   line(panel,'这次模考没有保存详细错题（旧版本记录），只保留成绩汇总。');
@@ -126,6 +126,45 @@ function renderHistory(box,history){
  const details=node('details');details.append(node('summary',`最近模考记录（${history.length} 次）`));
  history.slice(0,8).forEach(h=>line(details,`${new Date(h.at).toLocaleDateString('zh-CN')} · ${subjects[h.subject]||h.subject} · Band ${Number(h.band).toFixed(1)} · 错 ${h.wrong}/${h.total}`));
  box.append(details);
+}
+function closePassageModal(){document.querySelectorAll('.passage-modal').forEach(el=>el.remove());}
+function findQuoteIndex(source,quote){
+ const words=String(quote||'').split(/\s+/).filter(Boolean).slice(0,8);
+ if(!words.length)return -1;
+ const pattern=words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s+');
+ const m=new RegExp(pattern,'i').exec(String(source||''));
+ return m?m.index:-1;
+}
+function openPassageModal({title,text,highlight}){
+ closePassageModal();
+ const wrap=node('div');wrap.className='passage-modal';
+ const panel=node('div');panel.className='passage-panel';
+ const head=node('div');head.className='passage-head';
+ head.append(node('h3',title||'原文'));
+ head.append(action('关闭',closePassageModal));
+ panel.append(head);
+ const body=node('div');body.className='passage-body';
+ const source=String(text||''),quote=String(highlight||'').trim();
+ let mark=null;
+ if(source){
+  const idx=quote?findQuoteIndex(source,quote):-1;
+  if(idx>=0){
+   body.append(node('span',source.slice(0,idx)));
+   mark=node('mark');mark.textContent=source.slice(idx,idx+Math.max(quote.length,60));
+   body.append(mark,node('span',source.slice(idx+Math.max(quote.length,60))));
+  }else{
+   body.append(node('span',source));
+  }
+ }else if(quote){
+  mark=node('mark');mark.textContent=quote;body.append(mark);
+ }
+ panel.append(body);
+ if(!source&&!quote)line(panel,'（这次考试没有保存原文）');
+ wrap.append(panel);
+ wrap.onclick=(e)=>{if(e.target===wrap)closePassageModal();};
+ document.body.append(wrap);
+ if(mark)setTimeout(()=>{try{mark.scrollIntoView({block:'center',behavior:'smooth'});}catch{}},80);
+ return wrap;
 }
 function renderObjectiveReport(box,subject,parts,keys,a,score){
  const analysis=analyzeAttempt({subject,parts,answers:a.answers,keys,played:a.played});
@@ -162,7 +201,13 @@ function renderObjectiveReport(box,subject,parts,keys,a,score){
    if(w.prompt)line(sec,`题目：${w.prompt}`);
    line(sec,`你的答案：${w.answer||'（空）'}　正确答案：${w.key.split('|').join(' / ')}${w.keyText?`（${w.key.split('|')[0]}. ${w.keyText}）`:''}`);
    sec.append(node('small',`错因：${w.reason}`));
-   if(w.evidence)line(sec,`${w.evidenceLabel||'原文定位'}：${w.evidence}`);
+   if(w.evidence){
+    const ev=node('div');ev.append(node('span',`${w.evidenceLabel||'原文定位'}：${w.evidence}`));
+    const part=parts[w.part];
+    const jump=action('查看原文',()=>openPassageModal({title:`${subject==='reading'?'Passage':'Part'} ${w.part+1} · ${String(part?.title||'').slice(0,40)}`,text:part?.evidenceText||part?.script||part?.text||'',highlight:w.evidence}));
+    jump.className='secondary-button passage-link';
+    ev.append(jump);sec.append(ev);
+   }
    details.append(sec);
   });
  });
@@ -196,7 +241,7 @@ function renderWritingReport(box,a){
  }
 }
 export async function renderMock(){
- stopMock();closeHistoryModal();const ticket=revision,person=owner(),box=root();box.replaceChildren(node('h2','学术类单科模考'));
+ stopMock();closeHistoryModal();closePassageModal();const ticket=revision,person=owner(),box=root();box.replaceChildren(node('h2','学术类单科模考'));
  const label=node('label','考试科目');const select=node('select');for(const [id,name] of Object.entries(subjects))select.add(new Option(name,id));select.value=subject;select.onchange=()=>{subject=select.value;renderMock();};label.append(select);box.append(label);
  const minutes=subject==='listening'?30:60;
  line(box,`${subjects[subject]} · ${minutes} 分钟 · ${subject==='writing'?'两项写作任务，建议分配 20 / 40 分钟':'40 题，每题 1 分'}。`);
