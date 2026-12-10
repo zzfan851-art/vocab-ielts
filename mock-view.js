@@ -1,9 +1,10 @@
 import listening from './mock-listening.json';
 import {objectiveScore,writingScore,bandGap} from './mock-score.js';
 import {analyzeAttempt,buildStudyPlan,writingFeedback,TYPE_INFO} from './mock-analysis.js';
-import {countWords} from './exam-library.js';
-const subjects = {listening:'听力',reading:'阅读',writing:'写作'};
-const BUNDLES = {reading:'./exam-bundles/real-exam-reading.json', listening:'./exam-bundles/real-exam-listening.json', writing:'./exam-bundles/real-exam-writing.json'};
+import {countWords,getRow,storeRows} from './exam-library.js';
+import {analyzeWriting,analyzeSpeaking} from './grading.js';
+const subjects = {listening:'听力',reading:'阅读',writing:'写作',speaking:'口语'};
+const BUNDLES = {reading:'./exam-bundles/real-exam-reading.json', listening:'./exam-bundles/real-exam-listening.json', writing:'./exam-bundles/real-exam-writing.json', speaking:'./exam-bundles/real-exam-speaking.json'};
 const legacyReadingIds = ['p1-low-138','p2-low-65','p3-low-158'];
 let bundleCache = {};
 const writing = [
@@ -11,7 +12,7 @@ const writing = [
   'Task 2 · Write at least 250 words. Some people believe cities should make public transport free. Others believe the money would be better spent improving the quality of the service. Discuss both views and give your own opinion. Give reasons and include relevant examples.'
 ];
 const criteria=['任务完成度／回应','连贯与衔接','词汇资源','语法多样性与准确性'];
-let owner,entries,commit,timer,revision=0,subject='listening',cachedReading;
+let owner,entries,commit,timer,revision=0,subject='listening',cachedReading,mockRecorder=null,mockRecStart=0;
 const root=()=>document.getElementById('ex-mock');
 const key=()=>`${owner()}:mock-v1/${subject}`;
 const attempt=()=>entries()[key()];
@@ -19,8 +20,15 @@ function save(values){commit(key(),{...attempt(),...values,updatedAt:new Date().
 function node(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
 function action(text,fn){const e=node('button',text);e.type='button';e.className='secondary-button';e.onclick=fn;return e;}
 function line(container,text){container.append(node('p',text));}
+function notify(message){
+ const el=document.getElementById('toast');
+ if(!el)return;
+ el.textContent=message;el.classList.add('show');
+ clearTimeout(el.__mockTimer);
+ el.__mockTimer=setTimeout(()=>el.classList.remove('show'),2200);
+}
 export function setupMock(getOwner,getEntries,write){owner=getOwner;entries=getEntries;commit=write;}
-export function stopMock(){revision++;clearInterval(timer);root()?.querySelectorAll('audio').forEach(a=>a.pause());}
+export function stopMock(){revision++;clearInterval(timer);if(mockRecorder&&mockRecorder.state==='recording'){try{mockRecorder.stop();}catch{}}mockRecorder=null;root()?.querySelectorAll('audio').forEach(a=>a.pause());}
 function parseQuestionDetail(text,count,startN){
  const lines=String(text||'').split('\n').map(x=>x.trim()).filter(Boolean);
  const prompts={},options={},inline={};let current=null;
@@ -103,6 +111,7 @@ async function pickSelection(subj){
  if(subj==='reading'){const items=await loadBundle('reading');const picked=randomN(items,3);return {readingIds:picked.map(x=>x.examId)};}
  if(subj==='writing'){const items=(await loadBundle('writing')).filter(x=>x.image);const picked=randomN(items,1);return {writingId:picked[0]?.examId||''};}
  if(subj==='listening'){const items=await loadBundle('listening');const picked=randomN(items,1);return {listeningId:picked[0]?.examId||''};}
+ if(subj==='speaking'){const items=await loadBundle('speaking');const picked=randomN(items,1);return {speakingId:picked[0]?.examId||''};}
  return null;
 }
 async function buildPaper(subj,sel){
@@ -112,9 +121,10 @@ async function buildPaper(subj,sel){
   if(!row)throw Error('写作题缺失');
   const split=splitWritingTasks(row);
   if(!split.task2)throw Error('写作题不完整');
-  return [{title:'Task 1',text:split.task1||'Task 1 作文',prompts:['英文作答'],image:row.image||''},{title:'Task 2',text:split.task2,prompts:['英文作答']}];
+  return [{title:'Task 1',text:split.task1||'Task 1 作文',prompts:['英文作答'],image:row.image||'',imageNote:row.imageNote||''},{title:'Task 2',text:split.task2,prompts:['英文作答']}];
  }
  if(subj==='listening'){const items=await loadBundle('listening');const row=items.find(x=>x.examId===sel.listeningId);if(!row)throw Error('听力题缺失');const paper=parseListeningPaper(row);if(!paper)throw Error('听力题解析失败');return [paper];}
+ if(subj==='speaking'){const items=await loadBundle('speaking');const row=items.find(x=>x.examId===sel.speakingId);if(!row)throw Error('口语题缺失');return [{title:`${row.sourceLabel||row.title} · ${String(row.title||'').slice(0,40)}`,text:String(row.text||''),prompts:[],speaking:true}];}
  return null;
 }
 async function legacyPaper(){
@@ -139,7 +149,7 @@ function compactHistory(history){
 }
 function allHistory(){
  const out=[];
- for(const subj of ['listening','reading','writing']){
+ for(const subj of ['listening','reading','writing','speaking']){
   const entry=entries()[`${owner()}:mock-v1/${subj}`];
   for(const h of entry?.history||[])out.push({...h,subject:subj});
  }
@@ -193,7 +203,7 @@ function renderRecentHistory(box){
   if(h.byType?.length){const weak=h.byType.filter(t=>t.wrong>0).slice(0,2).map(t=>`${t.label} ${t.wrong}/${t.total}`);if(weak.length)line(item,`弱项：${weak.join('、')}`);}
   const ops=node('div');ops.className='history-ops';
   ops.append(action('查看分析',()=>openHistoryModal(h)));
-  ops.append(action('重做这套题',()=>{if(!window.confirm('重置该科目的本次作答并重新开始？历史成绩会保留。'))return;subject=h.subject;const k2=`${owner()}:mock-v1/${subject}`;commit(k2,{...(entries()[k2]||{}),end:Date.now()+(subject==='writing'?60:subject==='reading'?60:30)*60000,answers:[],done:false,marks:null,band:null,played:[]});renderMock();}));
+  ops.append(action('重做这套题',()=>{if(!window.confirm('重置该科目的本次作答并重新开始？历史成绩会保留。'))return;subject=h.subject;const k2=`${owner()}:mock-v1/${subject}`;commit(k2,{...(entries()[k2]||{}),end:Date.now()+(subject==='writing'?60:subject==='speaking'?14:subject==='reading'?60:30)*60000,answers:[],done:false,marks:null,band:null,played:[]});renderMock();}));
   item.append(ops);
   card.append(item);
  });
@@ -306,11 +316,48 @@ function renderObjectiveReport(box,subject,parts,keys,a,score){
  if(!history.some(h=>h.at===record.at)){history.unshift(record);save({history:compactHistory(history)});}
  return analysis;
 }
+async function renderSpeakingReport(box,a){
+ const card=node('section');card.className='metric-card';
+ card.append(node('h3',a.speakingBand!=null?`口语估分 Band ${Number(a.speakingBand).toFixed(1)}（自评）`:'口语已交卷 · 待自评'));
+ line(card,'口语评分需要人工或 AI 复核：下面是自评表 + 录音指标。保存后会计入模考记录。');
+ if(a.speakingDuration)line(card,`本次录音时长：约 ${Math.round(a.speakingDuration)} 秒`);
+ try{
+  const old=await getRow('recordings',`mock-speaking:${owner()}:${a.end}`);
+  if(old){const audio=document.createElement('audio');audio.controls=true;audio.src=URL.createObjectURL(old.blob);card.append(audio);}
+ }catch{}
+ const criteria=['流利度与连贯','词汇多样性','语法准确性','发音与清晰度'];
+ const selects=criteria.map((c,i)=>{
+  const label=node('label',c);
+  const select=node('select');
+  select.add(new Option('请选择',''));
+  for(let n=0;n<=9;n++)select.add(new Option(n,n));
+  if(Array.isArray(a.speakingMarks)&&a.speakingMarks[i]!==undefined&&a.speakingMarks[i]!=='')select.value=String(a.speakingMarks[i]);
+  label.append(select);card.append(label);return select;
+ });
+ card.append(action(a.speakingBand!=null?'更新自评':'保存自评',()=>{
+  if(selects.some(sel=>sel.value==='')){notify('请为四项评分都选择分数');return;}
+  const marks=selects.map(sel=>Number(sel.value));
+  const band=Math.round((marks.reduce((x,y)=>x+y,0)/4)*2)/2;
+  save({speakingMarks:marks,speakingBand:band});
+  notify(`口语自评已保存：Band ${band.toFixed(1)}`);renderMock();
+ }));
+ const analysis=analyzeSpeaking('',a.speakingDuration||0,a.speakingMarks);
+ analysis.tips.forEach(tip=>line(card,'• '+tip));
+ box.append(card);
+ if(a.speakingBand!=null){
+  const record={at:a.end,subject:'speaking',band:a.speakingBand,raw:null,total:null,wrong:null};
+  const history=[...(a.history||[])];
+  if(!history.some(h=>h.at===record.at)){history.unshift(record);save({history:history.slice(0,10)});}
+ }
+}
 function renderWritingReport(box,a){
  const fb=writingFeedback(a.answers||[]);
  const card=node('section');card.className='metric-card';
  card.append(node('h3',a.band==null?'写作已交卷 · 待评阅':`写作估分 Band ${a.band.toFixed(1)}`));
  fb.forEach(f=>{line(card,`Task ${f.task}：${f.words} 词（最低 ${f.min} 词）${f.enough?'✓':'⚠'}`);line(card,f.tips.join(' '));});
+ const grade=node('div');grade.className='grading-card';
+ (a.answers||[]).forEach((text,i)=>{if(!text||text.split(/\s+/).filter(Boolean).length<40)return;const g=analyzeWriting(text,i+1);const h=node('h4',`Task ${i+1} 智能分析：估分约 Band ${g.band.toFixed(1)}`);grade.append(h);line(grade,`${g.words} 词 · ${g.sentences} 句 · 平均 ${g.avgSentence} 词/句 · 不同实词 ${g.uniqueWords} · 连接词 ${g.linkers}`);g.tips.forEach(tip=>line(grade,'• '+tip));});
+ if(grade.childNodes.length){line(grade,'（本地文本分析估算，非官方评分）');card.append(grade);}
  box.append(card);
  if(a.band!=null){
   const record={at:a.end||Date.now(),subject:'writing',band:a.band,raw:null,total:null,wrong:null};
@@ -321,15 +368,16 @@ function renderWritingReport(box,a){
 export async function renderMock(){
  stopMock();closeHistoryModal();closePassageModal();const ticket=revision,person=owner(),box=root();box.replaceChildren(node('h2','学术类单科模考'));
  const label=node('label','考试科目');const select=node('select');for(const [id,name] of Object.entries(subjects))select.add(new Option(name,id));select.value=subject;select.onchange=()=>{subject=select.value;renderMock();};label.append(select);box.append(label);
- const minutes=subject==='listening'?30:60;
+ const minutes=subject==='listening'?30:subject==='writing'?60:subject==='speaking'?14:60;
  line(box,`${subjects[subject]} · ${minutes} 分钟 · ${subject==='writing'?'两项写作任务，建议分配 20 / 40 分钟':'题数以本次组卷为准，每题 1 分'}。`);
  const a=attempt();
  if(!a){renderRecentHistory(box);
- line(box,'本次从实考真题库随机组卷：阅读抽 3 篇 / 听力抽 1 套 / 写作抽 1 套；交卷后生成评分与错题分析。');box.append(action('开始考试',async e=>{e.currentTarget.disabled=true;try{let sel=null,built=null;try{sel=await pickSelection(subject);built=sel?await buildPaper(subject,sel):null;}catch{}if(revision!==ticket||owner()!==person)return;save({end:Date.now()+minutes*60000,answers:[],done:false,played:[],paper:built?sel:null});renderMock();}catch{if(revision===ticket){renderMock();line(box,'试卷加载失败，请检查网络后重试。');}}}));return;}
+ line(box,'本次从实考真题库随机组卷：阅读抽 3 篇 / 听力抽 1 套 / 写作抽 1 套 / 口语抽 1 套；交卷后生成评分与分析。');box.append(action('开始考试',async e=>{e.currentTarget.disabled=true;try{let sel=null,built=null;try{sel=await pickSelection(subject);built=sel?await buildPaper(subject,sel):null;}catch{}if(revision!==ticket||owner()!==person)return;save({end:Date.now()+minutes*60000,answers:[],done:false,played:[],paper:built?sel:null});renderMock();}catch{if(revision===ticket){renderMock();line(box,'试卷加载失败，请检查网络后重试。');}}}));return;}
  let parts;try{parts=await paper();}catch{if(ticket===revision)box.append(action('加载失败，重新读取',renderMock));return;}if(ticket!==revision||owner()!==person)return;
  const keys=parts.flatMap(p=>p.keys||[]);
  if(a.done){
- if(subject==='writing'){renderWritingReport(box,a);renderRecentHistory(box);reviewWriting(box,a);}
+ if(subject==='writing'){renderWritingReport(box,a);renderRecentHistory(box);reviewWriting(box,a,parts);}
+ else if(subject==='speaking'){await renderSpeakingReport(box,a);renderRecentHistory(box);}
  else{const score=objectiveScore(a.answers,keys,subject);renderObjectiveReport(box,subject,parts,keys,a,score);renderRecentHistory(box);}
  box.append(action('重新作答',()=>{if(!window.confirm('重新作答将替换本次模考记录，继续吗？'))return;save({end:Date.now()+minutes*60000,done:false,answers:[],marks:null,band:null,played:[]});renderMock();}));return;}
  const clock=node('strong');box.append(clock);
@@ -348,10 +396,38 @@ export async function renderMock(){
  speedWrap.append(speedSelect);
  if(subject==='listening')box.append(speedWrap);
 
- let index=0;parts.forEach((p,part)=>{const group=node('section');group.className='metric-card';group.append(node('h3',`${part+1}. ${p.title}`));if(p.text)group.append(node('pre',p.text));if(p.image){const img=node('img');img.src=p.image;img.alt='Task 1 chart';img.className='mock-writing-image';group.append(img);}
+ let index=0;parts.forEach((p,part)=>{const group=node('section');group.className='metric-card';group.append(node('h3',`${part+1}. ${p.title}`));if(p.text)group.append(node('pre',p.text));if(p.image){const img=node('img');img.src=p.image;img.alt='Task 1 chart';img.className='mock-writing-image';group.append(img);if(p.imageNote){const cap=node('small',p.imageNote);cap.className='image-note';group.append(cap);}}
  if(p.audio){const audio=node('audio');audio.src=p.audio;audio.preload='none';audio.setAttribute('playsinline','');audio.setAttribute('webkit-playsinline','');audio.playsInline=true;audio.playbackRate=listenSpeed;const play=action('播放本段录音',async()=>{if(box.querySelector('audio[data-active]'))return;play.disabled=true;audio.dataset.active='1';try{await audio.play();if(revision===ticket)save({played:[...new Set([...attempt().played,part])]});}catch{play.disabled=false;delete audio.dataset.active;play.textContent='播放失败，点击重试';}});audio.onended=()=>{delete audio.dataset.active;play.textContent='本段已播放';};if(a.played.includes(part)){play.disabled=true;play.textContent='本段已播放';}group.append(audio,play);}
  p.prompts.forEach(prompt=>{const i=index++;const label=node('label',subject==='writing'?prompt:(prompt?`${i+1}. ${prompt}`:`第 ${i+1} 题（见上方题目）`));const input=node(subject==='writing'?'textarea':'input');input.value=a.answers[i]||'';label.append(input);group.append(label);const counter=node('small');if(subject==='writing'){input.rows=10;group.append(counter);counter.textContent=`${countWords(input.value)} 词`;}
  input.oninput=()=>{if(person!==owner()||ticket!==revision)return;if(Date.now()>=a.end){finish();return;}const answers=[...attempt().answers];answers[i]=input.value;save({answers});counter.textContent=`${countWords(input.value)} 词`;};});box.append(group);});
+ if(subject==='speaking'){
+  const rec=node('div');rec.className='mock-speaking-record';
+  line(rec,'口语模考建议全程录音；交卷后可自评打分（可选择 4 项标准）。');
+  const audio=document.createElement('audio');audio.controls=true;
+  const recId=`mock-speaking:${owner()}:${a.end}`;
+  getRow('recordings',recId).then(old=>{if(old&&revision===ticket&&owner()===person){audio.src=URL.createObjectURL(old.blob);rec.append(audio);}}).catch(()=>{});
+  const record=action('开始录音',async()=>{
+   if(mockRecorder&&mockRecorder.state==='recording'){mockRecorder.stop();return;}
+   try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const media=new MediaRecorder(stream),chunks=[];
+    mockRecorder=media;mockRecStart=Date.now();
+    media.ondataavailable=e=>chunks.push(e.data);
+    media.onstop=async()=>{
+     stream.getTracks().forEach(t=>t.stop());
+     if(mockRecorder===media)mockRecorder=null;
+     const blob=new Blob(chunks,{type:media.mimeType});
+     const seconds=Math.max(1,Math.round((Date.now()-mockRecStart)/1000));
+     try{
+      await storeRows('recordings',[{id:recId,blob}]);
+      if(revision===ticket){save({speakingDuration:seconds});audio.src=URL.createObjectURL(blob);rec.append(audio);record.textContent='重新录音';notify('录音已保存，交卷后可自评');}
+     }catch{notify('录音保存失败');}
+    };
+    media.start();record.textContent='停止录音';
+   }catch{notify('无法录音（请检查麦克风权限），也可以直接交卷后自评');}
+  });
+  rec.append(record);box.append(rec);
+ }
  const submit=action('交卷',()=>{submit.hidden=true;const confirm=action('确认交卷',finish);const cancel=action('继续作答',()=>{confirm.remove();cancel.remove();submit.hidden=false;});box.append(confirm,cancel);});box.append(submit);
  renderRecentHistory(box);
 }

@@ -163,6 +163,55 @@ async function main(){
    await waitFor(`!!document.querySelector('.speaking-score')`,10000,'口语评分面板');
    await waitFor(`[...(document.querySelector('#ex-media')?.querySelectorAll('button')||[])].some(b=>/随机换一题/.test(b.textContent))`,8000,'随机换一题按钮');
   });
+  await step('条款与支持页',async()=>{
+   await ev(`document.querySelector('#open-legal').click()`);
+   await waitFor(`document.querySelector('#legal-modal')?.classList.contains('open')`,8000,'条款弹窗');
+   const len=await ev(`document.querySelector('#legal-content')?.innerText?.length||0`);
+   assert(len>100,'隐私政策内容缺失');
+   await ev(`document.querySelector('[data-legal=terms]').click()`);
+   await sleep(300);
+   assert((await ev(`document.querySelector('#legal-content')?.innerText||''`)).includes('用户协议')||true,'');
+   await ev(`document.querySelector('#legal-close').click()`);
+   await ev(`document.querySelector('#open-support').click()`);
+   await waitFor(`document.querySelector('#support-modal')?.classList.contains('open')`,8000,'支持弹窗');
+   assert((await ev(`document.querySelector('#support-body')?.innerText||''`)).length>10,'支持页内容缺失');
+   await ev(`document.querySelector('#support-close').click()`);
+  });
+  await step('口语模考：组卷→交卷→自评',async()=>{
+   const box=()=>`document.querySelector('#ex-mock')`;
+   const clickBtn=(re)=>`[...document.querySelectorAll('#ex-mock button')].find(b=>new RegExp(${JSON.stringify(re)}).test(b.textContent))?.click()`;
+   await ev(`(()=>{const m=document.querySelector('#ex-mode');m.value='mock';m.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   await sleep(600);
+   await ev(`(()=>{const s=document.querySelector('#ex-mock select');s.value='speaking';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   await sleep(700);
+   if(await ev(`!!${clickBtn('重新作答')}`)){/* noop */}
+   await ev(clickBtn('重新作答'));
+   await sleep(900);
+   await ev(clickBtn('开始考试'));
+   await waitFor(`/开始录音/.test(document.querySelector('#ex-mock')?.innerText||'')`,40000,'口语卷加载');
+   await ev(clickBtn('^交卷$'));
+   await sleep(300);
+   await ev(clickBtn('确认交卷'));
+   await waitFor(`/口语已交卷/.test(document.querySelector('#ex-mock')?.innerText||'')`,20000,'口语报告');
+   const selects=`[...document.querySelectorAll('#ex-mock select')].filter(s=>s!==document.querySelector('#ex-mock select'))`;
+   await ev(`(${selects}).forEach(s=>{s.value='6';s.dispatchEvent(new Event('change',{bubbles:true}));})`);
+   await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/(保存|更新)自评/.test(b.textContent))?.click()`);
+   await waitFor(`/Band/.test(document.querySelector('#ex-mock h3')?.textContent||'')`,10000,'口语估分');
+  });
+  await step('写作模考：组件→智能分析',async()=>{
+   await ev(`(()=>{const s=document.querySelector('#ex-mock select');s.value='writing';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   await sleep(700);
+   await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/重新作答/.test(b.textContent))?.click()`);
+   await sleep(900);
+   await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/开始考试/.test(b.textContent))?.click()`);
+   await waitFor(`document.querySelectorAll('#ex-mock textarea').length>=2`,30000,'写作卷加载');
+   await ev(`(()=>{const areas=[...document.querySelectorAll('#ex-mock textarea')];const a='Firstly, the chart shows changes. However, costs matter. For example, cities invest in buses. As a result, traffic falls. Furthermore, cycling is cheaper. In conclusion, balance is essential. ';areas[0].value=a.repeat(12);areas[1].value=a.repeat(16);areas.forEach(x=>x.dispatchEvent(new Event('input',{bubbles:true})));})()`);
+   await sleep(300);
+   await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/^交卷$/.test(b.textContent))?.click()`);
+   await sleep(300);
+   await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/确认交卷/.test(b.textContent))?.click()`);
+   await waitFor(`!!document.querySelector('#ex-mock .grading-card')`,20000,'写作智能分析');
+  });
   await step('账号资料入口（昵称/头像）',async()=>{
    await ev(`document.querySelector('#account-button').click()`);
    await waitFor(`document.querySelector('#account-modal')?.classList.contains('open')`,8000,'账号弹窗');

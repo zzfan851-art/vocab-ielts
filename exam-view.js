@@ -1,5 +1,6 @@
 import {setupMock,renderMock,stopMock} from './mock-view.js';
 import {skills,examples,sources,validatePack,countWords,getRow,storeRows,listRealExams,realExamLabel} from './exam-library.js';
+import {analyzeWriting} from './grading.js';
 const el=id=>document.getElementById('ex-'+id);
 let owner,entries,commit,item,version=0,urls=[],recorder,quote='';
 let realRows=[];
@@ -269,12 +270,29 @@ export async function renderExam(){
   item=row;el('content').hidden=false;el('title').textContent=label;el('text').textContent=row.text;
   if(row.image){el('image').src=row.image;el('image').hidden=false;}
   if(el('note')){
-   if(row.skill==='writing'&&!row.image){el('note').hidden=false;el('note').textContent='提示：本题原站未提供 Task 1 图表，Task 1 仅可按题目描述练习；Task 2 可正常作答。';}
+   if(row.imageNote){el('note').hidden=false;el('note').textContent=`提示：${row.imageNote}。`;}
+   else if(row.skill==='writing'&&!row.image){el('note').hidden=false;el('note').textContent='提示：本题原站未提供 Task 1 图表，Task 1 仅可按题目描述练习；Task 2 可正常作答。';}
    else if(row.skill==='speaking'){el('note').hidden=false;el('note').textContent='口语练习：按 Part 1 → Part 2（准备 1 分钟，作答 2 分钟）→ Part 3 顺序作答，可点下方「开始录音」保存本机录音。';}
   }
   if(row.skill==='listening')renderListening(row);
   if(row.questions){el('questions').hidden=false;el('questions').textContent=row.questions;}
   if(isReal&&row.skill==='speaking')await speaking(ticket);
+  if(el('grading')){el('grading').hidden=true;el('grading').replaceChildren();}
+  if(row.skill==='writing'){
+   const box=el('grading');box.hidden=false;
+   box.append(button('智能分析我的作文',()=>{
+    const text=el('answer').value.trim();
+    if(text.split(/\s+/).filter(Boolean).length<40){status('先写至少 40 个词再做分析');return;}
+    const result=analyzeWriting(text,2);
+    box.replaceChildren(button('重新分析',()=>{}));
+    const card=document.createElement('div');card.className='grading-card';
+    const h=document.createElement('h4');h.textContent=`智能分析：估分约 Band ${result.band.toFixed(1)}（本地文本分析）`;card.append(h);
+    const list=document.createElement('p');list.textContent=`${result.words} 词 · ${result.sentences} 句 · 平均 ${result.avgSentence} 词/句 · 不同实词 ${result.uniqueWords} · 连接词 ${result.linkers}`;card.append(list);
+    result.tips.forEach(tip=>{const p=document.createElement('p');p.textContent='• '+tip;card.append(p);});
+    const note=document.createElement('small');note.textContent=result.note;card.append(note);
+    box.append(card);
+   }));
+  }
   if(isReal&&realRows.length>1)el('media').append(button('随机换一题',()=>{
    const want=el('real-skill')?el('real-skill').value:'';
    const pool=realRows.filter(r=>(!want||r.skill===want)&&r.examId!==row.examId);

@@ -1,5 +1,7 @@
 import {setupExams, renderExam, leaveExam} from "./exam-view.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
+import {analyzeWriting, analyzeSpeaking} from "./grading.js";
+import {clearStore} from "./exam-library.js";
 import {record, flush, showOperations} from "./operations.js";
 import {createClock, minimumMs, quizPool} from "./study-session.js";
 import "./supabase-config.js";
@@ -862,6 +864,154 @@ function setupStudyTracking(){
   });
 }
 
+const LEGAL = {
+ privacy: {
+  title: '隐私政策',
+  body: `<h3>我们保存什么</h3>
+   <p>本应用默认把学习记录（单词进度、收藏、模考记录、批注）保存在你的浏览器本地。只有你主动登录并开启云端同步时，这些数据才会同步到云端。</p>
+   <h3>云端与第三方</h3>
+   <ul><li>登录与数据同步：Supabase（服务器位于新加坡），仅在登录后使用</li><li>邮件服务：Resend，用于注册验证与找回密码</li><li>听力原声：来自 ieltsactualtests.com 的 CDN，播放时会产生该站点的网络请求</li><li>错误诊断：页面异常会以匿名设备 ID 上报到我们自己的 Supabase 表，仅含错误类型、页面、浏览器信息，不含学习内容</li></ul>
+   <h3>你的控制权</h3>
+   <p>你可以在账号面板「删除云端学习数据」；可以在浏览器设置中清除本地数据；如需彻底注销账号请联系开发者。我们不向第三方出售或共享你的个人信息。</p>
+   <h3>未成年人</h3>
+   <p>未成年人请在监护人同意下使用本应用；赞助功能需监护人同意。</p>`
+ },
+ terms: {
+  title: '用户协议',
+  body: `<h3>服务性质</h3>
+   <p>Vocab IELTS 是个人维护的免费学习工具，与雅思考试主办方（British Council、IDP、Cambridge）无任何关联，也不是官方产品。</p>
+   <h3>内容来源</h3>
+   <p>题库内容来自公开的考生回忆整理与开源数据集，仅供个人学习参考，可能存在错误或与真实考试不符；部分图表为按题目描述重建的示意图，不代表原题数据。</p>
+   <h3>使用规则</h3>
+   <ul><li>不得将内容用于商业转售或大规模分发</li><li>不得尝试破坏、攻击或滥用服务（包括诊断上报接口）</li><li>发现错误欢迎反馈，但不保证及时修复</li></ul>
+   <h3>免责与赞助</h3>
+   <p>我们会尽力保证数据安全，但不对学习效果、考试结果或数据丢失作担保。赞助完全自愿，不换取任何权益，也不影响功能使用。</p>`
+ },
+ about: {
+  title: '关于',
+  body: `<h3>Vocab IELTS</h3>
+   <p>一个把「背单词、听说读写练习、实考真题、模考分析」放在一起的雅思学习工具，支持 PWA 安装与离线使用。</p>
+   <ul><li>版本：<strong id="about-version"></strong></li><li>开源词库数据：<a href="https://github.com/designfuchen/word-atlas" target="_blank" rel="noopener">Word Atlas</a>（CC BY 4.0，已整理改编）</li><li>实考真题：来自 ieltsactualtests.com 的考生回忆重建，仅供个人学习</li></ul>
+   <h3>联系</h3>
+   <p>问题反馈 / 合作：<a id="about-contact" href="mailto:zzfan851@gmail.com">zzfan851@gmail.com</a></p>`
+ }
+};
+function renderLegal(tab='privacy'){
+ const item=LEGAL[tab]||LEGAL.privacy;
+ const content=$("#legal-content");
+ if(content){
+  content.innerHTML=item.body;
+  const v=content.querySelector("#about-version");if(v)v.textContent=APP_VERSION;
+ }
+ $$("[data-legal]").forEach(btn=>btn.classList.toggle("active",btn.dataset.legal===tab));
+}
+function openLegal(tab='privacy'){renderLegal(tab);$("#legal-modal").classList.add("open");$("#legal-modal").setAttribute("aria-hidden","false");}
+function closeLegal(){$("#legal-modal").classList.remove("open");$("#legal-modal").setAttribute("aria-hidden","true");}
+function renderSupport(amount){
+ const cfg=window.VOCAB_SUPPORT||{};
+ const body=$("#support-body");
+ if(!body)return;
+ body.replaceChildren();
+ const hint=document.createElement("p");
+ hint.textContent=amount&&amount!=="custom"?`你选择了 ¥${amount}，感谢支持！`:"选择上方金额，然后按下方方式赞助。";
+ body.append(hint);
+ if(cfg.wechatQr){
+  const img=document.createElement("img");
+  img.src=cfg.wechatQr;img.alt="微信赞赏码";
+  img.onerror=()=>{img.remove();};
+  body.append(img);
+ }
+ if(cfg.afdian){
+  const link=document.createElement("a");
+  link.href=cfg.afdian;link.target="_blank";link.rel="noopener";
+  link.className="primary-button";link.textContent="前往爱发电赞助";
+  body.append(link);
+ }
+ if(!cfg.wechatQr&&!cfg.afdian){
+  const p=document.createElement("p");
+  p.textContent="收款方式暂未配置：把微信赞赏码图片放到 icons/support-qr.png，或在 support-config.js 里填写爱发电链接即可启用。";
+  body.append(p);
+ }
+ const contact=document.createElement("p");
+ contact.textContent=`联系方式：${cfg.contact||"zzfan851@gmail.com"}`;
+ body.append(contact);
+}
+function openSupport(){renderSupport();$("#support-modal").classList.add("open");$("#support-modal").setAttribute("aria-hidden","false");}
+function closeSupport(){$("#support-modal").classList.remove("open");$("#support-modal").setAttribute("aria-hidden","true");}
+
+const REMINDER_KEY="vocab-ielts-reminder";
+function reminderConfig(){try{return JSON.parse(localStorage.getItem(REMINDER_KEY)||"{}")}catch{return{}}}
+function saveReminderConfig(patch){try{localStorage.setItem(REMINDER_KEY,JSON.stringify({...reminderConfig(),...patch}))}catch{}}
+function setupReminder(){
+ const enabled=$("#reminder-enabled"),time=$("#reminder-time");
+ if(!enabled||!time)return;
+ const cfg=reminderConfig();
+ enabled.checked=!!cfg.enabled;time.value=cfg.time||"20:00";
+ enabled.addEventListener("change",()=>{
+  saveReminderConfig({enabled:enabled.checked});
+  toast(enabled.checked?"每日复习提醒已开启":"已关闭复习提醒");
+  if(enabled.checked&&"Notification" in window&&Notification.permission!=="granted"){
+   try{Notification.requestPermission().then(permission=>{if(permission==="granted")toast("通知权限已开启，到点会提醒你");}).catch(()=>{});}catch{}
+  }
+ });
+ time.addEventListener("change",()=>saveReminderConfig({time:time.value||"20:00"}));
+ setInterval(checkReminder,60000);
+ setTimeout(checkReminder,4000);
+}
+function checkReminder(){
+ const cfg=reminderConfig();
+ if(!cfg.enabled)return;
+ const [hour,minute]=(cfg.time||"20:00").split(":").map(Number);
+ const now=new Date();
+ if(now.getHours()*60+now.getMinutes()<hour*60+(minute||0))return;
+ const today=todayKey();
+ if((data.daily?.[today]?.length||0)>0)return;
+ try{if(localStorage.getItem("vocab-ielts-reminder-last")===today)return;localStorage.setItem("vocab-ielts-reminder-last",today);}catch{}
+ const message="今天的单词/复习还没完成，花 5 分钟过一遍吧。";
+ if("Notification" in window&&Notification.permission==="granted"){
+  try{new Notification("Vocab IELTS 提醒",{body:message,icon:"./icons/icon-192.png"});return;}catch{}
+ }
+ toast(message);
+}
+async function updateStorageUsage(){
+ const target=$("#storage-usage");
+ if(!target)return;
+ try{
+  const estimate=await navigator.storage.estimate();
+  const mb=(estimate.usage||0)/1024/1024;
+  target.textContent=mb>=1?mb.toFixed(1)+" MB":Math.max(0,Math.round(mb*1024))+" KB";
+ }catch{target.textContent="不可用";}
+}
+function setupStorageSettings(){
+ updateStorageUsage();
+ $("#clear-recordings")?.addEventListener("click",async()=>{
+  if(!window.confirm("清理所有口语录音？清理后无法恢复，不影响其他学习记录。"))return;
+  try{await clearStore("recordings");toast("口语录音已清理");updateStorageUsage();}
+  catch{toast("清理失败，请稍后重试");}
+ });
+}
+function setupUpdateBanner(registration){
+ const banner=$("#update-banner");
+ if(!banner||!registration)return;
+ const show=()=>banner.classList.remove("hidden");
+ if(registration.waiting&&navigator.serviceWorker.controller)show();
+ registration.addEventListener("updatefound",()=>{
+  const worker=registration.installing;
+  if(!worker)return;
+  worker.addEventListener("statechange",()=>{
+   if(worker.state==="installed"&&navigator.serviceWorker.controller)show();
+  });
+ });
+ $("#apply-update")?.addEventListener("click",()=>{
+  const waiting=registration.waiting;
+  if(waiting&&waiting.postMessage)waiting.postMessage({type:"SKIP_WAITING"});
+  else location.reload();
+ });
+ let reloading=false;
+ navigator.serviceWorker?.addEventListener("controllerchange",()=>{
+  if(reloading)return;reloading=true;location.reload();
+ });
+}
 function init(){
   setupExams(()=>currentUser?.id||"guest",()=>data.examEntries||{},(id,entry)=>{data.examEntries??={};data.examEntries[id]=entry;saveData();});
   setupStudyTracking();
@@ -938,6 +1088,28 @@ function init(){
   $("#type-answer").addEventListener("keydown",e=>{if(e.key==="Enter")$("#check-answer").click();});
   $("#card-sound").addEventListener("click",e=>speak(e.currentTarget.dataset.speak));
   $("#account-button").addEventListener("click",openAccount);$("#account-close").addEventListener("click",closeAccount);
+  $("#open-legal")?.addEventListener("click",()=>openLegal("privacy"));
+  $("#open-support")?.addEventListener("click",openSupport);
+  $("#legal-close")?.addEventListener("click",closeLegal);
+  $("#legal-modal")?.addEventListener("click",e=>{if(e.target.id==="legal-modal")closeLegal();});
+  $$("[data-legal]").forEach(btn=>btn.addEventListener("click",()=>renderLegal(btn.dataset.legal)));
+  $("#legal-privacy")?.addEventListener("click",()=>openLegal("privacy"));
+  $("#legal-terms")?.addEventListener("click",()=>openLegal("terms"));
+  $("#legal-support-link")?.addEventListener("click",openSupport);
+  $("#support-close")?.addEventListener("click",closeSupport);
+  $("#support-modal")?.addEventListener("click",e=>{if(e.target.id==="support-modal")closeSupport();});
+  $$(".support-tier").forEach(btn=>btn.addEventListener("click",()=>{
+   $$(".support-tier").forEach(b=>b.classList.toggle("selected",b===btn));
+   let amount=btn.dataset.amount;
+   if(amount==="custom"){
+    const input=window.prompt("输入赞助金额（元，1–500）","6");
+    const value=Number(input);
+    if(!input||!Number.isFinite(value)||value<=0||value>500){toast("金额需在 1–500 元之间");return;}
+    amount=Math.round(value);
+   }
+   renderSupport(amount);
+  }));
+  setupReminder();setupStorageSettings();
   $("#save-profile")?.addEventListener("click",saveAccountProfile);
   $("#forgot-password")?.addEventListener("click",requestPasswordReset);
   $("#resend-verify")?.addEventListener("click",resendVerification);
@@ -985,6 +1157,6 @@ function isTemporaryPreview(){
 }
 init();
 if("serviceWorker"in navigator&&window.isSecureContext&&!import.meta.env.DEV&&!isTemporaryPreview()){
-  const register=()=>navigator.serviceWorker.register(new URL("./sw.js",document.baseURI)).catch(error=>console.debug("Offline mode unavailable",error));
+  const register=()=>navigator.serviceWorker.register(new URL("./sw.js",document.baseURI)).then(reg=>{try{setupUpdateBanner(reg);}catch(error){console.debug("Update banner unavailable",error);}}).catch(error=>console.debug("Offline mode unavailable",error));
   if(document.readyState==="complete")register();else window.addEventListener("load",register,{once:true});
 }

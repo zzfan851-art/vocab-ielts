@@ -38,6 +38,8 @@
           <div><strong>每天进步一点</strong><small>Consistency is everything.</small></div>
         </div>
         <button class="nav-item" id="theme-toggle"><span class="nav-icon" id="theme-icon">◐</span> 切换外观</button>
+        <button class="nav-item" id="open-legal"><span class="nav-icon">ⓘ</span> 关于与条款</button>
+        <button class="nav-item" id="open-support"><span class="nav-icon">♡</span> 支持开发</button>
       </div>
     </aside>
 
@@ -200,7 +202,7 @@
         <p id="ex-status" role="status"></p><article id="ex-content" class="metric-card exam-card"><h2 id="ex-title"></h2><img id="ex-image" class="exam-image" alt="" hidden><div id="ex-media"></div><div id="ex-tts" hidden></div><div id="ex-text" tabindex="0"></div>
         <div id="ex-questions" hidden></div><details id="ex-transcript" hidden><summary>显示听力原文</summary><p></p></details>
         <div id="ex-actions"><button class="secondary-button" id="ex-translate">查看译文</button> <button class="secondary-button" id="ex-note">添加批注</button></div><div id="ex-translation" aria-live="polite"></div><form id="ex-notepad" hidden><label for="ex-note-body">批注内容</label><blockquote id="ex-citation"></blockquote><textarea id="ex-note-body" required rows="3"></textarea><button class="secondary-button" type="submit">保存批注</button> <button class="text-button" type="button" id="ex-cancel-note">取消</button></form><div id="ex-notes"></div>
-        <label for="ex-answer" id="ex-prompt">我的作答</label><textarea id="ex-answer" rows="5"></textarea><small id="ex-count"></small><div id="ex-speaking"></div><details id="ex-key"><summary>核对参考答案</summary><p></p></details></article></div></section>
+        <label for="ex-answer" id="ex-prompt">我的作答</label><textarea id="ex-answer" rows="5"></textarea><small id="ex-count"></small><div id="ex-grading" hidden></div><div id="ex-speaking"></div><details id="ex-key"><summary>核对参考答案</summary><p></p></details></article></div></section>
       <section class="view" id="view-stats">
         <div class="page-intro"><div class="eyebrow">YOUR PROGRESS</div><h1>学习统计</h1><p class="subheading">每一次复习，都在为下一次表达做准备。</p></div>
         <div class="stats-grid stats-grid-wide">
@@ -302,6 +304,17 @@
         <button type="button" class="text-button danger-text" id="delete-cloud-data">删除云端学习数据</button>
         <small class="account-danger-note">如需注销账号（彻底删除账户），请联系管理员处理；删除云端数据不影响本机记录。</small>
       </div>
+      <div class="account-settings">
+        <div class="settings-row">
+          <span>每日复习提醒</span>
+          <label class="switch"><input type="checkbox" id="reminder-enabled"><span></span></label>
+        </div>
+        <div class="settings-row"><span>提醒时间</span><input type="time" id="reminder-time" value="20:00"></div>
+        <small class="account-danger-note">提醒需要浏览器通知权限，且 App 需保持打开；安装为 PWA 后体验更好。</small>
+        <div class="settings-row"><span>口语录音占用</span><span id="storage-usage">计算中…</span></div>
+        <button type="button" class="text-button danger-text" id="clear-recordings">清理全部口语录音</button>
+      </div>
+      <div class="account-links legal-links"><button type="button" class="text-button" id="legal-privacy">隐私政策</button><button type="button" class="text-button" id="legal-terms">用户协议</button><button type="button" class="text-button" id="legal-support-link">支持开发</button></div>
       <div class="account-status" id="account-status">学习记录保存在当前设备。</div>
       <div class="account-actions"><button class="secondary-button" id="copy-diagnostics">复制诊断信息</button></div>
       <div class="account-meta"><span id="app-version"></span></div>
@@ -317,7 +330,25 @@
       <div class="account-actions"><button class="primary-button" id="avatar-save">保存头像</button></div>
     </section>
   </div>
+  <div class="modal-backdrop" id="legal-modal" aria-hidden="true">
+    <section class="account-modal legal-modal" role="dialog" aria-modal="true" aria-labelledby="legal-title">
+      <div class="account-modal-head"><div><div class="eyebrow">ABOUT &amp; LEGAL</div><h2 id="legal-title">关于与条款</h2></div><button class="close-button" id="legal-close" aria-label="关闭">×</button></div>
+      <div class="legal-tabs"><button type="button" class="text-button" data-legal="privacy">隐私政策</button><button type="button" class="text-button" data-legal="terms">用户协议</button><button type="button" class="text-button" data-legal="about">关于</button></div>
+      <div class="legal-content" id="legal-content"></div>
+    </section>
+  </div>
+  <div class="modal-backdrop" id="support-modal" aria-hidden="true">
+    <section class="account-modal support-modal" role="dialog" aria-modal="true" aria-labelledby="support-title">
+      <div class="account-modal-head"><div><div class="eyebrow">SUPPORT</div><h2 id="support-title">支持 Vocab IELTS</h2></div><button class="close-button" id="support-close" aria-label="关闭">×</button></div>
+      <p class="account-intro">这个工具由个人业余维护，服务器和题库都有成本。如果它帮到了你，可以自愿请我喝杯咖啡 ☕<br><strong>纯自愿赞助：不获得任何额外权益，也不影响任何功能。</strong></p>
+      <div class="support-tiers"><button type="button" class="support-tier" data-amount="1">¥1</button><button type="button" class="support-tier" data-amount="6">¥6</button><button type="button" class="support-tier" data-amount="20">¥20</button><button type="button" class="support-tier" data-amount="custom">自定义</button></div>
+      <div class="support-body" id="support-body"></div>
+      <small class="account-danger-note">未成年人请在监护人同意下操作；如有问题请联系开发者。</small>
+    </section>
+  </div>
+  <div class="update-banner hidden" id="update-banner">发现新版本 <button type="button" class="text-button" id="apply-update">立即更新</button></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./support-config.js"></script>
   <script type="module" src="./app.js"></script>
 </body>
 </html>
