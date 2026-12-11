@@ -172,12 +172,15 @@ App 底部/侧边导航新增「听说读写」模块，与背词共用账号与
 
 题包模板可在导入区点「下载题包模板」获取；题包格式见 `exam-library.js` 的 `validatePack`。
 
-## 基础设施现状（2026-12-09）
+## 基础设施现状（2026-12-11）
 
-- 数据库：Supabase 新加坡项目 `ggezeecxdzvzxsioylio`（旧悉尼项目保留回滚，见 `ops-autopilot/`）。
-- 网站：EdgeOne Makers 项目 `ielts`（预览/默认域名均带 3 小时访问校验；正式域名 `ielts.games` 需 ICP 备案通过后才能绑定）。
-- 邮件：Resend（`smtp.resend.com`），发件域名 `ielts.games` 已验证；邮箱验证在正式域名上线前保持关闭。
-- 值守：`ops-autopilot/`（SMTP 配置、迁移、24h 看护、异常邮件告警）。
+- **正式站点**：https://ielts.games（EdgeOne Makers 项目 `ielts`，GitHub main 自动构建；HTTP 302 强制 HTTPS + HSTS）
+- **ICP 备案**：陕ICP备2026037769号-1（主体：王炜旗；服务名称：雅思单词），页脚已悬挂并链接工信部备案查询
+- **公安联网备案**：数据码 `85eb37976312e84f3aa14875b6852403`，需在网站开通 30 日内完成
+- 数据库：Supabase 新加坡项目 `ggezeecxdzvzxsioylio`（旧悉尼项目保留回滚，见 `ops-autopilot/`）
+- 邮件：Resend（`smtp.resend.com`），发件域名 `ielts.games` 已验证
+- 值守：`ops-autopilot/`（SMTP 配置、迁移、24h 看护、站点/证书检查、异常邮件告警），`WATCH_SITE=1`
+- 预览域名：`*.edgeone.run` 仍可作预览入口；正式用户请使用 `ielts.games`（换域名后浏览器本地数据不会自动迁移，登录账号会从云端恢复）
 
 ## 本地开发
 
