@@ -344,6 +344,13 @@
         <label>密码<input id="account-password" type="password" placeholder="至少 6 位" autocomplete="current-password"></label>
         <div class="account-actions"><button class="primary-button" id="account-login">登录</button><button class="secondary-button" id="account-signup">创建账号</button></div>
         <div class="account-links"><button type="button" class="text-button" id="forgot-password">忘记密码？</button><button type="button" class="text-button hidden" id="resend-verify">重发验证邮件</button></div>
+        <div class="account-reset-code" id="account-reset-code-box">
+          <div class="eyebrow">EMAIL CODE</div>
+          <p class="account-reset-note">如果邮件里的按钮点不开：输入邮件中的 8 位验证码和新密码，也能重置。</p>
+          <label>邮件验证码<input id="reset-code" inputmode="numeric" maxlength="8" placeholder="8 位验证码" autocomplete="one-time-code"></label>
+          <label>新密码<input id="reset-code-password" type="password" minlength="6" placeholder="至少 6 位" autocomplete="new-password"></label>
+          <button type="button" class="secondary-button" id="reset-by-code">用验证码重置密码</button>
+        </div>
       </div>
       <div id="account-signed-in" class="account-signed-in hidden"><button id="ops-open" class="secondary-button hidden">运营后台</button>
         <div class="account-profile" id="account-profile">

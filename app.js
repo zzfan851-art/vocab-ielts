@@ -833,6 +833,28 @@ async function resendVerification(){
  if(error)toast(authErrorMessage(error));
  else toast("验证邮件已重新发送，请查收邮箱");
 }
+async function resetByEmailCode(){
+ const email=$("#account-email").value.trim();
+ const code=$("#reset-code").value.trim();
+ const password=$("#reset-code-password").value;
+ if(!email){toast("请先填写邮箱地址");return;}
+ if(!/^\d{6,10}$/.test(code)){toast("请输入邮件中的 8 位验证码");return;}
+ if(password.length<6){toast("新密码至少 6 位");return;}
+ if(!supabaseClient){await startCloud();}
+ if(!supabaseClient){toast("云端服务暂不可用，请稍后重试");return;}
+ try{
+  const {error:verifyError}=await supabaseClient.auth.verifyOtp({email,token:code,type:"recovery"});
+  if(verifyError)throw verifyError;
+  const {error:updateError}=await supabaseClient.auth.updateUser({password});
+  if(updateError)throw updateError;
+  recoveryMode=false;
+  $("#reset-code").value="";$("#reset-code-password").value="";
+  toast("密码已重置，当前账号已登录");
+  refreshAccountUI();
+ }catch(error){
+  toast("重置失败："+authErrorMessage(error));
+ }
+}
 async function saveResetPassword(){
  const input=$("#reset-password"),password=input?.value||"";
  if(password.length<6){toast("新密码至少 6 位");return;}
@@ -1315,6 +1337,7 @@ function init(){
   setupReminder();setupStorageSettings();setupOnboarding();
   $("#save-profile")?.addEventListener("click",saveAccountProfile);
   $("#forgot-password")?.addEventListener("click",requestPasswordReset);
+  $("#reset-by-code")?.addEventListener("click",resetByEmailCode);
   $("#resend-verify")?.addEventListener("click",resendVerification);
   $("#reset-password-save")?.addEventListener("click",saveResetPassword);
   $("#delete-cloud-data")?.addEventListener("click",deleteCloudData);
