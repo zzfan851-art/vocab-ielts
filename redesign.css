@@ -417,3 +417,92 @@ body.dark .danger-text{color:#ff6b6b}
   #ex-actions .primary-button,#ex-actions .secondary-button{flex:1;min-width:0;padding:10px 12px;font-size:11px}
   #ex-actions .ex-complete-tip{flex:1 1 100%;margin:2px 0 0}
 }
+
+/* ---------- 学习伙伴（0.28.0） ---------- */
+.partner-body{display:block}
+.partner-tabs{margin-bottom:20px}
+.partner-guest{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:32px;max-width:720px;box-shadow:var(--shadow-sm)}
+.partner-guest h2{font-size:26px;letter-spacing:-.03em;margin:8px 0 10px}
+.partner-guest p{color:var(--muted);font-size:13px;line-height:1.8;max-width:560px}
+.partner-guest .primary-button{margin-top:16px}
+.partner-roles{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.partner-rule-chip{font-size:11px;padding:6px 12px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
+.partner-rules{background:var(--blue-soft);border-radius:var(--radius-md);padding:16px 18px;margin-top:22px;border:1px solid var(--line)}
+.partner-rules strong{font-size:12px;display:block;margin-bottom:6px}
+.partner-rules ul{margin:0;padding-left:18px;color:var(--muted);font-size:11.5px;line-height:1.9}
+.partner-section-title{font-size:18px;letter-spacing:-.02em;margin:4px 0 12px}
+.partner-subtitle{font-size:12px;color:var(--muted);margin:16px 0 8px;font-weight:600}
+.partner-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:8px}
+.partner-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:16px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:10px}
+.partner-card-head{display:flex;gap:10px;align-items:center;min-width:0}
+.partner-avatar{width:42px;height:42px;border-radius:50%;flex:0 0 auto;overflow:hidden;display:grid;place-items:center;color:#fff;font-size:15px;font-weight:600}
+.partner-avatar.small{width:34px;height:34px;font-size:12px}
+.partner-avatar.large{width:56px;height:56px;font-size:20px}
+.partner-avatar img{width:100%;height:100%;object-fit:cover}
+.partner-name{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.partner-name strong{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.partner-meta{font-size:10px;color:var(--muted-2)}
+.partner-name small{font-size:11px;color:var(--muted);line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.partner-bio{font-size:11.5px;color:var(--muted);line-height:1.7;margin:0;flex:1}
+.partner-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:auto}
+.partner-actions .primary-button,.partner-actions .secondary-button{padding:7px 12px;font-size:11px}
+.partner-actions .text-button{font-size:10px;color:var(--muted-2)}
+.partner-actions .text-button.danger-text{color:#c0392b}
+.partner-filter{margin-bottom:14px}
+.partner-filter input{width:100%;height:42px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--surface);padding:0 14px;font-size:13px;color:var(--text);font-family:var(--font)}
+.partner-filter input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.14)}
+.partner-empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius-md);padding:24px}
+.partner-empty-line{font-size:12px;color:var(--muted);padding:10px 0}
+.partner-request,.partner-outgoing{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:12px 14px;margin-bottom:8px;box-shadow:var(--shadow-sm)}
+.partner-request-ops{display:flex;gap:8px;margin-left:auto}
+.partner-request-ops .primary-button,.partner-request-ops .secondary-button{padding:7px 12px;font-size:11px}
+.partner-outgoing{justify-content:space-between;font-size:12px}
+.partner-outgoing small{color:var(--muted-2);font-size:10px}
+.partner-chat{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:stretch;min-height:420px}
+.partner-chat-list{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:14px;box-shadow:var(--shadow-sm);overflow:auto;max-height:560px}
+.partner-conversation{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 10px;border-radius:10px;border:0;background:transparent;font:inherit;color:var(--text);cursor:pointer;margin-bottom:4px}
+.partner-conversation:hover{background:var(--surface-3)}
+.partner-conversation.active{background:var(--blue-2)}
+.partner-badge{background:var(--blue);color:#fff;font-size:10px;min-width:18px;height:18px;border-radius:999px;display:grid;place-items:center;padding:0 5px}
+.partner-chat-pane{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-sm);display:flex;flex-direction:column;min-height:420px;overflow:hidden}
+.partner-chat-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.partner-back{display:none}
+.partner-chat-messages{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px;max-height:440px}
+.partner-bubble{max-width:78%;align-self:flex-start;background:var(--surface-3);border-radius:14px 14px 14px 4px;padding:9px 12px;font-size:12.5px;line-height:1.65;word-break:break-word;display:flex;flex-direction:column;gap:3px}
+.partner-bubble.mine{align-self:flex-end;background:var(--blue);color:#fff;border-radius:14px 14px 4px 14px}
+.partner-bubble small{font-size:9px;opacity:.65;align-self:flex-end}
+.partner-chat-form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.partner-chat-form input{flex:1;height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);padding:0 16px;font-size:12.5px;font-family:var(--font);color:var(--text)}
+.partner-chat-form input:focus{outline:none;border-color:var(--blue)}
+.partner-chat-form .primary-button{padding:9px 18px;font-size:12px}
+.partner-profile-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:20px;box-shadow:var(--shadow-sm);max-width:640px}
+.partner-form{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.partner-form label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--muted);font-weight:500}
+.partner-form input[type=text],.partner-form input[type=number],.partner-form input[type=date],.partner-form input:not([type]),.partner-form textarea,.partner-form select{border:1px solid var(--line);border-radius:10px;background:var(--surface-2);padding:10px 12px;font-size:12.5px;font-family:var(--font);color:var(--text);min-height:40px}
+.partner-form textarea{resize:vertical;line-height:1.7}
+.partner-form input:focus,.partner-form textarea:focus,.partner-form select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
+.partner-check{flex-direction:row!important;align-items:center;gap:8px!important;font-size:12px!important;color:var(--text)!important}
+.partner-check input{width:16px!important;height:16px!important;min-height:0!important}
+.partner-form .primary-button{align-self:flex-start;padding:10px 18px;font-size:12px}
+.partner-report-backdrop{z-index:120}
+.partner-report-modal{width:min(460px,92vw);background:var(--surface);border-radius:22px;padding:22px 24px;box-shadow:0 30px 90px rgba(0,0,0,.25);max-height:88vh;overflow:auto}
+.partner-report-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.partner-report-head h2{font-size:18px;margin:0;letter-spacing:-.02em}
+.partner-loading{font-size:12px;color:var(--muted)}
+@media (max-width:1180px){.partner-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:840px){
+  .partner-guest{padding:22px 18px;border-radius:18px}
+  .partner-guest h2{font-size:22px}
+  .partner-grid{grid-template-columns:1fr}
+  .partner-card{padding:14px}
+  .partner-chat{grid-template-columns:1fr;min-height:0}
+  .partner-chat-list{max-height:none}
+  .partner-chat.has-chat .partner-chat-list{display:none}
+  .partner-chat:not(.has-chat) .partner-chat-pane{display:none}
+  .partner-chat-pane{min-height:380px}
+  .partner-back{display:inline-block}
+  .partner-request{flex-wrap:wrap}
+  .partner-request-ops{margin-left:0;width:100%;justify-content:flex-end}
+  .partner-actions .primary-button,.partner-actions .secondary-button{flex:1;min-width:0}
+  .partner-chat-messages{max-height:46vh}
+}

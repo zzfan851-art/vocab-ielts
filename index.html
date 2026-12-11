@@ -38,6 +38,10 @@
         <button class="nav-item" data-view="archive"><span class="nav-icon">▦</span> 过往真题 <span class="nav-count" id="archive-count">0</span></button>
         <button class="nav-item" data-view="stats"><span class="nav-icon">▥</span> 学习统计</button>
       </nav>
+      <div class="side-label side-label-gap">社区</div>
+      <nav class="side-nav" aria-label="社区">
+        <button class="nav-item" data-view="partners"><span class="nav-icon">☺</span> 学习伙伴 <span class="nav-count" id="partner-unread">0</span></button>
+      </nav>
       <div class="sidebar-bottom">
         <div class="side-note">
           <span class="note-dot"></span>
@@ -235,6 +239,17 @@
         <div class="archive-list" id="archive-list"></div>
       </section>
 
+      <section class="view" id="view-partners">
+        <div class="page-intro"><div class="eyebrow">STUDY PARTNERS</div><h1>学习伙伴</h1><p class="subheading">找到一起备考雅思的伙伴，互相监督、交流题目；请先阅读交友守则，保护好自己的个人信息。</p></div>
+        <div class="module-tabs partner-tabs" role="tablist" aria-label="学习伙伴">
+          <button class="module-tab active" data-partner-tab="discover" role="tab">发现伙伴</button>
+          <button class="module-tab" data-partner-tab="friends" role="tab">好友 <span class="tab-count" id="partner-friend-count">0</span></button>
+          <button class="module-tab" data-partner-tab="messages" role="tab">消息 <span class="tab-count" id="partner-msg-count">0</span></button>
+          <button class="module-tab" data-partner-tab="profile" role="tab">我的名片</button>
+        </div>
+        <div id="partner-body" class="partner-body"></div>
+      </section>
+
       <section class="view" id="view-stats">
         <div class="page-intro page-intro-actions"><div><div class="eyebrow">YOUR PROGRESS</div><h1>学习统计</h1><p class="subheading">每一次复习，都在为下一次表达做准备。</p></div><button class="secondary-button" data-go="home">回到今日学习</button></div>
         <div class="stats-grid stats-grid-wide">
@@ -270,6 +285,7 @@
     <button class="mobile-nav-item" data-view="library"><span>▤</span><small>单词库</small></button>
     <button class="mobile-nav-item" data-view="review"><span>↻</span><small>复习</small></button>
     <button class="mobile-nav-item" data-view="practice"><span>▧</span><small>真题</small></button>
+    <button class="mobile-nav-item" data-view="partners"><span>☺</span><small>伙伴</small></button>
     <button class="mobile-nav-item" data-view="stats"><span>▥</span><small>统计</small></button>
   </nav>
 

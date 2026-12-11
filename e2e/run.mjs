@@ -243,6 +243,17 @@ async function main(){
    await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/确认交卷/.test(b.textContent))?.click()`);
    await waitFor(`!!document.querySelector('#ex-mock .grading-card')`,20000,'写作智能分析');
   });
+  await step('学习伙伴：未登录引导与守则',async()=>{
+   await ev(`document.querySelector('[data-view=partners]').click()`);
+   await waitFor(`!!document.querySelector('#view-partners.active')`,8000,'学习伙伴视图');
+   await waitFor(`!!document.querySelector('#partner-body .partner-guest')`,8000,'未登录引导');
+   const guest=await ev(`document.querySelector('#partner-body .partner-guest')?.innerText||''`);
+   assert(/登录后开启/.test(guest),'缺少登录引导');
+   assert(/交友守则/.test(guest),'缺少交友守则');
+   assert(await ev(`!!document.querySelector('.mobile-nav [data-view=partners]')`),'移动端缺少伙伴入口');
+   assert(await ev(`document.querySelectorAll('[data-partner-tab]').length`)===4,'伙伴标签数量异常');
+   await ev(`document.querySelector('[data-view=home]').click()`);
+  });
   await step('账号资料入口（昵称/头像）',async()=>{
    await ev(`document.querySelector('#account-button').click()`);
    await waitFor(`document.querySelector('#account-modal')?.classList.contains('open')`,8000,'账号弹窗');

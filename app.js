@@ -1,5 +1,6 @@
 import {setupExams, setupArchive, renderExam, renderArchive, leaveExam, refreshExamArchive} from "./exam-view.js";
 import {renderMock, stopMock} from "./mock-view.js";
+import {setupPartners, refreshPartners, renderPartners} from "./partners.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
 import {analyzeWriting, analyzeSpeaking} from "./grading.js";
 import {clearStore} from "./exam-library.js";
@@ -154,13 +155,14 @@ function difficultyText(w){return DIFFICULTY_LABEL[difficultyOf(w)]||"进阶";}
 function setView(view){
   if(currentView==="practice"&&view!=="practice")leaveExam();
   if(currentView==="mock"&&view!=="mock")stopMock();
+  if(view==="partners"&&!supabaseClient&&hasCloudConfig())startCloud().then(()=>refreshPartners()).catch(()=>{});
   if(!wordPacksLoaded && (view==="library" || view==="review")) ensureWordPacks().then(()=>{ if(currentView===view) renderCurrentView(); });
   currentView=view;$$(".view").forEach(el=>el.classList.toggle("active",el.id===`view-${view}`));
   $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
-  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",practice:"真题练习",mock:"单科模考",archive:"过往真题"};$("#crumb-current").textContent=names[view];
+  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",practice:"真题练习",mock:"单科模考",archive:"过往真题",partners:"学习伙伴"};$("#crumb-current").textContent=names[view];
   renderCurrentView(); window.scrollTo(0,0);
 }
-const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,practice:renderExam,mock:renderMock,archive:renderArchive};
+const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,practice:renderExam,mock:renderMock,archive:renderArchive,partners:renderPartners};
 function renderCurrentView(){
   renderers[currentView]?.();
   if(currentView!=="home"&&currentView!=="review") updateReviewBadge();
@@ -691,6 +693,7 @@ async function initCloud(){
     currentUser=nextUser;
     if(_event==="PASSWORD_RECOVERY"){recoveryMode=true;openAccount();refreshAccountUI();toast("请设置新密码");return;}
     if(changed)refreshAccountUI();
+    if(changed)refreshPartners();
     if(changed&&currentUser)setTimeout(syncFromCloud,0);
   });
   if(initialId)setTimeout(syncFromCloud,0);
@@ -1147,6 +1150,7 @@ function init(){
    openExam:(examId,skill)=>{setView("practice");window.__openRealExam?.(examId,skill);}
   });
   refreshExamArchive();
+  setupPartners({getClient:()=>supabaseClient,getUser:()=>currentUser,getProfile:()=>data.profile,toast,openAccount});
   setupStudyTracking();
   $("#ops-open").classList.toggle("hidden",new URLSearchParams(location.search).get("ops")!=="1");
   for(const id of ["ops-open","ops-refresh"])$("#"+id).onclick=()=>showOperations(supabaseClient);
