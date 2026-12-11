@@ -946,6 +946,8 @@ const LEGAL = {
   body: `<h3>Vocab IELTS</h3>
    <p>一个把「背单词、听说读写练习、实考真题、模考分析」放在一起的雅思学习工具，支持 PWA 安装与离线使用。</p>
    <ul><li>版本：<strong id="about-version"></strong></li><li>开源词库数据：<a href="https://github.com/designfuchen/word-atlas" target="_blank" rel="noopener">Word Atlas</a>（CC BY 4.0，已整理改编）</li><li>实考真题：来自 ieltsactualtests.com 的考生回忆重建，仅供个人学习</li></ul>
+   <h3>备案信息</h3>
+   <p>陕ICP备2026037769号-1 · <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">工信部备案查询</a></p>
    <h3>联系</h3>
    <p>问题反馈 / 合作：<a id="about-contact" href="mailto:zzfan851@gmail.com">zzfan851@gmail.com</a></p>`
  }
@@ -1213,6 +1215,9 @@ function init(){
   $("#legal-privacy")?.addEventListener("click",()=>openLegal("privacy"));
   $("#legal-terms")?.addEventListener("click",()=>openLegal("terms"));
   $("#legal-support-link")?.addEventListener("click",openSupport);
+  $("#footer-privacy")?.addEventListener("click",()=>openLegal("privacy"));
+  $("#footer-terms")?.addEventListener("click",()=>openLegal("terms"));
+  $("#footer-support")?.addEventListener("click",openSupport);
   $("#support-close")?.addEventListener("click",closeSupport);
   $("#support-modal")?.addEventListener("click",e=>{if(e.target.id==="support-modal")closeSupport();});
   $$(".support-tier").forEach(btn=>btn.addEventListener("click",()=>{
