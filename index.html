@@ -33,7 +33,9 @@
       </nav>
       <div class="side-label side-label-gap">练习与数据</div>
       <nav class="side-nav" aria-label="练习与数据">
-        <button class="nav-item" data-view="exam"><span class="nav-icon">▧</span> 真题与模考</button>
+        <button class="nav-item" data-view="practice"><span class="nav-icon">▧</span> 真题练习</button>
+        <button class="nav-item" data-view="mock"><span class="nav-icon">◫</span> 单科模考</button>
+        <button class="nav-item" data-view="archive"><span class="nav-icon">▦</span> 过往真题 <span class="nav-count" id="archive-count">0</span></button>
         <button class="nav-item" data-view="stats"><span class="nav-icon">▥</span> 学习统计</button>
       </nav>
       <div class="sidebar-bottom">
@@ -89,8 +91,8 @@
 
         <div class="quick-grid">
           <button type="button" class="quick-card" data-go="library"><span class="quick-icon">▤</span><span class="quick-text"><strong>单词库</strong><small>7795 词 · 搜索筛选</small></span><span class="quick-arrow">→</span></button>
-          <button type="button" class="quick-card" data-go="exam"><span class="quick-icon">▧</span><span class="quick-text"><strong>真题与模考</strong><small>433 套实考真题</small></span><span class="quick-arrow">→</span></button>
-          <button type="button" class="quick-card" data-go="review"><span class="quick-icon">↻</span><span class="quick-text"><strong>复习计划</strong><small>到期 <b id="quick-review-count">0</b> 个</small></span><span class="quick-arrow">→</span></button>
+          <button type="button" class="quick-card" data-go="practice"><span class="quick-icon">▧</span><span class="quick-text"><strong>真题练习</strong><small>433 套实考真题</small></span><span class="quick-arrow">→</span></button>
+          <button type="button" class="quick-card" data-go="mock"><span class="quick-icon">◫</span><span class="quick-text"><strong>单科模考</strong><small>随机组卷 · 限时作答</small></span><span class="quick-arrow">→</span></button>
           <button type="button" class="quick-card" data-go="stats"><span class="quick-icon">▥</span><span class="quick-text"><strong>学习统计</strong><small>进度与 AI 记录</small></span><span class="quick-arrow">→</span></button>
         </div>
 
@@ -191,8 +193,15 @@
         </nav>
       </section>
 
-      <section class="view" id="view-exam">
-        <div class="page-intro"><div class="eyebrow">PRACTICE & MOCK</div><h1>真题与模考</h1><p class="subheading">实考真题按科目练习，模考从题库随机组卷，交卷后生成评分与错题分析。</p></div><div class="exam-controls"><label>学习模式<select id="ex-mode"><option value="practice">日常练习</option><option value="mock">学术类单科模考</option></select></label></div><section id="ex-mock" hidden></section><div id="ex-practice">
+      <section class="view" id="view-practice">
+        <div class="page-intro"><div class="eyebrow">REAL EXAM PRACTICE</div><h1>真题练习</h1><p class="subheading">按科目练习实考真题或剑桥材料；完成的真题会自动归档到「过往真题」。</p></div>
+        <div class="module-tabs" role="tablist" aria-label="真题模块">
+          <button class="module-tab active" data-go="practice" role="tab">真题练习</button>
+          <button class="module-tab" data-go="mock" role="tab">单科模考</button>
+          <button class="module-tab" data-go="archive" role="tab">过往真题 <span class="tab-count" id="archive-tab-count">0</span></button>
+        </div>
+        <div id="ex-progress" class="exam-progress-wrap"></div>
+        <div id="ex-practice">
         <div class="exam-controls">
           <label>来源<select id="ex-source"><option value="cambridge">剑桥真题</option><option value="real_exam">实考真题</option></select></label>
           <span id="ex-cambridge-controls" class="exam-controls-inline"><label>材料<select id="ex-book"><option value="demo">原创体验</option></select></label><label>套题<select id="ex-test"></select></label><label>科目<select id="ex-skill"></select></label></span>
@@ -204,6 +213,28 @@
         <div id="ex-questions" hidden></div><details id="ex-transcript" hidden><summary>显示听力原文</summary><p></p></details>
         <div id="ex-actions"><button class="secondary-button" id="ex-translate">查看译文</button> <button class="secondary-button" id="ex-note">添加批注</button></div><div id="ex-translation" aria-live="polite"></div><form id="ex-notepad" hidden><label for="ex-note-body">批注内容</label><blockquote id="ex-citation"></blockquote><textarea id="ex-note-body" required rows="3"></textarea><button class="secondary-button" type="submit">保存批注</button> <button class="text-button" type="button" id="ex-cancel-note">取消</button></form><div id="ex-notes"></div>
         <label for="ex-answer" id="ex-prompt">我的作答</label><textarea id="ex-answer" rows="5"></textarea><small id="ex-count"></small><div id="ex-grading" hidden></div><div id="ex-speaking"></div><details id="ex-key"><summary>核对参考答案</summary><p></p></details></article></div></section>
+      <section class="view" id="view-mock">
+        <div class="page-intro"><div class="eyebrow">SINGLE-SUBJECT MOCK</div><h1>单科模考</h1><p class="subheading">从实考真题库随机组卷，限时作答；交卷后生成 Band 评分、题型正确率和错题分析。</p></div>
+        <div class="module-tabs" role="tablist" aria-label="真题模块">
+          <button class="module-tab" data-go="practice" role="tab">真题练习</button>
+          <button class="module-tab active" data-go="mock" role="tab">单科模考</button>
+          <button class="module-tab" data-go="archive" role="tab">过往真题</button>
+        </div>
+        <section id="ex-mock"></section>
+      </section>
+
+      <section class="view" id="view-archive">
+        <div class="page-intro"><div class="eyebrow">COMPLETED EXAMS</div><h1>过往真题</h1><p class="subheading">每一份完成的真题都会归档在这里，按科目回看作答、完成进度与解析。</p></div>
+        <div class="module-tabs" role="tablist" aria-label="真题模块">
+          <button class="module-tab" data-go="practice" role="tab">真题练习</button>
+          <button class="module-tab" data-go="mock" role="tab">单科模考</button>
+          <button class="module-tab active" data-go="archive" role="tab">过往真题</button>
+        </div>
+        <div id="archive-summary" class="exam-progress-wrap"></div>
+        <div class="archive-filters" id="archive-filters" role="group" aria-label="按科目筛选归档"></div>
+        <div class="archive-list" id="archive-list"></div>
+      </section>
+
       <section class="view" id="view-stats">
         <div class="page-intro page-intro-actions"><div><div class="eyebrow">YOUR PROGRESS</div><h1>学习统计</h1><p class="subheading">每一次复习，都在为下一次表达做准备。</p></div><button class="secondary-button" data-go="home">回到今日学习</button></div>
         <div class="stats-grid stats-grid-wide">
@@ -238,7 +269,7 @@
     <button class="mobile-nav-item active" data-view="home"><span>⌂</span><small>今日</small></button>
     <button class="mobile-nav-item" data-view="library"><span>▤</span><small>单词库</small></button>
     <button class="mobile-nav-item" data-view="review"><span>↻</span><small>复习</small></button>
-    <button class="mobile-nav-item" data-view="exam"><span>▧</span><small>真题</small></button>
+    <button class="mobile-nav-item" data-view="practice"><span>▧</span><small>真题</small></button>
     <button class="mobile-nav-item" data-view="stats"><span>▥</span><small>统计</small></button>
   </nav>
 

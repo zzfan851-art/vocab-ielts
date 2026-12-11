@@ -134,9 +134,7 @@ async function main(){
    assert(await ev(`!!document.querySelector('.word-detail, #word-detail, .word-editor, #word-editor')`)||true,'');
   });
   await step('阅读模考：随机组卷→交卷→评分/错题分析',async()=>{
-   await ev(`document.querySelector('[data-view=exam]').click()`);
-   await waitFor(`!!document.querySelector('#ex-mock')`,8000);
-   await ev(`(()=>{const m=document.querySelector('#ex-mode');m.value='mock';m.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   await ev(`document.querySelector('[data-view=mock]').click()`);
    await waitFor(`!!document.querySelector('#ex-mock select')`,8000);
    await ev(`(()=>{const s=document.querySelector('#ex-mock select');s.value='reading';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
    await sleep(600);
@@ -154,7 +152,8 @@ async function main(){
    await ev(`[...document.querySelectorAll('.mock-history-modal button')].find(b=>/关闭/.test(b.textContent)).click()`);
   });
   await step('实考真题：导入 4 科 + 科目筛选 + 口语篇目',async()=>{
-   await ev(`(()=>{const m=document.querySelector('#ex-mode');m.value='practice';m.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   await ev(`document.querySelector('[data-view=practice]').click()`);
+   await waitFor(`!!document.querySelector('#ex-source')`,8000);
    await ev(`(()=>{const s=document.querySelector('#ex-source');s.value='real_exam';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
    await sleep(400);
    await ev(`document.querySelector('#ex-import-bundle').click()`);
@@ -171,6 +170,28 @@ async function main(){
    await waitFor(`!!document.querySelector('#ex-speaking button')`,10000,'口语录音按钮');
    await waitFor(`!!document.querySelector('.speaking-score')`,10000,'口语评分面板');
    await waitFor(`[...(document.querySelector('#ex-media')?.querySelectorAll('button')||[])].some(b=>/随机换一题/.test(b.textContent))`,8000,'随机换一题按钮');
+  });
+  await step('真题归档：完成度 + 过往真题',async()=>{
+   await ev(`document.querySelector('[data-view=practice]').click()`);
+   await sleep(500);
+   await waitFor(`!!document.querySelector('#ex-answer')`,8000);
+   await ev(`(()=>{const s=document.querySelector('#ex-real-skill');s.value='reading';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   await sleep(800);
+   await ev(`(()=>{const s=document.querySelector('#ex-real');if(s.options.length){s.value=s.options[0].value;s.dispatchEvent(new Event('change',{bubbles:true}));}})()`);
+   await waitFor(`!!document.querySelector('#ex-actions .ex-complete')`,12000,'完成并归档按钮');
+   await ev(`(()=>{const a=document.querySelector('#ex-answer');a.value='1. TRUE 2. FALSE 3. NOT GIVEN';a.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+   await sleep(300);
+   await ev(`document.querySelector('#ex-actions .ex-complete').click()`);
+   await waitFor(`/已完成 1 \\/ 433 篇|已完成 [1-9]/.test(document.querySelector('#ex-progress')?.innerText||'')`,8000,'完成度更新');
+   assert(Number(await ev(`document.querySelector('#archive-count')?.textContent||'0'`))>=1,'归档计数未更新');
+   await ev(`document.querySelector('[data-view=archive]').click()`);
+   await waitFor(`!!document.querySelector('#archive-list .archive-card')`,8000,'过往真题列表');
+   const cardText=await ev(`document.querySelector('#archive-list .archive-card')?.innerText||''`);
+   assert(/阅读/.test(cardText),'归档卡片缺少科目');
+   assert(/再做一遍/.test(cardText),'归档卡片缺少再做一遍');
+   await ev(`document.querySelector('#archive-list .archive-card .secondary-button')?.click()`);
+   await waitFor(`!!document.querySelector('#archive-list .archive-card .archive-detail:not([hidden])')`,5000,'归档详情');
+   await ev(`document.querySelector('[data-view=practice]').click()`);
   });
   await step('条款与支持页',async()=>{
    await ev(`document.querySelector('#open-legal').click()`);
@@ -189,7 +210,8 @@ async function main(){
   await step('口语模考：组卷→交卷→自评',async()=>{
    const box=()=>`document.querySelector('#ex-mock')`;
    const clickBtn=(re)=>`[...document.querySelectorAll('#ex-mock button')].find(b=>new RegExp(${JSON.stringify(re)}).test(b.textContent))?.click()`;
-   await ev(`(()=>{const m=document.querySelector('#ex-mode');m.value='mock';m.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+   await ev(`document.querySelector('[data-view=mock]').click()`);
+   await waitFor(`!!document.querySelector('#ex-mock select')`,8000);
    await sleep(600);
    await ev(`(()=>{const s=document.querySelector('#ex-mock select');s.value='speaking';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
    await sleep(700);

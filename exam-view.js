@@ -133,6 +133,61 @@ async function speaking(ticket){
  container.prepend(control);
  renderScorePanel();
 }
+const SUBJECT_NAMES={reading:'阅读',listening:'听力',writing:'写作',speaking:'口语'};
+let archiveGet=()=>[],archiveSave=()=>{},archiveRemove=()=>{},archiveOpen=()=>{},archiveFilter='all';
+function formatStamp(iso){try{const d=new Date(iso);return Number.isNaN(d.getTime())?'':d.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});}catch{return '';}}
+function updateArchiveBadges(){
+ const count=(archiveGet()||[]).length;
+ for(const id of ['archive-count','archive-tab-count']){const node=document.getElementById(id);if(node)node.textContent=count;}
+}
+export function refreshExamArchive(){updateArchiveBadges();}
+export function setupArchive(opts){
+ archiveGet=typeof opts?.getArchive==='function'?opts.getArchive:()=>[];
+ archiveSave=typeof opts?.saveRecord==='function'?opts.saveRecord:()=>{};
+ archiveRemove=typeof opts?.removeRecord==='function'?opts.removeRecord:()=>{};
+ archiveOpen=typeof opts?.openExam==='function'?opts.openExam:()=>{};
+ updateArchiveBadges();
+}
+function completionRecord(row,label){
+ return {examId:row.examId,skill:row.skill||'',title:label||realExamLabel(row),answer:(el('answer')?.value||'').trim().slice(0,4000),completedAt:new Date().toISOString()};
+}
+async function completionData(){
+ const rows=await listRealExams();const archive=archiveGet()||[];
+ const doneIds=new Set(archive.map(x=>x.examId));
+ const by={reading:{done:0,total:0},listening:{done:0,total:0},writing:{done:0,total:0},speaking:{done:0,total:0}};
+ for(const r of rows){if(!by[r.skill])by[r.skill]={done:0,total:0};by[r.skill].total++;if(doneIds.has(r.examId))by[r.skill].done++;}
+ const total=rows.length,done=rows.filter(r=>doneIds.has(r.examId)).length;
+ return {rows,archive,by,total,done};
+}
+function progressCard(data,options={}){
+ const card=document.createElement('div');card.className='exam-progress-card';
+ const head=document.createElement('div');head.className='exam-progress-head';
+ const copy=document.createElement('div');
+ const title=document.createElement('strong');title.textContent='真题完成度';
+ const sub=document.createElement('small');sub.textContent=data.total?`已完成 ${data.done} / ${data.total} 篇 · 完成一份就自动归档`:'还没有导入实考真题，导入后这里会显示完成度';
+ copy.append(title,sub);
+ head.append(copy);
+ if(options.archiveLink!==false){const link=document.createElement('button');link.type='button';link.className='text-button';link.textContent='查看过往真题 →';link.onclick=()=>document.querySelector('[data-go="archive"]')?.click();head.append(link);}
+ card.append(head);
+ const track=document.createElement('div');track.className='progress-track';
+ const fill=document.createElement('div');fill.className='progress-fill';
+ fill.style.width=(data.total?Math.round(data.done/data.total*100):0)+'%';track.append(fill);card.append(track);
+ const chips=document.createElement('div');chips.className='exam-progress-chips';
+ for(const [skill,stat] of Object.entries(data.by)){if(!stat.total&&!stat.done)continue;const chip=document.createElement('span');chip.className='exam-progress-chip';chip.textContent=`${SUBJECT_NAMES[skill]||skill} ${stat.done}/${stat.total}`;chips.append(chip);}
+ card.append(chips);
+ if(!data.total){const b=button('导入内置实考真题（433 篇）',importBundle);b.className='secondary-button';card.append(b);}
+ return card;
+}
+async function renderExamProgress(){
+ const box=document.getElementById('ex-progress');if(!box)return;
+ const data=await completionData();if(!box.isConnected)return;
+ box.replaceChildren(progressCard(data));
+}
+async function renderArchiveSummary(){
+ const box=document.getElementById('archive-summary');if(!box)return;
+ const data=await completionData();if(!box.isConnected)return;
+ box.replaceChildren(progressCard(data,{archiveLink:false}));
+}
 function node(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
 function line(container,text){container.append(node('p',text));}
 function controlVisibility(){
@@ -263,17 +318,18 @@ async function importBundle(){
   el('source').value='real_exam';controlVisibility();
   await populateReal();
   await renderExam();
+  renderExamProgress();
   status(`已导入 ${rows.length} 篇实考真题（阅读 ${rows.filter(r=>r.skill==='reading').length} / 听力 ${rows.filter(r=>r.skill==='listening').length} / 写作 ${rows.filter(r=>r.skill==='writing').length} / 口语 ${rows.filter(r=>r.skill==='speaking').length}）`);
  }catch(e){window.__diag?.('import',e.message);status('内置题包导入失败：'+e.message);}
 }
 export async function renderExam(){
- leaveExam();const mock=el('mode').value==='mock';el('mock').hidden=!mock;el('practice').hidden=mock;if(mock){renderMock();return;}const ticket=version,source=el('source').value,{book,test,skill}=selected();
+ leaveExam();const ticket=version,source=el('source').value,{book,test,skill}=selected();
  el('content').hidden=true;el('translation').replaceChildren();el('media').replaceChildren();el('speaking').replaceChildren();el('questions').hidden=true;el('questions').textContent='';el('image').hidden=true;el('image').removeAttribute('src');el('tts').replaceChildren();el('tts').hidden=true;el('transcript').hidden=true;el('transcript').open=false;if(el('note'))el('note').hidden=true;status('');
  try{
   let row,label='',isReal=false;
   if(source==='real_exam'){
    const examId=el('real').value;
-   if(!examId){status('还没有导入实考真题：点上方的「导入内置实考阅读真题（221 篇）」按钮，一键导入。');return;}
+   if(!examId){status('还没有导入实考真题：点上方「导入内置实考真题」按钮，一键导入阅读 221 + 听力 51 + 写作 80 + 口语 81 篇。');return;}
    row=await getRow('items',`real/${examId}`);
    if(!row){status('该篇尚未导入。');return;}
    label=realExamLabel(row);isReal=true;
@@ -324,6 +380,17 @@ export async function renderExam(){
     }catch(error){status('AI 批改失败：'+(error.message||'请稍后再试'));}
    }));
   }
+  document.querySelectorAll('#ex-actions .ex-complete,#ex-actions .ex-complete-tip').forEach(x=>x.remove());
+  if(isReal&&row.examId){
+   const existing=(archiveGet()||[]).find(x=>x.examId===row.examId);
+   const complete=button(existing?'更新归档记录':'✓ 标记完成并归档',()=>{
+    const record=completionRecord(row,label);archiveSave(record);
+    status(`已归档到「过往真题」：${record.title}`);renderExam();
+   });
+   complete.className='primary-button ex-complete';complete.classList.add('ex-complete');
+   el('actions').append(complete);
+   if(existing){const tip=document.createElement('small');tip.className='ex-complete-tip';tip.textContent=`完成于 ${formatStamp(existing.completedAt)}`;el('actions').append(tip);}
+  }
   if(isReal&&realRows.length>1)el('media').append(button('随机换一题',()=>{
    const want=el('real-skill')?el('real-skill').value:'';
    const pool=realRows.filter(r=>(!want||r.skill===want)&&r.examId!==row.examId);
@@ -333,7 +400,7 @@ export async function renderExam(){
   }));
   if(row.audio){const a=document.createElement('audio');a.controls=true;a.src=objectUrl(row.audio);el('media').append(a);}else if(row.script){el('media').append(button('朗读练习材料',()=>{if(!window.speechSynthesis){status('此浏览器不支持朗读');return;}speechSynthesis.cancel();const voice=new SpeechSynthesisUtterance(row.script);voice.lang='en-GB';speechSynthesis.speak(voice);}));}
   if(row.pdf){const a=document.createElement('a');a.href=objectUrl(row.pdf);a.target='_blank';a.rel='noopener';a.textContent='打开原卷 PDF';el('media').append(a);}
-  el('answer').value=progress().answer;el('count').textContent=countWords(el('answer').value)+' 词';el('key').hidden=!row.key;el('key').open=false;el('key').querySelector('p').textContent=row.key||'';showNotes();if(!isReal&&skill==='speaking')await speaking(ticket);
+  el('answer').value=progress().answer;el('count').textContent=countWords(el('answer').value)+' 词';el('key').hidden=!row.key;el('key').open=false;el('key').querySelector('p').textContent=row.key||'';showNotes();renderExamProgress();if(!isReal&&skill==='speaking')await speaking(ticket);
  }catch{if(ticket===version)status('本机题库读取失败，请检查浏览器存储权限。');}
 }
 async function importFiles(){const input=el('files'),files=[...input.files];if(!files.length)return;input.disabled=true;try{const json=files.filter(f=>/\.json$/i.test(f.name));let rows;
@@ -342,6 +409,54 @@ async function importFiles(){const input=el('files'),files=[...input.files];if(!
  if(rows[0].source==='real_exam'){el('source').value='real_exam';controlVisibility();await populateReal(rows[0].examId);await renderExam();status(`已导入 ${rows.length} 篇实考真题`);}
  else{el('source').value='cambridge';controlVisibility();const first=rows[0];el('book').value=first.book;el('test').value=first.test;el('skill').value=first.skill;await renderExam();status(`已导入 ${rows.length} 个科目单元`);}
  }catch(e){status('导入失败：'+e.message);}finally{input.value='';input.disabled=false;}}
+export async function renderArchive(){
+ const box=document.getElementById('archive-list');if(!box)return;
+ await renderArchiveSummary();
+ const data=await completionData();const rows=data.rows;
+ const filters=document.getElementById('archive-filters');
+ if(filters){
+  filters.replaceChildren();
+  const defs=[['all','全部'],['reading','阅读'],['listening','听力'],['writing','写作'],['speaking','口语']];
+  for(const [key,label] of defs){
+   const count=key==='all'?data.archive.length:data.archive.filter(x=>x.skill===key).length;
+   const btn=document.createElement('button');btn.type='button';btn.className='filter-chip'+(archiveFilter===key?' active':'');btn.textContent=`${label} ${count}`;
+   btn.onclick=()=>{archiveFilter=key;renderArchive();};filters.append(btn);
+  }
+ }
+ box.replaceChildren();
+ const list=(data.archive||[]).filter(x=>archiveFilter==='all'||x.skill===archiveFilter).sort((a,b)=>String(b.completedAt||'').localeCompare(String(a.completedAt||'')));
+ if(!list.length){
+  const empty=document.createElement('div');empty.className='empty-state archive-empty';
+  const p=document.createElement('p');p.textContent=archiveFilter==='all'?'还没有归档的真题：在「真题练习」里完成一份实考真题后，会自动出现在这里。':'这个科目还没有完成记录。';
+  const go=document.createElement('button');go.type='button';go.className='primary-button';go.textContent='去完成一份真题';go.onclick=()=>document.querySelector('[data-go="practice"]')?.click();
+  empty.append(p,go);box.append(empty);
+  return;
+ }
+ for(const record of list){
+  const card=document.createElement('article');card.className='archive-card';
+  const top=document.createElement('div');top.className='archive-card-top';
+  const tag=document.createElement('span');tag.className='archive-tag tag-'+(record.skill||'other');tag.textContent=SUBJECT_NAMES[record.skill]||'真题';
+  const date=document.createElement('span');date.className='archive-date';date.textContent=formatStamp(record.completedAt);
+  top.append(tag,date);
+  const h=document.createElement('h3');h.textContent=record.title||realExamLabel({examId:record.examId,skill:record.skill});
+  const preview=document.createElement('p');preview.className='archive-answer';
+  preview.textContent=record.answer?record.answer.replace(/\s+/g,' ').slice(0,120)+(record.answer.length>120?'…':''):'（未填写作答，仅记录完成）';
+  const actions=document.createElement('div');actions.className='archive-actions';
+  const open=document.createElement('button');open.type='button';open.className='primary-button';open.textContent='再做一遍';open.onclick=()=>archiveOpen(record.examId,record.skill);
+  const detail=document.createElement('button');detail.type='button';detail.className='secondary-button';detail.textContent='查看详情';
+  const del=document.createElement('button');del.type='button';del.className='text-button danger-text';del.textContent='删除记录';
+  const full=document.createElement('div');full.className='archive-detail';full.hidden=true;
+  const fullText=document.createElement('pre');fullText.textContent=record.answer||'（未填写作答）';
+  full.append(fullText);
+  const meta=document.createElement('small');meta.textContent=`完成时间：${new Date(record.completedAt).toLocaleString('zh-CN')} · 来源：实考真题`;
+  full.append(meta);
+  detail.onclick=()=>{full.hidden=!full.hidden;detail.textContent=full.hidden?'查看详情':'收起详情';};
+  del.onclick=()=>{if(!window.confirm('删除这份归档记录？不会影响题库与作答进度。'))return;archiveRemove(record.examId);renderArchive();};
+  actions.append(open,detail,del);
+  card.append(top,h,preview,actions,full);
+  box.append(card);
+ }
+}
 export function setupExams(getOwner,getEntries,write){owner=getOwner;entries=getEntries;commit=write;
  for(let b=7;b<=20;b++)el('book').add(new Option('剑 '+b,b));for(let t=1;t<=4;t++)el('test').add(new Option('Test '+t,t));for(const [key,label] of Object.entries(skills))el('skill').add(new Option(label,key));for(const id of ['book','test','skill','real'])el(id).onchange=()=>{if(id==='skill'&&el('source').value==='real_exam')populateReal().then(()=>renderExam());else renderExam();};
  if(el('real-skill'))el('real-skill').onchange=()=>populateReal().then(()=>renderExam());el('source').onchange=()=>{controlVisibility();renderExam();};controlVisibility();el('import-bundle').onclick=importBundle;populateReal();
@@ -350,7 +465,9 @@ export function setupExams(getOwner,getEntries,write){owner=getOwner;entries=get
  el('note').onclick=()=>{quoted=quote;el('citation').textContent=quoted;el('notepad').hidden=false;el('note-body').value='';el('note-body').focus();};
  el('cancel-note').onclick=()=>{el('notepad').hidden=true;};
  el('notepad').onsubmit=e=>{e.preventDefault();const text=el('note-body').value.trim();if(!text)return;save({notes:[...progress().notes,{id:crypto.randomUUID(),quote:quoted,text}]});el('notepad').hidden=true;showNotes();status('批注已保存');};
- el('mode').onchange=renderExam;setupMock(getOwner,getEntries,write);
+ setupMock(getOwner,getEntries,write);
+ window.__openRealExam=async (examId,skillValue)=>{el('source').value='real_exam';controlVisibility();if(el('real-skill'))el('real-skill').value=skillValue||'';await populateReal(examId);await renderExam();window.scrollTo({top:0,behavior:'smooth'});};
+ renderExamProgress();
  el('answer').oninput=()=>{save({answer:el('answer').value});el('count').textContent=countWords(el('answer').value)+' 词';};el('files').onchange=importFiles;
  el('template').onclick=()=>{const a=document.createElement('a');a.download='ielts-pack-template.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({items:[{book:7,test:1,skill:'reading',text:'Replace with your passage and questions.',translation:'填写译文',key:'填写参考答案'}]},null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
 }

@@ -1,4 +1,5 @@
-import {setupExams, renderExam, leaveExam} from "./exam-view.js";
+import {setupExams, setupArchive, renderExam, renderArchive, leaveExam, refreshExamArchive} from "./exam-view.js";
+import {renderMock, stopMock} from "./mock-view.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
 import {analyzeWriting, analyzeSpeaking} from "./grading.js";
 import {clearStore} from "./exam-library.js";
@@ -58,9 +59,9 @@ let supabaseClient = null, currentUser = null, syncTimer = null, cloudInit = nul
 let recoveryMode=false, pendingProfilePrompt=false;
 
 let studyClock = null, extraPractice = false, studyGeneration = 0;
-function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],aiGrades:[],profile:{...DEFAULT_PROFILE},updatedAt:new Date().toISOString()};}
+function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],aiGrades:[],examArchive:[],profile:{...DEFAULT_PROFILE},updatedAt:new Date().toISOString()};}
 function loadData(){
-  try { const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}"); return {...freshData(),...saved,words:saved.words||{},customWords:Array.isArray(saved.customWords)?saved.customWords:[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[],aiGrades:Array.isArray(saved.aiGrades)?saved.aiGrades:[],profile:normalizeProfile(saved.profile)}; }
+  try { const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}"); return {...freshData(),...saved,words:saved.words||{},customWords:Array.isArray(saved.customWords)?saved.customWords:[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[],aiGrades:Array.isArray(saved.aiGrades)?saved.aiGrades:[],examArchive:Array.isArray(saved.examArchive)?saved.examArchive:[],profile:normalizeProfile(saved.profile)}; }
   catch(e){return freshData();}
 }
 function saveData(sync=true){
@@ -151,20 +152,21 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":
 function difficultyOf(w){return Object.prototype.hasOwnProperty.call(DIFFICULTY_LABEL,w.difficulty)?w.difficulty:"intermediate";}
 function difficultyText(w){return DIFFICULTY_LABEL[difficultyOf(w)]||"进阶";}
 function setView(view){
-  if(currentView==="exam" && view!=="exam")leaveExam();
+  if(currentView==="practice"&&view!=="practice")leaveExam();
+  if(currentView==="mock"&&view!=="mock")stopMock();
   if(!wordPacksLoaded && (view==="library" || view==="review")) ensureWordPacks().then(()=>{ if(currentView===view) renderCurrentView(); });
   currentView=view;$$(".view").forEach(el=>el.classList.toggle("active",el.id===`view-${view}`));
   $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
-  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",exam:"真题与模考"};$("#crumb-current").textContent=names[view];
+  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",practice:"真题练习",mock:"单科模考",archive:"过往真题"};$("#crumb-current").textContent=names[view];
   renderCurrentView(); window.scrollTo(0,0);
 }
-const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,exam:renderExam};
+const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,practice:renderExam,mock:renderMock,archive:renderArchive};
 function renderCurrentView(){
   renderers[currentView]?.();
   if(currentView!=="home"&&currentView!=="review") updateReviewBadge();
 }
 function updateReviewBadge(count=dueWords().length){$("#review-count").textContent=count;}
-function renderAll(){renderCurrentView();}
+function renderAll(){renderCurrentView();try{refreshExamArchive();}catch{}}
 function renderHome(){
   renderQuizEntry();
   const today=data.daily[todayKey()]||[],learned=today.length,mastered=WORDS.filter(w=>wordState(w).status==="mastered").length;
@@ -716,6 +718,13 @@ function mergeCloudData(local,remote){
   const localProfile=normalizeProfile(local.profile),remoteProfile=normalizeProfile(remote.profile);
   merged.profile=new Date(remoteProfile.updatedAt||0)>new Date(localProfile.updatedAt||0)?remoteProfile:localProfile;
   merged.aiGrades=[...new Map([...(remote.aiGrades||[]),...(local.aiGrades||[])].filter(x=>x&&Number.isFinite(Number(x.at))).map(x=>[x.at,x])).values()].sort((a,b)=>b.at-a.at).slice(0,40);
+  const archiveMap=new Map();
+  for(const item of [...(remote.examArchive||[]),...(local.examArchive||[])]){
+   if(!item||!item.examId)continue;
+   const prev=archiveMap.get(item.examId);
+   if(!prev||String(item.completedAt||'')>String(prev.completedAt||''))archiveMap.set(item.examId,item);
+  }
+  merged.examArchive=[...archiveMap.values()].sort((a,b)=>String(b.completedAt||'').localeCompare(String(a.completedAt||''))).slice(0,600);
   merged.examEntries={...remote.examEntries};
   for(const [id,item] of Object.entries(local.examEntries||{})){if(!merged.examEntries[id]||item.updatedAt>=merged.examEntries[id].updatedAt)merged.examEntries[id]=item;}
   return merged;
@@ -726,7 +735,7 @@ async function syncFromCloud(){
   setSyncStatus("正在同步学习记录…","muted");
   const {data:row,error}=await supabaseClient.from("user_state").select("payload,updated_at").eq("user_id",currentUser.id).maybeSingle();
   if(error){record(supabaseClient,"sync_failed",error);console.error(error);setSyncStatus("同步失败 · 请检查数据库 SQL","bad");return;}
-  if(row?.payload){data=mergeCloudData(data,row.payload);WORDS=[...BUILTIN_WORDS,...data.customWords];}
+  if(row?.payload){data=mergeCloudData(data,row.payload);WORDS=[...BUILTIN_WORDS,...data.customWords];try{refreshExamArchive();}catch{}}
   saveData(false);
   const {error:upsertError}=await supabaseClient.from("user_state").upsert({user_id:currentUser.id,payload:data,updated_at:new Date().toISOString()},{onConflict:"user_id"});
   if(upsertError){record(supabaseClient,"sync_failed",upsertError);console.error(upsertError);setSyncStatus("云端写入失败","bad");return;}
@@ -1131,6 +1140,13 @@ function setupOnboarding(){
 }
 function init(){
   setupExams(()=>currentUser?.id||"guest",()=>data.examEntries||{},(id,entry)=>{data.examEntries??={};data.examEntries[id]=entry;saveData();});
+  setupArchive({
+   getArchive:()=>data.examArchive||[],
+   saveRecord:record=>{data.examArchive=[record,...(data.examArchive||[]).filter(x=>x.examId!==record.examId)].slice(0,600);saveData();refreshExamArchive();toast("已归档到「过往真题」");},
+   removeRecord:examId=>{data.examArchive=(data.examArchive||[]).filter(x=>x.examId!==examId);saveData();refreshExamArchive();toast("已删除归档记录");},
+   openExam:(examId,skill)=>{setView("practice");window.__openRealExam?.(examId,skill);}
+  });
+  refreshExamArchive();
   setupStudyTracking();
   $("#ops-open").classList.toggle("hidden",new URLSearchParams(location.search).get("ops")!=="1");
   for(const id of ["ops-open","ops-refresh"])$("#"+id).onclick=()=>showOperations(supabaseClient);

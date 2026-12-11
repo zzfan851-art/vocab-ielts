@@ -397,7 +397,7 @@ function renderWritingReport(box,a){
  }
 }
 export async function renderMock(){
- stopMock();closeHistoryModal();closePassageModal();const ticket=revision,person=owner(),box=root();box.replaceChildren(node('h2','学术类单科模考'));
+ stopMock();closeHistoryModal();closePassageModal();const ticket=revision,person=owner(),box=root();box.replaceChildren();
  const label=node('label','考试科目');const select=node('select');for(const [id,name] of Object.entries(subjects))select.add(new Option(name,id));select.value=subject;select.onchange=()=>{subject=select.value;renderMock();};label.append(select);box.append(label);
  const minutes=subject==='listening'?30:subject==='writing'?60:subject==='speaking'?14:60;
  line(box,`${subjects[subject]} · ${minutes} 分钟 · ${subject==='writing'?'两项写作任务，建议分配 20 / 40 分钟':'题数以本次组卷为准，每题 1 分'}。`);
