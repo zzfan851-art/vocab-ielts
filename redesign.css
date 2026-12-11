@@ -513,3 +513,11 @@ body.dark .danger-text{color:#ff6b6b}
 @keyframes vocab-launch-type{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @keyframes vocab-launch-exit{from{opacity:1}to{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.launch-wordmark{display:none}}
+
+/* ---------- 支持开发：微信 / 支付宝赞赏码（0.28.1） ---------- */
+.support-qr-grid{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.support-qr{margin:0;display:flex;flex-direction:column;gap:6px;align-items:center}
+.support-qr img{width:180px;height:180px;object-fit:contain;border:1px solid var(--line);border-radius:12px;background:#fff}
+.support-qr figcaption{font-size:10px;color:var(--muted-2)}
+.support-body .account-danger-note{font-size:10px}
+@media (max-width:840px){.support-qr img{width:150px;height:150px}}

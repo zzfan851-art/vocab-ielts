@@ -1005,13 +1005,24 @@ function renderSupport(amount){
  if(!body)return;
  body.replaceChildren();
  const hint=document.createElement("p");
- hint.textContent=amount&&amount!=="custom"?`你选择了 ¥${amount}，感谢支持！`:"选择上方金额，然后按下方方式赞助。";
+ hint.textContent=amount&&amount!=="custom"?`你选择了 ¥${amount}，感谢支持！`:"选择上方金额，然后扫码赞赏（微信 / 支付宝均可）。";
  body.append(hint);
- if(cfg.wechatQr){
-  const img=document.createElement("img");
-  img.src=cfg.wechatQr;img.alt="微信赞赏码";
-  img.onerror=()=>{img.remove();};
-  body.append(img);
+ const codes=[{key:"wechatQr",label:"微信赞赏码"},{key:"alipayQr",label:"支付宝赞赏码"}].filter(item=>cfg[item.key]);
+ if(codes.length){
+  const grid=document.createElement("div");
+  grid.className="support-qr-grid";
+  codes.forEach(item=>{
+   const figure=document.createElement("figure");
+   figure.className="support-qr";
+   const img=document.createElement("img");
+   img.src=cfg[item.key];img.alt=item.label;img.loading="lazy";img.decoding="async";
+   img.onerror=()=>{figure.remove();};
+   const cap=document.createElement("figcaption");
+   cap.textContent=item.label;
+   figure.append(img,cap);
+   grid.append(figure);
+  });
+  body.append(grid);
  }
  if(cfg.afdian){
   const link=document.createElement("a");
@@ -1019,9 +1030,9 @@ function renderSupport(amount){
   link.className="primary-button";link.textContent="前往爱发电赞助";
   body.append(link);
  }
- if(!cfg.wechatQr&&!cfg.afdian){
+ if(!codes.length&&!cfg.afdian){
   const p=document.createElement("p");
-  p.textContent="收款方式暂未配置：把微信赞赏码图片放到 icons/support-qr.png，或在 support-config.js 里填写爱发电链接即可启用。";
+  p.textContent="收款方式暂未配置：把微信/支付宝赞赏码图片放到 icons/ 下，或在 support-config.js 里填写爱发电链接即可启用。";
   body.append(p);
  }
  const contact=document.createElement("p");
