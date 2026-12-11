@@ -110,8 +110,13 @@ async function main(){
    await ev(`localStorage.clear(); try{indexedDB.deleteDatabase('vocab-ielts-exams')}catch(e){} 'cleared'`);
    await send('Page.reload');
    await sleep(800);
+   // 首次打开先选择考试方向
+   await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`,10000,'考试方向选择');
+   assert(await ev(`document.querySelectorAll('.service-option').length`)===2,'考试方向选项数量异常');
+   await ev(`document.querySelector('.service-option[data-service=ielts]').click()`);
+   await waitFor(`!document.querySelector('#service-gate')?.classList.contains('open')`,5000,'关闭考试方向选择');
    await waitFor(`document.querySelector('#view-home')?.classList.contains('active')`,15000);
-   // 首次打开应自动弹出新手指南，可跳过
+   // 选择雅思后应弹出新手指南，可跳过
    await waitFor(`document.querySelector('#onboarding-modal')?.classList.contains('open')`,8000,'新手指南');
    const slides=await ev(`document.querySelectorAll('#onboarding-dots .onboarding-dot').length`);
    assert(slides>=7,'新手指南页数异常: '+slides);
@@ -120,6 +125,52 @@ async function main(){
    assert((await ev(`document.querySelector('#onboarding-title')?.textContent||''`))!=='', '教程翻页失败');
    await ev(`document.querySelector('#onboarding-skip').click()`);
    await waitFor(`!document.querySelector('#onboarding-modal')?.classList.contains('open')`,5000,'教程关闭');
+  });
+  await step('考试方向切换：四级分区骨架',async()=>{
+   await ev(`document.querySelector('#switch-service').click()`);
+   await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`,5000,'方向选择弹窗');
+   await ev(`document.querySelector('.service-option[data-service=cet4]').click()`);
+   await waitFor(`document.querySelector('#view-cet4')?.classList.contains('active')`,5000,'四级首页');
+   assert(await ev(`!document.querySelector('#nav-cet4')?.classList.contains('hidden')`),'四级导航未显示');
+   assert(await ev(`document.querySelector('#nav-ielts')?.classList.contains('hidden')`),'雅思导航未隐藏');
+   assert((await ev(`document.querySelector('#view-cet4')?.innerText||''`)).includes('425'),'四级骨架内容缺失');
+   // 四级词汇资料库
+   await ev(`document.querySelector('[data-view=cet4-vocab]').click()`);
+   await waitFor(`document.querySelectorAll('#cet4-lib-list .cet4-word').length>=20`,15000,'四级词表加载');
+   const stats=await ev(`document.querySelector('#cet4-lib-stats')?.innerText||''`);
+   assert(stats.includes('4,926'),'四级词库统计异常');
+   assert((await ev(`document.querySelector('#cet4-lib-meta')?.innerText||''`)).includes('BSD-3-Clause'),'缺少数据来源标注');
+   await ev(`(()=>{const i=document.querySelector('#cet4-lib-search');i.value='abandon';i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+   await waitFor(`document.querySelectorAll('#cet4-lib-list .cet4-word').length===1`,8000,'四级词搜索');
+   assert((await ev(`document.querySelector('#cet4-lib-list')?.innerText||''`)).includes('abandon'),'搜索结果缺少 abandon');
+   // 四级词汇学习
+   await ev(`document.querySelector('#cet4-start-study').click()`);
+   await waitFor(`document.querySelector('#cet4-study-modal')?.classList.contains('open')`,8000,'四级学习弹窗');
+   await ev(`[...document.querySelectorAll('#cet4-study-body button')].find(b=>/显示释义/.test(b.textContent))?.click()`);
+   await sleep(300);
+   await ev(`[...document.querySelectorAll('#cet4-study-body button')].find(b=>/认识这个词/.test(b.textContent))?.click()`);
+   await sleep(600);
+   await ev(`document.querySelector('#cet4-study-close').click()`);
+   await sleep(300);
+   assert(Number(await ev(`document.querySelector('#cet4-today-learned')?.textContent||'0'`))>=1,'四级学习进度未更新');
+   // 四级阅读练习
+   await ev(`document.querySelector('[data-view=cet4-practice]').click()`);
+   await ev(`document.querySelector('[data-cet4-tab=reading]').click()`);
+   await waitFor(`document.querySelectorAll('#cet4-practice-body .cet4-pack-card').length>=1`,8000,'四级阅读练习列表');
+   await ev(`document.querySelector('#cet4-practice-body .cet4-pack-card .primary-button').click()`);
+   await waitFor(`document.querySelectorAll('#cet4-practice-body .cet4-question').length>=1`,8000,'四级阅读题');
+   await ev(`[...document.querySelectorAll('#cet4-practice-body .cet4-question')].forEach(q=>{const i=q.querySelector('input');if(i){i.checked=true;i.dispatchEvent(new Event('change',{bubbles:true}));}})`);
+   await ev(`document.querySelector('#cet4-practice-body .cet4-quiz-form>.primary-button').click()`);
+   await waitFor(`/本次得分/.test(document.querySelector('#cet4-practice-body .cet4-practice-result')?.innerText||'')`,8000,'四级阅读得分');
+   // 四级统计
+   await ev(`document.querySelector('[data-view=cet4-stats]').click()`);
+   await waitFor(`!!document.querySelector('#cet4-stats-body .cet4-recent-list')`,8000,'四级统计');
+   const statsText=await ev(`document.querySelector('#cet4-stats-body')?.innerText||''`);
+   assert(statsText.includes('已学四级词') && statsText.includes('练习完成'),'四级统计内容缺失');
+   await ev(`document.querySelector('#switch-service').click()`);
+   await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`,5000,'方向选择弹窗');
+   await ev(`document.querySelector('.service-option[data-service=ielts]').click()`);
+   await waitFor(`document.querySelector('#view-home')?.classList.contains('active')`,5000,'回到雅思首页');
   });
   await step('单词库加载与分类',async()=>{
    await ev(`document.querySelector('[data-view=library]').click()`);
@@ -141,8 +192,9 @@ async function main(){
    await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/开始考试/.test(b.textContent))?.click()`);
    await waitFor(`document.querySelectorAll('#ex-mock input').length>=35`,40000,'阅读卷加载');
    await ev(`[...document.querySelectorAll('#ex-mock input')].forEach(i=>{i.value='zzz';i.dispatchEvent(new Event('input',{bubbles:true}));})`);
+   await waitFor(`[...document.querySelectorAll('#ex-mock button')].some(b=>/^交卷$/.test(b.textContent))`,8000,'交卷按钮');
    await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/^交卷$/.test(b.textContent)).click()`);
-   await sleep(300);
+   await waitFor(`[...document.querySelectorAll('#ex-mock button')].some(b=>/确认交卷/.test(b.textContent))`,5000,'确认交卷按钮');
    await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/确认交卷/.test(b.textContent)).click()`);
    await waitFor(`/阅读估分 Band/.test(document.querySelector('#ex-mock')?.innerText||'')`,20000,'阅读评分报告');
    assert(await ev(`document.querySelectorAll('#ex-mock .analysis-table').length`)>=2,'缺少分篇/题型表');

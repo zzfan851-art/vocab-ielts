@@ -1,0 +1,298 @@
+{
+  "note": "原创 CET-4 风格练习内容（非真题，不含四级真题原文/音频）。由 Vocab IELTS 项目编写，可随项目一起分发。",
+  "license": "CC BY 4.0（Vocab IELTS 原创练习内容）",
+  "listening": [
+    {
+      "id": "l1",
+      "title": "校园对话：选课咨询",
+      "minutes": 5,
+      "script": "W: Hi, I'd like to ask about the course registration for next term. I'm a second-year student majoring in business.\nM: Sure. Which course are you interested in?\nW: I'm thinking about Introduction to Marketing, but I heard the lecturer is very strict about attendance.\nM: That's true. Students are allowed to miss only two classes. However, the course includes a group project, and many students say it's very practical.\nW: I see. Is the exam difficult?\nM: The final exam is mostly multiple choice, but there is also a short presentation at the end of the term.\nW: That sounds manageable. When does registration close?\nM: This Friday at five o'clock. If you decide to take it, make sure you register before then.\nW: Thanks a lot. One more thing: is there a textbook I need to buy?\nM: The lecturer will provide digital materials, so you don't need to purchase anything.",
+      "questions": [
+        {
+          "q": "What is the woman's major?",
+          "options": [
+            "Business",
+            "Marketing",
+            "Education",
+            "Computer science"
+          ],
+          "answer": 1,
+          "explain": "原文：'majoring in business'。"
+        },
+        {
+          "q": "How many classes can students miss?",
+          "options": [
+            "One",
+            "Two",
+            "Three",
+            "None"
+          ],
+          "answer": 1,
+          "explain": "原文：'Students are allowed to miss only two classes'。"
+        },
+        {
+          "q": "What does the final exam mainly consist of?",
+          "options": [
+            "A long essay",
+            "Multiple choice questions",
+            "A group interview",
+            "An oral presentation only"
+          ],
+          "answer": 1,
+          "explain": "原文：'mostly multiple choice'。"
+        },
+        {
+          "q": "When does registration close?",
+          "options": [
+            "Next Monday",
+            "This Wednesday",
+            "This Friday at five",
+            "Friday morning"
+          ],
+          "answer": 2,
+          "explain": "原文：'This Friday at five o'clock'。"
+        },
+        {
+          "q": "What does the man say about the textbook?",
+          "options": [
+            "It is very expensive",
+            "It will be provided digitally",
+            "It is optional",
+            "It is out of print"
+          ],
+          "answer": 1,
+          "explain": "原文：'digital materials, so you don't need to purchase anything'。"
+        }
+      ]
+    },
+    {
+      "id": "l2",
+      "title": "短文：图书馆志愿服务",
+      "minutes": 5,
+      "script": "Good morning, everyone. I'd like to introduce our library volunteer program. It is open to all students, not only those who study literature. Volunteers work three hours a week, usually at the front desk or in the reading room. The main responsibilities include helping readers find books and putting returned books back on the shelves. In return, volunteers can borrow up to ten books for six weeks, which is twice as long as the normal borrowing period. They also receive a certificate after completing thirty hours of service. Last term, more than sixty students joined the program, and many said it helped them make new friends. If you are interested, please send an email to library@campus.edu before the end of this month. There will be a short training session next week.",
+      "questions": [
+        {
+          "q": "Who can join the library volunteer program?",
+          "options": [
+            "Only literature students",
+            "Only first-year students",
+            "All students",
+            "Only library staff"
+          ],
+          "answer": 2,
+          "explain": "原文：'open to all students'。"
+        },
+        {
+          "q": "How many hours do volunteers work per week?",
+          "options": [
+            "Two",
+            "Three",
+            "Five",
+            "Ten"
+          ],
+          "answer": 1,
+          "explain": "原文：'work three hours a week'。"
+        },
+        {
+          "q": "What is one responsibility of volunteers?",
+          "options": [
+            "Teaching reading classes",
+            "Repairing books",
+            "Putting returned books back on shelves",
+            "Designing library posters"
+          ],
+          "answer": 2,
+          "explain": "原文：'putting returned books back on the shelves'。"
+        },
+        {
+          "q": "What can volunteers do?",
+          "options": [
+            "Borrow ten books for six weeks",
+            "Get a part-time salary",
+            "Use the library for free",
+            "Take exams earlier"
+          ],
+          "answer": 0,
+          "explain": "原文：'borrow up to ten books for six weeks'。"
+        },
+        {
+          "q": "How should interested students apply?",
+          "options": [
+            "Visit the library manager",
+            "Fill in a form at the front desk",
+            "Send an email",
+            "Call the library"
+          ],
+          "answer": 2,
+          "explain": "原文：'send an email to library@campus.edu'。"
+        }
+      ]
+    }
+  ],
+  "reading": [
+    {
+      "id": "r1",
+      "title": "Passage 1: Sleep and Memory",
+      "text": "Most people know that sleep is important for feeling rested, but researchers are discovering that sleep also plays a key role in learning and memory. During deep sleep, the brain appears to sort and store information collected during the day. In one experiment, students who slept for eight hours after studying a list of words remembered significantly more words than students who stayed awake for the same period. The sleeping students were also better at recognizing connections between ideas. Scientists believe that the brain replays experiences during sleep, strengthening the pathways that hold new knowledge. This process may be especially important for skills that require practice, such as playing an instrument or speaking a foreign language. However, not all sleep is equally helpful. Researchers have found that cutting sleep short, even by one or two hours, can reduce memory performance the next day. They also note that a regular sleep schedule matters more than sleeping late on weekends. For students preparing for exams, the message is simple: a good night's sleep may be one of the most effective study tools available.",
+      "questions": [
+        {
+          "q": "What does the passage say about sleep and learning?",
+          "options": [
+            "Sleep only helps people feel rested",
+            "Sleep helps sort and store information",
+            "Sleep makes people forget new ideas",
+            "Sleep is less important than study time"
+          ],
+          "answer": 1,
+          "explain": "第一段：'the brain appears to sort and store information'。"
+        },
+        {
+          "q": "In the experiment, what did the sleeping students do better?",
+          "options": [
+            "They wrote essays faster",
+            "They remembered more words and connections",
+            "They slept in class",
+            "They exercise more"
+          ],
+          "answer": 1,
+          "explain": "第二段：'remembered significantly more words' 以及 'recognizing connections'。"
+        },
+        {
+          "q": "The brain's replay of experiences during sleep helps to:",
+          "options": [
+            "reduce the need for practice",
+            "strengthen pathways for new knowledge",
+            "replace old memories",
+            "slow down the heart"
+          ],
+          "answer": 1,
+          "explain": "第三段：'strengthening the pathways that hold new knowledge'。"
+        },
+        {
+          "q": "What do researchers say about sleep duration?",
+          "options": [
+            "Slightly shortening sleep has no effect",
+            "Cutting sleep short can reduce memory",
+            "Six hours is enough for everyone",
+            "Only weekend sleep matters"
+          ],
+          "answer": 1,
+          "explain": "第五段：'cutting sleep short ... can reduce memory performance'。"
+        },
+        {
+          "q": "What is the main idea of the passage?",
+          "options": [
+            "Studying all night is effective",
+            "Sleep is an important study tool",
+            "Dreams predict exam results",
+            "Students need less sleep than adults"
+          ],
+          "answer": 1,
+          "explain": "结尾：'a good night's sleep may be one of the most effective study tools'。"
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "title": "Passage 2: Green Spaces in Cities",
+      "text": "As cities grow, green spaces such as parks and gardens are becoming more important. They provide places for people to exercise, relax and meet friends. But their benefits go beyond leisure. Studies show that people who live near green spaces tend to report lower levels of stress and are more likely to walk or cycle. Some researchers have found that even a short walk in a park can improve attention and mood. Green spaces also help the environment. Trees and grass reduce the effect of high temperatures in summer, and they absorb rainwater, which lowers the risk of flooding. In many cities, however, green areas are not distributed equally. Wealthier neighborhoods often have more parks than poorer ones, which can create differences in health. To address this, some city governments are turning unused land into small gardens. Others are working with schools to open playgrounds to the public after class. Experts argue that planning green spaces requires long-term thinking. A park is not simply an empty area with trees; it needs paths, lighting and safe access if it is to serve the community well.",
+      "questions": [
+        {
+          "q": "What is one social benefit of green spaces mentioned?",
+          "options": [
+            "They increase traffic",
+            "They offer places to meet friends",
+            "They reduce school hours",
+            "They lower house prices"
+          ],
+          "answer": 1,
+          "explain": "第一段：'places for people to exercise, relax and meet friends'。"
+        },
+        {
+          "q": "What do studies say about people living near green spaces?",
+          "options": [
+            "They sleep less",
+            "They report lower stress",
+            "They spend more money",
+            "They drive more often"
+          ],
+          "answer": 1,
+          "explain": "第二段：'lower levels of stress'。"
+        },
+        {
+          "q": "How do trees help with the environment?",
+          "options": [
+            "They increase flooding",
+            "They cool cities and absorb rainwater",
+            "They produce noise",
+            "They stop people walking"
+          ],
+          "answer": 1,
+          "explain": "第三段：'reduce the effect of high temperatures' 和 'absorb rainwater'。"
+        },
+        {
+          "q": "What problem do many cities have with green spaces?",
+          "options": [
+            "There are too many parks",
+            "Green areas are not equally distributed",
+            "No one uses them",
+            "They are too expensive to visit"
+          ],
+          "answer": 1,
+          "explain": "第四段：'not distributed equally'。"
+        },
+        {
+          "q": "What do experts say successful parks need?",
+          "options": [
+            "Only trees and grass",
+            "Paths, lighting and safe access",
+            "Shopping centers",
+            "Large parking areas"
+          ],
+          "answer": 1,
+          "explain": "结尾：'paths, lighting and safe access'。"
+        }
+      ]
+    }
+  ],
+  "writing": [
+    {
+      "id": "w1",
+      "title": "Writing 1: A Letter to a Friend",
+      "prompt": "Suppose you have signed up for a volunteer program at your university library. Write a letter to your friend to introduce the program and invite him or her to join. You should write at least 120 words.",
+      "words": 120
+    },
+    {
+      "id": "w2",
+      "title": "Writing 2: On-campus vs Online Shopping",
+      "prompt": "Some students prefer to buy daily necessities from on-campus stores, while others prefer online shopping. Write an essay to discuss the advantages and disadvantages of each and give your own opinion. You should write at least 150 words.",
+      "words": 150
+    },
+    {
+      "id": "w3",
+      "title": "Writing 3: The Value of Time Management",
+      "prompt": "Write a short essay on the importance of time management for college students. Your essay should include specific examples and suggestions. You should write at least 150 words.",
+      "words": 150
+    }
+  ],
+  "translation": [
+    {
+      "id": "t1",
+      "title": "翻译 1：中国传统节日",
+      "zh": "春节是中国最重要的传统节日之一。每到这个时候，人们会提前打扫房间、购买年货，并和家人一起吃年夜饭。无论离家多远，大多数人都会想办法回家团聚。",
+      "reference": "The Spring Festival is one of China's most important traditional festivals. Around this time, people clean their homes in advance, buy New Year goods, and have a reunion dinner with their family. No matter how far they are from home, most people will find a way to return for the family reunion."
+    },
+    {
+      "id": "t2",
+      "title": "翻译 2：图书馆的服务",
+      "zh": "高校图书馆不仅为师生提供借阅服务，还经常举办讲座、展览和读书活动。许多图书馆还提供在线数据库，方便学生在宿舍查阅资料。",
+      "reference": "University libraries not only provide borrowing services for students and teachers, but also regularly hold lectures, exhibitions and reading activities. Many libraries also offer online databases so that students can look up information in their dormitories."
+    },
+    {
+      "id": "t3",
+      "title": "翻译 3：城市绿化",
+      "zh": "近年来，越来越多的城市开始重视绿化。公园和街道两旁的树木不仅能美化环境，还能降温并吸收雨水，从而减少城市内涝的风险。",
+      "reference": "In recent years, more and more cities have begun to pay attention to greening. Trees in parks and along streets can not only beautify the environment, but also lower temperatures and absorb rainwater, thereby reducing the risk of urban flooding."
+    }
+  ]
+}

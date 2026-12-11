@@ -530,3 +530,218 @@ body.dark .danger-text{color:#ff6b6b}
 .account-reset-code input{border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:9px 11px;font-size:12.5px;font-family:var(--font);color:var(--text);height:40px}
 .account-reset-code input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
 .account-reset-code .secondary-button{justify-self:start;padding:9px 14px;font-size:11px}
+
+/* ============================================================
+   0.29.0 骨架：考试方向选择 + 大学英语四级分区
+   ============================================================ */
+:root{--cet4:#c0392b;--cet4-2:#fbe9e7;--cet4-3:#fff5f2}
+.mobile-nav-group{display:contents}
+.side-service-label{margin-left:auto;font-size:9px;background:var(--surface-3);color:var(--muted);padding:2px 7px;border-radius:999px}
+.nav-item.active .side-service-label{background:rgba(0,113,227,.12);color:var(--blue)}
+.cet4-side-note{margin-top:18px;padding:12px 12px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:10.5px;line-height:1.7}
+.cet4-side-note small{color:var(--muted-2);font-size:9.5px}
+
+/* 考试方向选择门 */
+.service-gate{z-index:90;backdrop-filter:blur(26px) saturate(140%);background:rgba(16,16,19,.32)}
+.service-gate-card{position:relative;width:min(680px,100%);background:var(--surface);border-radius:28px;padding:36px 38px 30px;box-shadow:0 30px 100px rgba(0,0,0,.28);animation:gateIn .4s var(--ease)}
+@keyframes gateIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+.service-gate-close{position:absolute;right:18px;top:16px}
+.service-gate-card h1{font-size:clamp(26px,3.6vw,36px);letter-spacing:-.04em;margin:12px 0 8px}
+.service-gate-sub{color:var(--muted);font-size:13px;line-height:1.75;margin:0 0 22px;max-width:520px}
+.service-options{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.service-option{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:22px 20px;border-radius:20px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font:inherit;cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s var(--ease),border-color .2s var(--ease)}
+.service-option:hover{transform:translateY(-3px);box-shadow:var(--shadow-md);border-color:transparent}
+.service-option.selected{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
+.service-option-cet4.selected{border-color:var(--cet4);box-shadow:0 0 0 3px rgba(192,57,43,.12)}
+.service-badge{font-size:10px;font-weight:700;letter-spacing:.12em;color:var(--blue);background:var(--blue-2);border-radius:999px;padding:4px 10px}
+.service-badge.cet{color:var(--cet4);background:var(--cet4-2)}
+.service-option strong{font-size:18px;letter-spacing:-.02em;margin-top:8px}
+.service-option small{font-size:11px;color:var(--muted);line-height:1.6}
+.service-option em{font-size:9.5px;color:var(--muted-2);font-style:normal;margin-top:6px}
+.service-gate-note{margin:20px 0 0;font-size:10.5px;color:var(--muted-2);line-height:1.7}
+body[data-service="cet4"] .brand-mark{background:var(--cet4)}
+
+/* 四级首页 */
+.cet4-hero{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:28px;align-items:center;padding:38px 40px;border-radius:28px;border:1px solid var(--line);background:radial-gradient(120% 150% at 100% 0%,rgba(192,57,43,.10),transparent 58%),radial-gradient(90% 120% at 0% 100%,rgba(255,149,0,.05),transparent 55%),var(--surface)}
+body.dark .cet4-hero{background:radial-gradient(120% 150% at 100% 0%,rgba(231,76,60,.16),transparent 58%),var(--surface)}
+.cet4-hero h1{font-size:clamp(32px,4vw,48px);line-height:1.1;letter-spacing:-.045em;margin:14px 0 14px;font-weight:650}
+.cet4-hero .hero-accent{color:var(--cet4)}
+.cet4-hero .subheading{font-size:14px;max-width:500px}
+.cet4-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:10.5px;color:var(--muted-2);margin-top:16px}
+.cet4-score-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:190px;height:190px;border-radius:50%;background:conic-gradient(var(--cet4) 0 22%,var(--surface-3) 22% 100%);position:relative;justify-self:center}
+.cet4-score-card:before{content:"";position:absolute;inset:14px;border-radius:50%;background:var(--surface)}
+.cet4-score-card>*{position:relative;z-index:1}
+.cet4-score-eyebrow{font-size:10px;letter-spacing:.14em;color:var(--cet4);font-weight:700}
+.cet4-score-card strong{font-size:44px;letter-spacing:-.05em;line-height:1.05;color:var(--text)}
+.cet4-score-card small{font-size:10px;color:var(--muted)}
+.cet4-score-bar{width:96px;height:4px;background:var(--surface-3);border-radius:999px;overflow:hidden;margin-top:4px}
+.cet4-score-bar i{display:block;width:22%;height:100%;background:var(--cet4);border-radius:999px}
+.cet4-score-card em{font-size:9px;color:var(--muted-2);font-style:normal;margin-top:4px}
+.quick-icon.cet4{background:var(--cet4-2);color:var(--cet4)}
+.quick-card:disabled{opacity:.55;cursor:default;transform:none!important;box-shadow:none!important}
+.cet4-roadmap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cet4-step{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:18px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:6px}
+.cet4-step-no{font-size:10px;color:var(--cet4);font-weight:700;letter-spacing:.1em}
+.cet4-step strong{font-size:14px;letter-spacing:-.02em}
+.cet4-step p{font-size:11px;color:var(--muted);line-height:1.7;margin:0;flex:1}
+.cet4-step em{font-size:9.5px;color:var(--muted-2);font-style:normal;background:var(--surface-3);border-radius:999px;padding:3px 9px;align-self:flex-start}
+.cet4-note{margin:26px 0 0;padding:14px 16px;border-radius:12px;background:var(--cet4-3);border:1px solid rgba(192,57,43,.16);color:#8a3b32;font-size:11px;line-height:1.8}
+body.dark .cet4-note{background:#2a1a17;color:#e8a99f}
+.cet4-placeholder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cet4-placeholder-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:20px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:8px;min-height:150px}
+.cet4-placeholder-card h3{font-size:16px;letter-spacing:-.02em;margin:4px 0 0}
+.cet4-placeholder-card p{font-size:11.5px;color:var(--muted);line-height:1.7;margin:0;flex:1}
+.cet4-placeholder-card em{font-size:9.5px;color:var(--muted-2);font-style:normal;background:var(--surface-3);border-radius:999px;padding:3px 9px;align-self:flex-start}
+.cet4-chip{font-size:9px;font-weight:700;color:var(--cet4);background:var(--cet4-2);border-radius:999px;padding:3px 9px;align-self:flex-start}
+.cet4-empty-actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+body[data-service="cet4"] .topbar .mobile-brand strong{color:var(--cet4)}
+@media (max-width:1180px){.cet4-roadmap{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:840px){
+  .service-gate-card{padding:26px 22px;border-radius:22px}
+  .service-options{grid-template-columns:1fr}
+  .service-option{padding:18px}
+  .cet4-hero{grid-template-columns:1fr;padding:26px 22px;border-radius:22px;gap:18px}
+  .cet4-hero h1{font-size:32px}
+  .cet4-score-card{width:140px;height:140px;justify-self:start}
+  .cet4-score-card strong{font-size:32px}
+  .cet4-roadmap{grid-template-columns:1fr}
+  .cet4-placeholder-grid{grid-template-columns:1fr}
+  .cet4-hero .hero-actions{flex-wrap:wrap}
+  .cet4-hero .hero-actions .primary-button,.cet4-hero .hero-actions .secondary-button{flex:1;min-width:0}
+}
+
+/* ---------- 四级词汇资料库（本地数据接入） ---------- */
+.cet4-lib-hero{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;background:var(--cet4-3);border:1px solid rgba(192,57,43,.16);border-radius:var(--radius-md);padding:16px 18px;margin-bottom:14px}
+.cet4-lib-hero strong{font-size:14px}
+.cet4-lib-hero p{font-size:11px;color:var(--muted);margin:5px 0 0;line-height:1.75;max-width:640px}
+.cet4-lib-hero-actions{display:flex;gap:8px;flex-wrap:wrap;flex:0 0 auto}
+.cet4-lib-hero-actions .primary-button,.cet4-lib-hero-actions .secondary-button{padding:9px 12px;font-size:10.5px}
+.cet4-lib-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 6px}
+.cet4-lib-stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:1px;box-shadow:var(--shadow-sm)}
+.cet4-lib-stat strong{font-size:22px;letter-spacing:-.02em;color:var(--cet4)}
+.cet4-lib-stat span{font-size:11px;color:var(--text);font-weight:500}
+.cet4-lib-stat small{font-size:9.5px;color:var(--muted-2)}
+.cet4-lib-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 12px}
+.cet4-lib-toolbar .search-box{flex:1;min-width:220px;max-width:460px}
+.cet4-lib-filters{display:flex;gap:6px;flex-wrap:wrap}
+.cet4-lib-list{display:grid;gap:8px}
+.cet4-word{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-sm);overflow:hidden}
+.cet4-word[open]{border-color:rgba(192,57,43,.3)}
+.cet4-word summary{display:flex;justify-content:space-between;gap:12px;padding:12px 15px;cursor:pointer;list-style:none;align-items:flex-start}
+.cet4-word summary::-webkit-details-marker{display:none}
+.cet4-word-main{display:grid;grid-template-columns:auto auto auto;gap:4px 10px;align-items:baseline;min-width:0;width:100%}
+.cet4-word-name{font-size:15px;font-weight:650;letter-spacing:-.01em}
+.cet4-word-phonetic{font-size:10px;color:var(--muted-2)}
+.cet4-word-pos{font-size:9px;background:var(--surface-3);color:var(--muted);border-radius:999px;padding:2px 7px;align-self:center;justify-self:start}
+.cet4-word-translation{grid-column:1/-1;font-size:11.5px;color:var(--muted);margin:2px 0 0;line-height:1.65;word-break:break-word}
+.cet4-word-side{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:0 0 auto}
+.cet4-word-stars{color:#d99a00;font-size:11px;letter-spacing:1px}
+.cet4-word-side small{font-size:9px;color:var(--muted-2)}
+.cet4-word-detail{padding:2px 15px 14px;border-top:1px solid var(--line);display:grid;gap:5px}
+.cet4-detail-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;font-size:11px;color:var(--muted);padding-top:6px;line-height:1.7}
+.cet4-detail-row strong{color:var(--text);font-weight:500}
+.cet4-lib-meta{margin-top:20px;padding:15px 17px;border:1px dashed var(--line);border-radius:14px;font-size:11px;color:var(--muted);line-height:1.85}
+.cet4-lib-meta>strong{display:block;color:var(--text);font-size:12px;margin-bottom:5px}
+.cet4-lib-meta ul{margin:4px 0;padding-left:18px}
+.cet4-lib-meta li{margin:2px 0}
+.cet4-lib-meta a{color:var(--blue);text-decoration:none}
+.cet4-lib-meta a:hover{text-decoration:underline}
+.cet4-lib-attribution{color:var(--muted-2);font-size:10.5px;margin:6px 0 0}
+@media (max-width:840px){
+  .cet4-lib-hero{flex-direction:column;gap:12px}
+  .cet4-lib-hero-actions{width:100%}
+  .cet4-lib-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cet4-lib-toolbar{flex-direction:column;align-items:stretch}
+  .cet4-lib-toolbar .search-box{max-width:none}
+  .cet4-word summary{padding:11px 13px}
+  .cet4-word-name{font-size:14px}
+  .cet4-detail-row{grid-template-columns:70px minmax(0,1fr);font-size:10.5px}
+}
+
+/* ============================================================
+   CET-4 学习 / 练习 / 统计（本地骨架补全）
+   ============================================================ */
+.cet4-hero .hero-actions{flex-wrap:wrap}
+.cet4-hero .hero-actions .secondary-button{background:var(--surface);border:1px solid var(--line)}
+.cet4-daily-card{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:18px 20px;margin:16px 0 6px;box-shadow:var(--shadow-sm)}
+.cet4-daily-copy{flex:1;min-width:220px;display:flex;flex-direction:column;gap:3px}
+.cet4-daily-copy strong{font-size:15px;letter-spacing:-.02em}
+.cet4-daily-copy small{font-size:11px;color:var(--muted)}
+.cet4-daily-nums{display:flex;align-items:baseline;gap:5px;color:var(--muted)}
+.cet4-daily-nums strong{font-size:30px;letter-spacing:-.03em;color:var(--cet4)}
+.cet4-daily-nums span{font-size:11px}
+.cet4-daily-nums small{font-size:10px;color:var(--muted-2);margin-left:10px}
+.cet4-daily-nums b{color:var(--cet4)}
+.cet4-daily-progress{flex:1 1 100%}
+.cet4-daily-progress .progress-track{height:6px;background:var(--surface-3)}
+.cet4-daily-progress .progress-fill{background:linear-gradient(90deg,var(--cet4),#e57373)}
+.cet4-home-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px}
+.cet4-mini-stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:1px;box-shadow:var(--shadow-sm)}
+.cet4-mini-stat strong{font-size:22px;letter-spacing:-.02em;color:var(--cet4)}
+.cet4-mini-stat span{font-size:11px;font-weight:500}
+.cet4-mini-stat small{font-size:9.5px;color:var(--muted-2)}
+.cet4-study-modal{width:min(560px,100%)}
+.cet4-study-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px}
+.cet4-study-count{font-size:10px;color:var(--muted-2)}
+.cet4-flashcard{min-height:260px}
+.cet4-word-line{display:flex;align-items:center;gap:10px}
+.cet4-word-line .card-prompt{margin:0}
+.cet4-study-stars{color:#d99a00;letter-spacing:2px;font-size:13px}
+.cet4-study-hint{font-size:10.5px;color:var(--muted-2);text-align:center;margin:12px 0 0}
+.cet4-study-summary{font-size:12px;color:var(--muted);margin:6px 0 4px}
+.cet4-study-done-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.cet4-study-done-actions .text-button{color:var(--muted-2)}
+.cet4-practice-note{font-size:11px;color:var(--muted);line-height:1.75;margin:0 0 14px}
+.cet4-pack-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cet4-pack-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:18px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:8px}
+.cet4-pack-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cet4-pack-head small{font-size:9.5px;color:var(--muted-2)}
+.cet4-pack-card h3{font-size:15px;letter-spacing:-.02em;margin:2px 0 0}
+.cet4-pack-card p{font-size:11.5px;color:var(--muted);line-height:1.65;margin:0;flex:1}
+.cet4-pack-done{font-size:9.5px;color:var(--green);font-style:normal;background:var(--green-bg);border-radius:999px;padding:3px 9px;align-self:flex-start}
+.cet4-pack-card .primary-button{align-self:flex-start;padding:9px 14px;font-size:11px}
+.cet4-pack-title{font-size:20px;letter-spacing:-.03em;margin:6px 0 12px}
+.cet4-listen-controls{display:flex;gap:8px;margin-bottom:10px}
+.cet4-passage{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:18px 20px;font-size:12.5px;line-height:1.85;color:var(--text);white-space:pre-wrap;margin:0 0 14px}
+.cet4-quiz-form{display:grid;gap:14px}
+.cet4-question{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--surface);margin:0}
+.cet4-question legend{font-size:12.5px;font-weight:600;line-height:1.6;padding:0 4px}
+.cet4-option{display:flex;align-items:flex-start;gap:9px;padding:8px 6px;border-radius:9px;font-size:12px;color:var(--muted);cursor:pointer}
+.cet4-option:hover{background:var(--surface-3)}
+.cet4-option input{margin-top:2px;accent-color:var(--cet4)}
+.cet4-quiz-form>.primary-button{justify-self:start;padding:10px 18px;font-size:12px}
+.cet4-practice-result{display:grid;gap:8px;margin-top:8px}
+.cet4-practice-result h3{font-size:16px;margin:8px 0 4px}
+.cet4-explain{border-left:3px solid var(--line);padding:6px 12px;font-size:11.5px;line-height:1.7;color:var(--muted);background:var(--surface-2);border-radius:0 10px 10px 0}
+.cet4-explain.correct{border-color:var(--green)}
+.cet4-explain.wrong{border-color:#c0392b}
+.cet4-explain strong{display:block;font-size:11.5px;color:var(--text)}
+.cet4-script{margin-top:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:11.5px;line-height:1.8;color:var(--muted)}
+.cet4-script summary{font-weight:600;color:var(--text);cursor:pointer}
+.cet4-script p{margin:8px 0 0;white-space:pre-wrap}
+.cet4-writing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cet4-writing-area{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px 14px;font-family:var(--font);font-size:12.5px;line-height:1.8;color:var(--text);resize:vertical;margin-top:10px}
+.cet4-writing-area:focus{outline:none;border-color:var(--cet4);box-shadow:0 0 0 3px rgba(192,57,43,.12)}
+.cet4-word-count{display:block;font-size:10px;color:var(--muted-2);margin:4px 0 10px}
+.cet4-writing-actions{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.cet4-writing-actions .primary-button,.cet4-writing-actions .secondary-button{padding:9px 14px;font-size:11px}
+.cet4-writing-output{display:grid;gap:6px;margin-top:8px;font-size:12px;color:var(--muted);line-height:1.8}
+.cet4-writing-output h3{font-size:15px;color:var(--text);margin:6px 0 0}
+.cet4-writing-output p{margin:0}
+.cet4-practice-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:8px}
+.cet4-stat-big .metric-symbol{display:none}
+.cet4-recent-list{display:grid;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;box-shadow:var(--shadow-sm)}
+.cet4-recent-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--text)}
+.cet4-recent-row:last-child{border-bottom:0}
+.cet4-recent-row small{font-size:9.5px;color:var(--muted-2)}
+#cet4-stats-body>.primary-button{margin-top:16px;padding:10px 18px;font-size:12px}
+@media (max-width:840px){
+  .cet4-daily-card{padding:15px 16px;gap:10px 16px}
+  .cet4-daily-nums small{margin-left:0}
+  .cet4-home-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cet4-pack-grid,.cet4-writing-grid{grid-template-columns:1fr}
+  .cet4-passage{padding:14px 15px;font-size:12px}
+  .cet4-practice-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cet4-study-done-actions .primary-button,.cet4-study-done-actions .secondary-button{flex:1;min-width:0}
+}
+.cet4-step em.cet4-ready{color:var(--green);background:var(--green-bg)}

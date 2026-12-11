@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "name": "四级词汇资料库",
+  "updatedAt": "2026-12-11",
+  "fields": [
+    "word",
+    "phonetic",
+    "translation",
+    "pos",
+    "stars",
+    "bnc",
+    "frq",
+    "source"
+  ],
+  "sourceCodes": {
+    "kc": "KyleBing + Collins",
+    "k": "KyleBing",
+    "c": "Collins"
+  },
+  "counts": {
+    "total": 4926,
+    "withPhonetic": 4600,
+    "withTranslation": 4926,
+    "withStars": 4605,
+    "highFrequency": 579,
+    "fromKyleList": 4544,
+    "collinsCet4Only": 382
+  },
+  "highFrequencyRule": "Collins 语料词频 frq 排名 1–800",
+  "sources": [
+    {
+      "name": "KyleBing/english-vocabulary",
+      "url": "https://github.com/KyleBing/english-vocabulary",
+      "license": "BSD-3-Clause",
+      "licenseFile": "licenses/kylebing-english-vocabulary-LICENSE.txt",
+      "usage": "CET4 词表与中文释义（4,544 个去重词）"
+    },
+    {
+      "name": "cd155/collins-vocabulary",
+      "url": "https://github.com/cd155/collins-vocabulary",
+      "license": "MIT",
+      "licenseFile": "licenses/collins-vocabulary-LICENSE.txt",
+      "usage": "音标、柯林斯星级、BNC / 语料词频，并补充 Collins 标注为 cet4 的 384 个词"
+    }
+  ],
+  "attribution": "四级词汇数据来自 KyleBing/english-vocabulary（BSD-3-Clause）与 cd155/collins-vocabulary（MIT）；本库仅做去重、字段合并与词频排序。",
+  "exclusions": "未收录历年四级真题原文、听力音频与官方大纲文件：这些内容版权归属教育部教育考试院等权利人，不随本资料库分发。"
+}

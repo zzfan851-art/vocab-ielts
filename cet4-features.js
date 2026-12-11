@@ -1,0 +1,589 @@
+// CET-4 功能：词汇学习/复习、原创听力/阅读/写作/翻译练习、统计
+import { loadCet4Library } from './cet4-lib.js';
+import { analyzeWriting } from './grading.js';
+
+const GOAL = 20;
+let deps = {};
+let practicePack = null;
+let practiceTab = 'listening';
+let activePractice = null;
+let session = null;
+let bound = false;
+
+const $ = id => document.getElementById(String(id).replace(/^#/, ''));
+function node(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function state() { return deps.getState(); }
+function save() { deps.save(); }
+function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function dueCount() {
+  const now = Date.now();
+  return Object.values(state().words || {}).filter(w => w && w.nextAt && w.nextAt <= now).length;
+}
+function todayLearned() {
+  return (state().daily || {})[todayKey()]?.length || 0;
+}
+function updateStreak() {
+  const s = state();
+  const today = todayKey();
+  if (s.lastStudy === today) return;
+  const yesterday = new Date(Date.now() - 86400000);
+  const yKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+  s.streak = s.lastStudy === yKey ? (Number(s.streak) || 0) + 1 : 1;
+  s.lastStudy = today;
+}
+
+export function setupCet4(options) {
+  deps = options || {};
+  if (!bound) {
+    bound = true;
+    for (const id of ['cet4-start', 'cet4-start-study']) $(id)?.addEventListener('click', () => startStudy());
+    $('#cet4-start-practice')?.addEventListener('click', () => { setPracticeTab('listening'); openPracticeView(); });
+    document.querySelectorAll('[data-cet4-practice]').forEach(btn => btn.addEventListener('click', () => {
+      setPracticeTab(btn.dataset.cet4Practice);
+      openPracticeView();
+    }));
+    document.querySelectorAll('[data-cet4-tab]').forEach(btn => btn.addEventListener('click', () => {
+      setPracticeTab(btn.dataset.cet4Tab);
+      activePractice = null;
+      renderCet4Practice();
+    }));
+    $('#cet4-study-close')?.addEventListener('click', closeStudy);
+    $('#cet4-study-modal')?.addEventListener('click', e => { if (e.target.id === 'cet4-study-modal') closeStudy(); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && $('#cet4-study-modal')?.classList.contains('open')) closeStudy();
+    });
+  }
+  updateCet4Home();
+}
+
+function setPracticeTab(tab) {
+  if (!['listening', 'reading', 'writing'].includes(tab)) return;
+  practiceTab = tab;
+  activePractice = null;
+  document.querySelectorAll('[data-cet4-tab]').forEach(b => b.classList.toggle('active', b.dataset.cet4Tab === tab));
+}
+function openPracticeView() {
+  document.querySelector('[data-view=cet4-practice]')?.click();
+}
+
+async function loadPracticePacks() {
+  if (!practicePack) {
+    practicePack = fetch(new URL('./cet4/practice.json', document.baseURI).href).then(res => {
+      if (!res.ok) throw new Error('找不到四级练习内容');
+      return res.json();
+    });
+  }
+  return practicePack;
+}
+
+/* ---------------- 词汇学习 / 复习 ---------------- */
+async function startStudy() {
+  const s = state();
+  let lib;
+  try { lib = await loadCet4Library(); } catch (err) { deps.toast?.('四级词库加载失败：' + (err.message || '请稍后重试')); return; }
+  const now = Date.now();
+  const words = s.words || {};
+  const due = lib.words.filter(w => words[w.word] && words[w.word].nextAt && words[w.word].nextAt <= now);
+  const fresh = lib.words.filter(w => !words[w.word] && w.word.length > 2 && (!w.frq || w.frq > 100)).sort((a, b) => a.word.localeCompare(b.word, 'en'));
+  const items = [...due.slice(0, 12), ...fresh.slice(0, Math.max(0, GOAL - Math.min(due.length, 12)))];
+  if (!items.length) { deps.toast?.('今天的四级词都学完了，去练一组听力或阅读吧'); return; }
+  session = { items, index: 0, revealed: false, known: 0, wrong: 0 };
+  $('#cet4-study-modal').classList.add('open');
+  $('#cet4-study-modal').setAttribute('aria-hidden', 'false');
+  renderStudyCard();
+}
+
+function closeStudy() {
+  $('#cet4-study-modal')?.classList.remove('open');
+  $('#cet4-study-modal')?.setAttribute('aria-hidden', 'true');
+  session = null;
+  updateCet4Home();
+}
+
+function renderStudyCard() {
+  const body = $('#cet4-study-body');
+  if (!body || !session) return;
+  body.replaceChildren();
+  if (session.index >= session.items.length) return renderStudyDone(body);
+  const item = session.items[session.index];
+  const top = node('div', 'cet4-study-top');
+  top.append(node('span', 'eyebrow', `CET-4 词汇 · ${session.index + 1}/${session.items.length}`));
+  top.append(node('span', 'cet4-study-count', `认识 ${session.known} · 待加强 ${session.wrong}`));
+  body.append(top);
+  const card = node('div', 'flashcard cet4-flashcard');
+  const prompt = node('div', 'card-prompt', item.word);
+  const phonetic = node('div', 'card-phonetic', item.phonetic ? `/${item.phonetic}/` : '');
+  const speak = node('button', 'sound-button', '🔊');
+  speak.type = 'button';
+  speak.setAttribute('aria-label', '播放发音');
+  speak.addEventListener('click', () => speakWord(item.word));
+  const wordLine = node('div', 'cet4-word-line');
+  wordLine.append(prompt, speak);
+  card.append(wordLine, phonetic);
+  if (session.revealed) {
+    const answer = node('div', 'card-answer');
+    answer.append(node('strong', undefined, item.translation));
+    if (item.pos) answer.append(node('span', undefined, item.pos));
+    if (item.stars) answer.append(node('span', 'cet4-study-stars', '★'.repeat(item.stars)));
+    card.append(answer);
+  } else {
+    const reveal = node('button', 'reveal-button', '显示释义 ↓');
+    reveal.type = 'button';
+    reveal.addEventListener('click', () => { session.revealed = true; renderStudyCard(); });
+    card.append(reveal);
+  }
+  body.append(card);
+  const actions = node('div', 'study-actions');
+  if (!session.revealed) {
+    const show = node('button', 'primary-button', '显示释义');
+    show.type = 'button';
+    show.addEventListener('click', () => { session.revealed = true; renderStudyCard(); });
+    actions.append(show);
+  } else {
+    const no = node('button', 'secondary-button', '还不熟');
+    no.type = 'button';
+    no.addEventListener('click', () => answerStudy(item, false));
+    const yes = node('button', 'primary-button', '认识这个词');
+    yes.type = 'button';
+    yes.addEventListener('click', () => answerStudy(item, true));
+    actions.append(no, yes);
+  }
+  body.append(actions);
+  const hint = node('p', 'cet4-study-hint');
+  hint.textContent = session.revealed ? '选「还不熟」会更快再出现；选「认识」会进入掌握流程。' : '先回想意思，再显示释义。';
+  body.append(hint);
+}
+
+function speakWord(word) {
+  if (!('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(word);
+    utter.lang = 'en-US';
+    utter.rate = 0.9;
+    window.speechSynthesis.speak(utter);
+  } catch { /* 忽略 */ }
+}
+
+function answerStudy(item, known) {
+  if (!session) return;
+  const s = state();
+  const word = item.word;
+  const prev = s.words[word] || { seen: 0, known: 0, wrong: 0 };
+  const next = {
+    ...prev,
+    seen: (prev.seen || 0) + 1,
+    known: (prev.known || 0) + (known ? 1 : 0),
+    wrong: (prev.wrong || 0) + (known ? 0 : 1),
+    lastAt: new Date().toISOString(),
+    nextAt: Date.now() + (known ? (prev.known >= 1 ? 3 * 86400000 : 86400000) : 10 * 60000)
+  };
+  next.status = known && (prev.known || 0) >= 1 ? 'mastered' : 'learning';
+  s.words[word] = next;
+  s.daily ??= {};
+  const today = todayKey();
+  s.daily[today] = [...new Set([...(s.daily[today] || []), word])];
+  updateStreak();
+  save();
+  if (known) session.known += 1; else session.wrong += 1;
+  session.index += 1;
+  session.revealed = false;
+  updateCet4Home();
+  renderStudyCard();
+}
+
+function renderStudyDone(body) {
+  body.append(node('div', 'eyebrow', 'SESSION COMPLETE'));
+  body.append(node('h2', undefined, '今天的一组四级词完成了'));
+  const summary = node('p', 'cet4-study-summary', `认识 ${session.known} 个 · 需要加强 ${session.wrong} 个 · 今日已学 ${todayLearned()} / ${GOAL} 词`);
+  body.append(summary);
+  const hint = node('p', 'cet4-study-hint', '明天会自动安排复习；也可以现在去练一组听力或阅读。');
+  body.append(hint);
+  const actions = node('div', 'cet4-study-done-actions');
+  const again = node('button', 'secondary-button', '再来一组');
+  again.type = 'button';
+  again.addEventListener('click', () => { closeStudy(); setTimeout(startStudy, 150); });
+  const practice = node('button', 'primary-button', '去四级练习');
+  practice.type = 'button';
+  practice.addEventListener('click', () => { closeStudy(); openPracticeView(); });
+  const done = node('button', 'text-button', '返回四级首页');
+  done.type = 'button';
+  done.addEventListener('click', closeStudy);
+  actions.append(again, practice, done);
+  body.append(actions);
+}
+
+export function updateCet4Home() {
+  if (!deps.getState) return;
+  const s = state();
+  const totalToday = todayLearned();
+  const setText = (id, value) => { const el = $(id); if (el) el.textContent = value; };
+  setText('cet4-today-learned', totalToday);
+  setText('cet4-goal', GOAL);
+  setText('cet4-due', dueCount());
+  const progress = $('cet4-progress');
+  if (progress) progress.style.width = `${Math.min(100, totalToday / GOAL * 100)}%`;
+  const title = $('cet4-daily-title');
+  if (title) title.textContent = totalToday >= GOAL ? '今日四级目标已达成' : totalToday > 0 ? '继续完成今天的四级词' : '今天还没有学习四级词汇';
+  const hint = $('cet4-daily-hint');
+  if (hint) hint.textContent = totalToday >= GOAL ? '可以去四级练习保持手感。' : `距离今日目标还差 ${Math.max(0, GOAL - totalToday)} 个词。`;
+  const stats = $('cet4-home-stats');
+  if (stats) {
+    const words = Object.values(s.words || {});
+    const learned = words.filter(w => w && w.seen > 0).length;
+    const mastered = words.filter(w => w.status === 'mastered').length;
+    const practiceCount = Object.keys(s.practice || {}).length;
+    stats.replaceChildren(
+      statMini('已学四级词', learned, '开始学习后累计'),
+      statMini('已掌握', mastered, '连续两次认识'),
+      statMini('待复习', dueCount(), '到期的词'),
+      statMini('练习记录', practiceCount, '听力/阅读完成数')
+    );
+  }
+}
+
+function statMini(label, value, note) {
+  const card = node('div', 'cet4-mini-stat');
+  card.append(node('strong', undefined, String(value)), node('span', undefined, label), node('small', undefined, note));
+  return card;
+}
+
+/* ---------------- 四级练习 ---------------- */
+export async function renderCet4Practice() {
+  const body = $('#cet4-practice-body');
+  if (!body) return;
+  document.querySelectorAll('[data-cet4-tab]').forEach(b => b.classList.toggle('active', b.dataset.cet4Tab === practiceTab));
+  body.replaceChildren(node('p', 'partner-loading', '正在加载四级练习…'));
+  let pack;
+  try { pack = await loadPracticePacks(); } catch (err) {
+    body.replaceChildren(node('p', 'empty-state', '练习内容加载失败：' + (err.message || '请稍后重试')));
+    return;
+  }
+  if (practiceTab === 'writing') return renderWritingTranslation(body, pack);
+  const list = practiceTab === 'listening' ? pack.listening : pack.reading;
+  if (activePractice) {
+    const item = list.find(x => x.id === activePractice);
+    if (item) return renderMcqPractice(body, item, practiceTab);
+  }
+  body.replaceChildren();
+  const intro = node('p', 'cet4-practice-note', '以下为原创 CET-4 风格练习，不是历年真题；听力由浏览器语音合成朗读。');
+  body.append(intro);
+  const grid = node('div', 'cet4-pack-grid');
+  const done = state().practice || {};
+  list.forEach(item => {
+    const card = node('article', 'cet4-pack-card');
+    const head = node('div', 'cet4-pack-head');
+    head.append(node('span', 'cet4-chip', practiceTab === 'listening' ? '听力' : '阅读'));
+    head.append(node('small', undefined, `${item.questions.length} 题 · 约 ${item.minutes} 分钟`));
+    card.append(head, node('h3', undefined, item.title));
+    card.append(node('p', undefined, practiceTab === 'listening' ? '播放材料后作答，交卷自动评分。' : '阅读短文后完成选择题，交卷查看解析。'));
+    const record = done[item.id];
+    if (record) card.append(node('em', 'cet4-pack-done', `已完成 · ${record.score}/${record.total} 题`));
+    const start = node('button', 'primary-button', record ? '再练一次' : '开始练习');
+    start.type = 'button';
+    start.addEventListener('click', () => { activePractice = item.id; renderCet4Practice(); });
+    card.append(start);
+    grid.append(card);
+  });
+  body.append(grid);
+}
+
+function renderMcqPractice(body, item, kind) {
+  body.replaceChildren();
+  const back = node('button', 'text-button', '← 返回练习列表');
+  back.type = 'button';
+  back.addEventListener('click', () => { activePractice = null; renderCet4Practice(); });
+  body.append(back);
+  body.append(node('h2', 'cet4-pack-title', item.title));
+  if (kind === 'listening') {
+    const controls = node('div', 'cet4-listen-controls');
+    const play = node('button', 'primary-button', '播放听力材料');
+    play.type = 'button';
+    let speaking = false;
+    const stop = node('button', 'secondary-button', '停止');
+    stop.type = 'button';
+    stop.hidden = true;
+    const speaker = () => {
+      if (!('speechSynthesis' in window)) { deps.toast?.('当前浏览器不支持语音合成'); return; }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(item.script);
+      utter.lang = 'en-US';
+      utter.rate = 0.92;
+      utter.onend = () => { speaking = false; play.hidden = false; stop.hidden = true; };
+      speaking = true; play.hidden = true; stop.hidden = false;
+      window.speechSynthesis.speak(utter);
+    };
+    play.addEventListener('click', speaker);
+    stop.addEventListener('click', () => { window.speechSynthesis.cancel(); speaking = false; play.hidden = false; stop.hidden = true; });
+    controls.append(play, stop);
+    body.append(controls);
+    body.append(node('p', 'cet4-practice-note', '听力材料为浏览器语音合成朗读；建议先听一遍再作答。'));
+  } else {
+    const passage = node('article', 'cet4-passage');
+    passage.textContent = item.text;
+    body.append(passage);
+  }
+  const form = node('form', 'cet4-quiz-form');
+  item.questions.forEach((q, qi) => {
+    const field = node('fieldset', 'cet4-question');
+    field.append(node('legend', undefined, `${qi + 1}. ${q.q}`));
+    q.options.forEach((opt, oi) => {
+      const label = node('label', 'cet4-option');
+      const input = document.createElement('input');
+      input.type = 'radio'; input.name = `cet4-${item.id}-${qi}`; input.value = String(oi);
+      const text = node('span', undefined, `${String.fromCharCode(65 + oi)}. ${opt}`);
+      label.append(input, text);
+      field.append(label);
+    });
+    form.append(field);
+  });
+  const submit = node('button', 'primary-button', '交卷并查看分数');
+  submit.type = 'submit';
+  form.append(submit);
+  body.append(form);
+  const resultBox = node('div', 'cet4-practice-result');
+  body.append(resultBox);
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const answers = item.questions.map((q, qi) => {
+      const picked = form.querySelector(`input[name="cet4-${item.id}-${qi}"]:checked`);
+      return picked ? Number(picked.value) : null;
+    });
+    let score = 0;
+    item.questions.forEach((q, qi) => { if (answers[qi] === q.answer) score += 1; });
+    const s = state();
+    s.practice ??= {};
+    s.practice[item.id] = { score, total: item.questions.length, at: Date.now(), kind };
+    save(); updateCet4Home();
+    resultBox.replaceChildren();
+    resultBox.append(node('h3', undefined, `本次得分：${score} / ${item.questions.length}`));
+    if (kind === 'listening') {
+      const details = node('details', 'cet4-script');
+      details.append(node('summary', undefined, '查看听力原文'));
+      const p = node('p'); p.textContent = item.script; details.append(p); resultBox.append(details);
+    }
+    item.questions.forEach((q, qi) => {
+      const row = node('div', 'cet4-explain' + (answers[qi] === q.answer ? ' correct' : ' wrong'));
+      row.append(node('strong', undefined, `${qi + 1}. ${answers[qi] === q.answer ? '正确' : '错误'}（答案 ${String.fromCharCode(65 + q.answer)}）`));
+      if (q.explain) row.append(node('small', undefined, q.explain));
+      resultBox.append(row);
+    });
+    const retry = node('button', 'secondary-button', '再做一次');
+    retry.type = 'button';
+    retry.addEventListener('click', () => renderCet4Practice());
+    resultBox.append(retry);
+  });
+}
+
+function renderWritingTranslation(body, pack) {
+  body.replaceChildren();
+  const writing = pack.writing || [];
+  const translation = pack.translation || [];
+  const s = state();
+  body.append(node('p', 'cet4-practice-note', '写作可做本地智能分析或 AI 批改；翻译可先自己写，再对照参考译文。'));
+  const wrap = node('div', 'cet4-writing-grid');
+  writing.forEach(item => {
+    const card = node('article', 'cet4-pack-card');
+    card.append(node('h3', undefined, item.title));
+    card.append(node('p', undefined, item.prompt));
+    const record = (s.writing || {})[item.id];
+    if (record) card.append(node('em', 'cet4-pack-done', `已练习${record.band ? ` · 约 Band ${Number(record.band).toFixed(1)}` : ''}`));
+    const open = node('button', 'primary-button', record ? '再写一次' : '开始写作');
+    open.type = 'button';
+    open.addEventListener('click', () => openWriting(body, item));
+    card.append(open);
+    wrap.append(card);
+  });
+  translation.forEach(item => {
+    const card = node('article', 'cet4-pack-card');
+    card.append(node('h3', undefined, item.title));
+    card.append(node('p', undefined, '汉译英：先翻译下面这段中文，再对照参考译文。'));
+    const open = node('button', 'primary-button', '开始翻译');
+    open.type = 'button';
+    open.addEventListener('click', () => openTranslation(body, item));
+    wrap.append(card);
+  });
+  body.append(wrap);
+  const back = node('button', 'text-button', '← 返回四级首页');
+  back.type = 'button';
+  back.addEventListener('click', () => document.querySelector('[data-view=cet4]')?.click());
+  body.append(back);
+}
+
+function renderBack(body, label) {
+  const back = node('button', 'text-button', '← 返回' + (label || ''));
+  back.type = 'button';
+  back.addEventListener('click', () => renderCet4Practice());
+  return back;
+}
+
+function openWriting(body, item) {
+  body.replaceChildren(renderBack(body, '写作列表'));
+  body.append(node('h2', 'cet4-pack-title', item.title));
+  const prompt = node('article', 'cet4-passage');
+  prompt.textContent = item.prompt;
+  body.append(prompt);
+  const textarea = document.createElement('textarea');
+  textarea.className = 'cet4-writing-area';
+  textarea.rows = 10;
+  textarea.placeholder = `建议至少 ${item.words} 词`;
+  const record = (state().writing || {})[item.id];
+  if (record?.text) textarea.value = record.text;
+  const count = node('small', 'cet4-word-count', '0 词');
+  const updateCount = () => { count.textContent = `${textarea.value.trim().split(/\s+/).filter(Boolean).length} 词`; };
+  textarea.addEventListener('input', updateCount); updateCount();
+  body.append(textarea, count);
+  const actions = node('div', 'cet4-writing-actions');
+  const analyze = node('button', 'secondary-button', '本地智能分析');
+  analyze.type = 'button';
+  const ai = node('button', 'primary-button', 'AI 批改（登录可用）');
+  ai.type = 'button';
+  const saveBtn = node('button', 'text-button', '保存练习记录');
+  saveBtn.type = 'button';
+  const output = node('div', 'cet4-writing-output');
+  actions.append(analyze, ai, saveBtn);
+  body.append(actions, output);
+  analyze.addEventListener('click', () => {
+    const text = textarea.value.trim();
+    if (text.split(/\s+/).filter(Boolean).length < 30) { deps.toast?.('先写至少 30 个词再做分析'); return; }
+    const result = analyzeWriting(text, 2);
+    output.replaceChildren();
+    output.append(node('h3', undefined, `本地分析：估分约 Band ${result.band.toFixed(1)}`));
+    output.append(node('p', undefined, `${result.words} 词 · ${result.sentences} 句 · 不同实词 ${result.uniqueWords} · 连接词 ${result.linkers}`));
+    result.tips.forEach(tip => output.append(node('p', undefined, '• ' + tip)));
+    recordWriting(item, textarea.value.trim(), result.band);
+  });
+  ai.addEventListener('click', async () => {
+    const text = textarea.value.trim();
+    if (text.split(/\s+/).filter(Boolean).length < 40) { deps.toast?.('先写至少 40 个词再做 AI 批改'); return; }
+    if (!window.__aiGrade) { deps.toast?.('AI 批改暂不可用'); return; }
+    ai.disabled = true; ai.textContent = 'AI 批改中…';
+    try {
+      const data = await window.__aiGrade({ kind: 'writing', task: 2, prompt: item.prompt, text });
+      output.replaceChildren();
+      output.append(node('h3', undefined, `AI 批改：Band ${Number(data.band || 0).toFixed(1)}`));
+      (data.improvements || []).forEach(x => output.append(node('p', undefined, '• ' + x)));
+      if (data.summary) output.append(node('p', undefined, data.summary));
+      recordWriting(item, text, data.band);
+      window.__recordAiGrade?.({ at: Date.now(), kind: 'writing', band: Number(data.band || 0), source: '四级练习', summary: (data.summary || '').slice(0, 80) });
+    } catch (err) { deps.toast?.('AI 批改失败：' + (err.message || '请稍后再试')); }
+    finally { ai.disabled = false; ai.textContent = 'AI 批改（登录可用）'; }
+  });
+  saveBtn.addEventListener('click', () => { recordWriting(item, textarea.value.trim(), record?.band); deps.toast?.('已保存写作练习记录'); });
+}
+
+function recordWriting(item, text, band) {
+  const s = state();
+  s.writing ??= {};
+  s.writing[item.id] = { at: Date.now(), words: text.trim().split(/\s+/).filter(Boolean).length, band: band ?? s.writing[item.id]?.band ?? null, text: text.slice(0, 4000) };
+  save(); updateCet4Home();
+}
+
+function openTranslation(body, item) {
+  body.replaceChildren(renderBack(body, '翻译列表'));
+  body.append(node('h2', 'cet4-pack-title', item.title));
+  const source = node('article', 'cet4-passage');
+  source.textContent = item.zh;
+  body.append(source);
+  const textarea = document.createElement('textarea');
+  textarea.className = 'cet4-writing-area';
+  textarea.rows = 8;
+  textarea.placeholder = '在这里写下你的英文翻译…';
+  const record = (state().translation || {})[item.id];
+  if (record?.text) textarea.value = record.text;
+  body.append(textarea);
+  const actions = node('div', 'cet4-writing-actions');
+  const saveBtn = node('button', 'primary-button', '保存并查看参考译文');
+  saveBtn.type = 'button';
+  actions.append(saveBtn);
+  const output = node('div', 'cet4-writing-output');
+  if (record?.text) {
+    output.append(node('h3', undefined, '参考译文'));
+    output.append(node('p', undefined, item.reference));
+  }
+  body.append(actions, output);
+  saveBtn.addEventListener('click', () => {
+    const s = state();
+    s.translation ??= {};
+    s.translation[item.id] = { at: Date.now(), text: textarea.value.trim().slice(0, 4000) };
+    save(); updateCet4Home();
+    output.replaceChildren();
+    output.append(node('h3', undefined, '参考译文'));
+    output.append(node('p', undefined, item.reference));
+    deps.toast?.('翻译已保存');
+  });
+}
+
+/* ---------------- 统计 ---------------- */
+export async function renderCet4Stats() {
+  const body = $('#cet4-stats-body');
+  if (!body) return;
+  const s = state();
+  const words = Object.values(s.words || {});
+  const learned = words.filter(w => w && w.seen > 0).length;
+  const mastered = words.filter(w => w.status === 'mastered').length;
+  const practice = Object.entries(s.practice || {});
+  const practiceDone = practice.length;
+  const scored = practice.filter(([, r]) => r && Number.isFinite(r.score) && Number.isFinite(r.total) && r.total > 0);
+  const accuracy = scored.length ? Math.round(scored.reduce((sum, [, r]) => sum + r.score / r.total, 0) / scored.length * 100) : 0;
+  const writing = Object.keys(s.writing || {}).length;
+  const translation = Object.keys(s.translation || {}).length;
+  body.replaceChildren();
+  const grid = node('div', 'stats-grid stats-grid-wide');
+  grid.append(
+    statBig('已学四级词', learned, '累计学过的词'),
+    statBig('已掌握', mastered, '连续两次认识'),
+    statBig('今日学习', todayLearned(), `目标 ${GOAL} 词`),
+    statBig('连续学习', Number(s.streak) || 0, '天')
+  );
+  body.append(grid);
+  const practiceStats = node('div', 'cet4-practice-stats');
+  practiceStats.append(
+    statMini('练习完成', practiceDone, '听力/阅读'),
+    statMini('平均正确率', accuracy + '%', '已完成练习'),
+    statMini('写作练习', writing, '保存过的作文'),
+    statMini('翻译练习', translation, '保存过的翻译')
+  );
+  body.append(node('div', 'section-heading', ''), practiceStats);
+  const heading = node('div', 'section-heading');
+  heading.append(node('div', 'eyebrow', 'RECENT'));
+  heading.append(node('h2', undefined, '最近记录'));
+  body.append(heading);
+  const list = node('div', 'cet4-recent-list');
+  const records = [
+    ...practice.map(([id, r]) => ({ at: r.at, text: `听力/阅读练习 · ${r.score}/${r.total} 题`, id })),
+    ...Object.entries(s.writing || {}).map(([id, r]) => ({ at: r.at, text: `写作练习${r.band ? ` · Band ${Number(r.band).toFixed(1)}` : ''} · ${r.words || 0} 词`, id })),
+    ...Object.entries(s.translation || {}).map(([id, r]) => ({ at: r.at, text: '翻译练习 · 已保存', id }))
+  ].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 8);
+  if (!records.length) list.append(node('p', 'empty-state', '还没有四级练习记录，去「四级练习」做一组吧。'));
+  records.forEach(r => {
+    const row = node('div', 'cet4-recent-row');
+    row.append(node('span', undefined, r.text));
+    row.append(node('small', undefined, r.at ? new Date(r.at).toLocaleString('zh-CN') : ''));
+    list.append(row);
+  });
+  body.append(list);
+  const cta = node('button', 'primary-button', '去四级练习');
+  cta.type = 'button';
+  cta.addEventListener('click', () => document.querySelector('[data-view=cet4-practice]')?.click());
+  body.append(cta);
+}
+
+function statBig(label, value, note) {
+  const card = node('article', 'metric-card cet4-stat-big');
+  card.append(node('div', 'metric-top'));
+  card.firstChild.append(node('span', undefined, label));
+  const v = node('div', 'metric-value'); v.append(node('strong', undefined, String(value)));
+  card.append(v);
+  card.append(node('div', 'metric-foot standalone', note));
+  return card;
+}

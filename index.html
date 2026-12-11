@@ -25,28 +25,41 @@
         <span class="brand-mark">V</span>
         <span>Vocab <span class="brand-light">IELTS</span></span>
       </a>
-      <div class="side-label">学习</div>
-      <nav class="side-nav" aria-label="主导航">
-        <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span> 今日学习</button>
-        <button class="nav-item" data-view="library"><span class="nav-icon">▤</span> 单词库</button>
-        <button class="nav-item" data-view="review"><span class="nav-icon">↻</span> 复习计划 <span class="nav-count" id="review-count">0</span></button>
-      </nav>
-      <div class="side-label side-label-gap">练习与数据</div>
-      <nav class="side-nav" aria-label="练习与数据">
-        <button class="nav-item" data-view="practice"><span class="nav-icon">▧</span> 真题练习</button>
-        <button class="nav-item" data-view="mock"><span class="nav-icon">◫</span> 单科模考</button>
-        <button class="nav-item" data-view="archive"><span class="nav-icon">▦</span> 过往真题 <span class="nav-count" id="archive-count">0</span></button>
-        <button class="nav-item" data-view="stats"><span class="nav-icon">▥</span> 学习统计</button>
-      </nav>
-      <div class="side-label side-label-gap">社区</div>
-      <nav class="side-nav" aria-label="社区">
-        <button class="nav-item" data-view="partners"><span class="nav-icon">☺</span> 学习伙伴 <span class="nav-count" id="partner-unread">0</span></button>
-      </nav>
+      <div id="nav-ielts">
+        <div class="side-label">学习</div>
+        <nav class="side-nav" aria-label="主导航">
+          <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span> 今日学习</button>
+          <button class="nav-item" data-view="library"><span class="nav-icon">▤</span> 单词库</button>
+          <button class="nav-item" data-view="review"><span class="nav-icon">↻</span> 复习计划 <span class="nav-count" id="review-count">0</span></button>
+        </nav>
+        <div class="side-label side-label-gap">练习与数据</div>
+        <nav class="side-nav" aria-label="练习与数据">
+          <button class="nav-item" data-view="practice"><span class="nav-icon">▧</span> 真题练习</button>
+          <button class="nav-item" data-view="mock"><span class="nav-icon">◫</span> 单科模考</button>
+          <button class="nav-item" data-view="archive"><span class="nav-icon">▦</span> 过往真题 <span class="nav-count" id="archive-count">0</span></button>
+          <button class="nav-item" data-view="stats"><span class="nav-icon">▥</span> 学习统计</button>
+        </nav>
+        <div class="side-label side-label-gap">社区</div>
+        <nav class="side-nav" aria-label="社区">
+          <button class="nav-item" data-view="partners"><span class="nav-icon">☺</span> 学习伙伴 <span class="nav-count" id="partner-unread">0</span></button>
+        </nav>
+      </div>
+      <div id="nav-cet4" class="hidden">
+        <div class="side-label">大学英语四级</div>
+        <nav class="side-nav" aria-label="四级导航">
+          <button class="nav-item active" data-view="cet4"><span class="nav-icon">⌂</span> 四级首页</button>
+          <button class="nav-item" data-view="cet4-vocab"><span class="nav-icon">▤</span> 四级词汇 <span class="nav-count" id="cet4-vocab-count">建设中</span></button>
+          <button class="nav-item" data-view="cet4-practice"><span class="nav-icon">▧</span> 四级练习</button>
+          <button class="nav-item" data-view="cet4-stats"><span class="nav-icon">▥</span> 四级统计</button>
+        </nav>
+        <div class="cet4-side-note">四级学习功能已可用<br><small>4,926 词 · 原创练习</small></div>
+      </div>
       <div class="sidebar-bottom">
         <div class="side-note">
           <span class="note-dot"></span>
           <div><strong>每天进步一点</strong><small>Consistency is everything.</small></div>
         </div>
+        <button class="nav-item" id="switch-service"><span class="nav-icon">⇄</span> 切换考试方向 <small class="side-service-label" id="side-service-label">雅思</small></button>
         <button class="nav-item" id="theme-toggle"><span class="nav-icon" id="theme-icon">◐</span> 切换外观</button>
         <button class="nav-item" id="open-legal"><span class="nav-icon">ⓘ</span> 关于与条款</button>
         <button class="nav-item" id="open-support"><span class="nav-icon">♡</span> 支持开发</button>
@@ -250,6 +263,90 @@
         <div id="partner-body" class="partner-body"></div>
       </section>
 
+      <section class="view" id="view-cet4">
+        <div class="cet4-hero">
+          <div class="cet4-hero-copy">
+            <div class="eyebrow">CET-4 PREP</div>
+            <h1>大学英语四级<br><span class="hero-accent">备考专区</span></h1>
+            <p class="subheading">四级词汇学习/复习、原创听力与阅读练习、写作与翻译练习已经上线；历年四级真题与官方听力音频涉及版权，不随应用分发。</p>
+            <div class="hero-actions">
+              <button class="primary-button" id="cet4-start">开始背四级词 <span>→</span></button>
+              <button class="secondary-button" data-go="cet4-vocab">查看词汇资料库</button>
+              <button class="secondary-button" id="cet4-start-practice">做一组练习</button>
+            </div>
+            <div class="cet4-meta"><span>目标：425+</span><span>题型：听力 / 阅读 / 写作 / 翻译</span><span id="cet4-lib-count">资料库加载中…</span></div>
+          </div>
+          <div class="cet4-score-card" aria-hidden="true">
+            <span class="cet4-score-eyebrow">CET-4</span>
+            <strong>425</strong>
+            <small>及格线</small>
+            <div class="cet4-score-bar"><i></i></div>
+            <em>备考目标</em>
+          </div>
+        </div>
+
+        <div class="cet4-daily-card" id="cet4-daily-card">
+          <div class="cet4-daily-copy"><span class="eyebrow">TODAY'S CET-4</span><strong id="cet4-daily-title">今天还没有学习四级词汇</strong><small id="cet4-daily-hint">每天 20 个词，先完成今天的一组。</small></div>
+          <div class="cet4-daily-nums"><strong id="cet4-today-learned">0</strong><span>/ <span id="cet4-goal">20</span> 词</span><small>待复习 <b id="cet4-due">0</b></small></div>
+          <div class="cet4-daily-progress"><div class="progress-track"><div class="progress-fill" id="cet4-progress"></div></div></div>
+        </div>
+
+        <div class="quick-grid cet4-quick">
+          <button type="button" class="quick-card" data-go="cet4-vocab"><span class="quick-icon cet4">A</span><span class="quick-text"><strong>四级词汇</strong><small id="cet4-quick-vocab">核心词 · 高频词</small></span><span class="quick-arrow">→</span></button>
+          <button type="button" class="quick-card" data-cet4-practice="listening"><span class="quick-icon cet4">◉</span><span class="quick-text"><strong>听力练习</strong><small>校园对话 / 短文听力</small></span><span class="quick-arrow">→</span></button>
+          <button type="button" class="quick-card" data-cet4-practice="reading"><span class="quick-icon cet4">▤</span><span class="quick-text"><strong>阅读练习</strong><small>仔细阅读 / 选择题</small></span><span class="quick-arrow">→</span></button>
+          <button type="button" class="quick-card" data-cet4-practice="writing"><span class="quick-icon cet4">✎</span><span class="quick-text"><strong>写作与翻译</strong><small>短文写作 / 汉译英</small></span><span class="quick-arrow">→</span></button>
+        </div>
+
+        <div class="section-heading"><div><div class="eyebrow">ROADMAP</div><h2>四级备考路线</h2></div></div>
+        <div class="cet4-roadmap">
+          <article class="cet4-step"><span class="cet4-step-no">01</span><strong>词汇打底</strong><p>4,926 词资料库、每日学习与间隔复习。</p><em class="cet4-ready">已可用</em></article>
+          <article class="cet4-step"><span class="cet4-step-no">02</span><strong>专项训练</strong><p>原创 CET-4 风格听力、阅读、写作与翻译练习。</p><em class="cet4-ready">已可用</em></article>
+          <article class="cet4-step"><span class="cet4-step-no">03</span><strong>历年真题</strong><p>需要合规授权的四级真题与听力音频。</p><em>未接入（版权）</em></article>
+          <article class="cet4-step"><span class="cet4-step-no">04</span><strong>冲刺复盘</strong><p>错题本、薄弱项和考前计划。</p><em>建设中</em></article>
+        </div>
+        <div class="cet4-home-stats" id="cet4-home-stats"></div>
+        <p class="cet4-note">当前状态：四级词汇资料库已接入（4,926 词），词汇学习/复习、原创听力与阅读练习、写作翻译练习已可用；历年四级真题与官方听力音频涉及版权，不随本应用分发。</p>
+      </section>
+
+      <section class="view" id="view-cet4-vocab">
+        <div class="page-intro"><div class="eyebrow">CET-4 VOCABULARY</div><h1>四级词汇</h1><p class="subheading">开源四级词表与学习/复习已接入：可搜索、筛选并查看音标、释义、柯林斯星级与语料词频。</p></div>
+        <div class="cet4-lib-hero">
+          <div>
+            <strong>四级词汇资料库已接入</strong>
+            <p>开源词表合并去重，含中文释义、音标、柯林斯星级与语料词频。学习/复习功能仍在建设中，当前可搜索与浏览。</p>
+          </div>
+          <div class="cet4-lib-hero-actions"><button class="secondary-button" data-go="cet4">← 返回四级首页</button><button class="primary-button" id="cet4-start-study">开始学习 / 复习</button></div>
+        </div>
+        <div id="cet4-lib-stats" class="cet4-lib-stats"></div>
+        <div class="cet4-lib-toolbar">
+          <label class="search-box"><span>⌕</span><input id="cet4-lib-search" type="search" placeholder="搜索四级单词或中文释义…" autocomplete="off" aria-label="搜索四级词汇"></label>
+          <div class="cet4-lib-filters" id="cet4-lib-filters" role="group" aria-label="四级词汇筛选"></div>
+        </div>
+        <div id="cet4-lib-list" class="cet4-lib-list" aria-live="polite"></div>
+        <nav class="word-pager" id="cet4-lib-pager" hidden aria-label="四级词汇分页">
+          <button type="button" class="secondary-button" id="cet4-lib-prev">上一页</button>
+          <span id="cet4-lib-page" role="status"></span>
+          <button type="button" class="secondary-button" id="cet4-lib-next">下一页</button>
+        </nav>
+        <div id="cet4-lib-meta" class="cet4-lib-meta"></div>
+      </section>
+
+      <section class="view" id="view-cet4-practice">
+        <div class="page-intro"><div class="eyebrow">CET-4 PRACTICE</div><h1>四级练习</h1><p class="subheading">原创 CET-4 风格练习：听力、阅读、写作与翻译。非真题内容，可自由使用。</p></div>
+        <div class="module-tabs" role="tablist" aria-label="四级练习类型">
+          <button class="module-tab active" data-cet4-tab="listening" role="tab">听力</button>
+          <button class="module-tab" data-cet4-tab="reading" role="tab">阅读</button>
+          <button class="module-tab" data-cet4-tab="writing" role="tab">写作与翻译</button>
+        </div>
+        <div id="cet4-practice-body"></div>
+      </section>
+
+      <section class="view" id="view-cet4-stats">
+        <div class="page-intro page-intro-actions"><div><div class="eyebrow">CET-4 PROGRESS</div><h1>四级统计</h1><p class="subheading">四级词汇与练习的进度汇总。</p></div><button class="secondary-button" data-go="cet4">回到四级首页</button></div>
+        <div id="cet4-stats-body"></div>
+      </section>
+
       <section class="view" id="view-stats">
         <div class="page-intro page-intro-actions"><div><div class="eyebrow">YOUR PROGRESS</div><h1>学习统计</h1><p class="subheading">每一次复习，都在为下一次表达做准备。</p></div><button class="secondary-button" data-go="home">回到今日学习</button></div>
         <div class="stats-grid stats-grid-wide">
@@ -281,12 +378,20 @@
   </div>
 
   <nav class="mobile-nav" aria-label="移动端导航">
-    <button class="mobile-nav-item active" data-view="home"><span>⌂</span><small>今日</small></button>
-    <button class="mobile-nav-item" data-view="library"><span>▤</span><small>单词库</small></button>
-    <button class="mobile-nav-item" data-view="review"><span>↻</span><small>复习</small></button>
-    <button class="mobile-nav-item" data-view="practice"><span>▧</span><small>真题</small></button>
-    <button class="mobile-nav-item" data-view="partners"><span>☺</span><small>伙伴</small></button>
-    <button class="mobile-nav-item" data-view="stats"><span>▥</span><small>统计</small></button>
+    <div id="mobile-nav-ielts" class="mobile-nav-group">
+      <button class="mobile-nav-item active" data-view="home"><span>⌂</span><small>今日</small></button>
+      <button class="mobile-nav-item" data-view="library"><span>▤</span><small>单词库</small></button>
+      <button class="mobile-nav-item" data-view="review"><span>↻</span><small>复习</small></button>
+      <button class="mobile-nav-item" data-view="practice"><span>▧</span><small>真题</small></button>
+      <button class="mobile-nav-item" data-view="partners"><span>☺</span><small>伙伴</small></button>
+      <button class="mobile-nav-item" data-view="stats"><span>▥</span><small>统计</small></button>
+    </div>
+    <div id="mobile-nav-cet4" class="mobile-nav-group hidden">
+      <button class="mobile-nav-item active" data-view="cet4"><span>⌂</span><small>四级</small></button>
+      <button class="mobile-nav-item" data-view="cet4-vocab"><span>▤</span><small>词汇</small></button>
+      <button class="mobile-nav-item" data-view="cet4-practice"><span>▧</span><small>练习</small></button>
+      <button class="mobile-nav-item" data-view="cet4-stats"><span>▥</span><small>统计</small></button>
+    </div>
   </nav>
 
   <dialog id="operations"><form method="dialog"><button class="close-button" aria-label="关闭运营后台">×</button></form><h2>今日运营</h2><p></p><dl></dl><h3>最近 50 次错误</h3><ol></ol><button id="ops-refresh" class="secondary-button">刷新</button></dialog>
@@ -413,6 +518,36 @@
     </section>
   </div>
   <div class="update-banner hidden" id="update-banner">发现新版本 <button type="button" class="text-button" id="apply-update">立即更新</button></div>
+  <div class="modal-backdrop service-gate" id="service-gate" aria-hidden="true">
+    <section class="service-gate-card" role="dialog" aria-modal="true" aria-labelledby="service-gate-title">
+      <button type="button" class="close-button service-gate-close hidden" id="service-gate-close" aria-label="关闭">×</button>
+      <div class="eyebrow">CHOOSE YOUR EXAM</div>
+      <h1 id="service-gate-title">你想准备哪一场考试？</h1>
+      <p class="service-gate-sub">选择后进入对应的学习分区。之后可以随时在侧边栏底部切换考试方向。</p>
+      <div class="service-options">
+        <button type="button" class="service-option" data-service="ielts">
+          <span class="service-badge">IELTS</span>
+          <strong>雅思考试</strong>
+          <small>词汇 · 听说读写 · 单科模考 · 学习伙伴</small>
+          <em>现有完整功能</em>
+        </button>
+        <button type="button" class="service-option service-option-cet4" data-service="cet4">
+          <span class="service-badge cet">CET-4</span>
+          <strong>大学英语四级</strong>
+          <small>四级词汇 · 听力阅读 · 写作翻译 · 历年真题</small>
+          <em>分区骨架 · 建设中</em>
+        </button>
+      </div>
+      <p class="service-gate-note">当前四级分区只搭好了入口与页面骨架，内容会在后续版本接入。</p>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="cet4-study-modal" aria-hidden="true">
+    <section class="study-modal cet4-study-modal" role="dialog" aria-modal="true" aria-labelledby="cet4-study-title">
+      <div class="study-top"><div class="eyebrow">CET-4 VOCAB</div><button class="close-button" id="cet4-study-close" aria-label="关闭">×</button></div>
+      <div id="cet4-study-body"></div>
+    </section>
+  </div>
   <div class="modal-backdrop onboarding-backdrop" id="onboarding-modal" aria-hidden="true">
     <section class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
       <div class="onboarding-head"><div class="eyebrow" id="onboarding-eyebrow">WELCOME</div><button class="close-button" id="onboarding-close" aria-label="关闭">×</button></div>
