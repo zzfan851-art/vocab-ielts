@@ -800,7 +800,32 @@ async function requestPasswordReset(){
  if(!supabaseClient){toast("云端服务未连接，请稍后再试");return;}
  const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
  if(error){const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}
- else{setSyncStatus("重置密码邮件已发送，请查收邮箱（含垃圾箱）","good");toast("重置密码邮件已发送");}
+ else{setSyncStatus("重置邮件已发送：如果按钮点不动，复制邮件里的链接到浏览器打开","good");toast("重置密码邮件已发送，请查收（含垃圾箱）");}
+}
+async function consumeRecoveryLink(){
+ const params=new URLSearchParams(location.search);
+ const hash=new URLSearchParams(location.hash.replace(/^#/,""));
+ const type=params.get("type")||hash.get("type");
+ const tokenHash=params.get("token_hash");
+ const errorCode=params.get("error_code")||hash.get("error_code");
+ if(errorCode||(type==="recovery"&&!tokenHash&&!hash.get("access_token"))){
+  history.replaceState({},"",location.pathname);
+  toast("重置链接已失效，请在账号面板重新申请");
+  return;
+ }
+ if(type!=="recovery"||!tokenHash)return;
+ try{
+  await startCloud();
+  if(!supabaseClient){toast("云端服务暂不可用，请稍后重试");return;}
+  const {error}=await supabaseClient.auth.verifyOtp({type:"recovery",token_hash:tokenHash});
+  if(error)throw error;
+  recoveryMode=true;openAccount();refreshAccountUI();
+  history.replaceState({},"",location.pathname);
+  toast("请设置新密码");
+ }catch(error){
+  history.replaceState({},"",location.pathname);
+  toast("重置链接无效或已过期（"+authErrorMessage(error)+"），请重新申请");
+ }
 }
 async function resendVerification(){
  if(!currentUser)return;
@@ -1185,6 +1210,7 @@ function init(){
    openExam:(examId,skill)=>{setView("practice");window.__openRealExam?.(examId,skill);}
   });
   refreshExamArchive();
+  consumeRecoveryLink();
   setupPartners({getClient:()=>supabaseClient,getUser:()=>currentUser,getProfile:()=>data.profile,toast,openAccount});
   setupStudyTracking();
   $("#ops-open").classList.toggle("hidden",new URLSearchParams(location.search).get("ops")!=="1");
