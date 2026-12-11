@@ -534,6 +534,30 @@ async function restoreDataFile(file){
 }
 
 function showWordDetail(id){const w=WORDS.find(x=>x.id===id);if(w)openStudy([w]);}
+function showLaunchWordmark(){
+  if(location.hash || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try {
+    if(sessionStorage.getItem('vocab-launch-seen')) return;
+    sessionStorage.setItem('vocab-launch-seen','1');
+  } catch { return; }
+  const splash=document.createElement('div');
+  splash.className='launch-wordmark';
+  splash.setAttribute('aria-hidden','true');
+  const logo=document.createElement('span');
+  const light=document.createElement('b');
+  light.textContent='IELTS';
+  logo.append('Vocab ',light,'.');
+  splash.append(logo);
+  document.body.append(splash);
+  const dismiss=()=>{
+    splash.remove();
+    window.removeEventListener('pointerdown',dismiss,true);
+    window.removeEventListener('keydown',dismiss,true);
+  };
+  window.addEventListener('pointerdown',dismiss,true);
+  window.addEventListener('keydown',dismiss,true);
+  setTimeout(dismiss,800);
+}
 function toggleTheme(){document.body.classList.toggle("dark");try{localStorage.setItem("vocab-ielts-theme",document.body.classList.contains("dark")?"dark":"light");}catch{}}
 function openAccount(){$("#account-modal").classList.add("open");$("#account-modal").setAttribute("aria-hidden","false");if(supabaseClient||!hasCloudConfig())refreshAccountUI();else startCloud();}
 function closeAccount(){$("#account-modal").classList.remove("open");$("#account-modal").setAttribute("aria-hidden","true");}
@@ -1268,6 +1292,7 @@ function init(){
   $("#account-login").addEventListener("click",signIn);$("#account-signup").addEventListener("click",signUp);$("#account-logout").addEventListener("click",signOut);$("#sync-now").addEventListener("click",syncFromCloud);
   $("#top-theme").addEventListener("click",toggleTheme);
   try{if(localStorage.getItem("vocab-ielts-theme")==="dark")document.body.classList.add("dark");}catch{}
+  showLaunchWordmark();
   renderCurrentView();
   if(!hasCloudConfig())refreshAccountUI();
   else{

@@ -506,3 +506,10 @@ body.dark .danger-text{color:#ff6b6b}
   .partner-actions .primary-button,.partner-actions .secondary-button{flex:1;min-width:0}
   .partner-chat-messages{max-height:46vh}
 }
+
+.launch-wordmark{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;background:var(--bg);color:var(--text);pointer-events:none;animation:vocab-launch-exit 240ms ease-out 510ms both}
+.launch-wordmark>span{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:clamp(38px,8vw,68px);letter-spacing:-.06em;font-weight:650;line-height:1.1;animation:vocab-launch-type 330ms ease-out both}
+.launch-wordmark b{font-weight:350}
+@keyframes vocab-launch-type{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes vocab-launch-exit{from{opacity:1}to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.launch-wordmark{display:none}}
