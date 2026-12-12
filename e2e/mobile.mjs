@@ -112,11 +112,13 @@ async function runDevice(device, tab) {
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await send('Emulation.setUserAgentOverride', { userAgent: device.ua, platform: device.platform });
   await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/` });
-  await waitFor(`document.querySelector('#view-home')?.classList.contains('active') || document.querySelector('#service-gate')?.classList.contains('open')`, 20000, '应用启动');
+  await waitFor(`document.readyState === 'complete'`, 20000, '应用启动');
+  await ev(`localStorage.clear()`);
+  await send('Page.reload');
+  await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`, 20000, '首次启动方向选择');
 
   await step(`${device.name}：启动与移动端切换入口`, async () => {
-    await ev(`localStorage.clear(); location.reload()`).catch(() => {});
-    await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`, 10000, '方向选择');
+    assert(await ev(`document.querySelector('#service-gate')?.classList.contains('open')`), '首次启动未要求选择方向');
     await ev(`document.querySelector('.service-option[data-service=ielts]').click()`);
     await waitFor(`!document.querySelector('#service-gate')?.classList.contains('open')`, 6000, '关闭方向选择');
     await ev(`document.querySelector('#onboarding-skip')?.click()`);
@@ -181,6 +183,12 @@ async function runDevice(device, tab) {
     await waitFor(`document.querySelectorAll('#cet4-practice-body .cet4-pack-card').length >= 1`, 10000, '四级听力包');
     await ev(`document.querySelector('#cet4-practice-body .cet4-pack-card .primary-button').click()`);
     await waitFor(`document.querySelector('#cet4-practice-body .cet4-listen-controls .primary-button') && !document.querySelector('#cet4-practice-body .cet4-listen-controls .primary-button').hidden`, 8000, '听力播放按钮');
+    // 内置录音是否存在且可加载
+    const audioInfo = await ev(`(async()=>{const audio=document.querySelector('#cet4-practice-body audio');const src=audio?.querySelector('source')?.src||audio?.src||'';let status=0;try{status=(await fetch(src,{method:'HEAD'})).status;}catch{}return {hasAudio:!!audio,status,src:src.split('/').slice(-2).join('/'),canPlay:audio?audio.canPlayType('audio/mp4'):''};})()`);
+    assert(audioInfo.hasAudio, '四级听力缺少内置音频元素');
+    assert(audioInfo.status === 200, '四级听力音频文件无法加载：HTTP ' + audioInfo.status);
+    // 用可控 play 验证原生播放按钮状态（headless 环境可能无音频输出）
+    await ev(`window.__realPlayAudio=window.__vocabPlayAudio; window.__vocabPlayAudio=()=>Promise.resolve(true); 'ok'`);
     await ev(`document.querySelector('#cet4-practice-body .cet4-listen-controls .primary-button').click()`);
     await sleep(300);
     const playing = await ev(`(()=>{const b=document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button');return {play:b[0].hidden,stop:b[1].hidden};})()`);
@@ -189,13 +197,21 @@ async function runDevice(device, tab) {
     await sleep(200);
     const stopped = await ev(`(()=>{const b=document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button');return {play:b[0].hidden,stop:b[1].hidden};})()`);
     assert(stopped.play === false && stopped.stop === true, '停止后播放按钮未恢复');
-    // 模拟语音引擎失败，检查错误提示和按钮恢复
-    await ev(`window.__speechMode='throw'; 'ok'`);
+    // 原生播放失败：应显示播放器和语音合成回退
+    await ev(`window.__vocabPlayAudio=()=>Promise.reject(new Error('forced audio failure')); 'ok'`);
     await ev(`document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button')[0].click()`);
     await sleep(400);
+    const fallback = await ev(`(()=>{const b=document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button');const audio=document.querySelector('#cet4-practice-body audio');return {play:b[0].hidden,stop:b[1].hidden,fallbackVisible:!!b[2]&&!b[2].hidden,controls:audio?audio.controls:null};})()`);
+    assert(fallback.play === false && fallback.stop === true, '原生音频失败后播放按钮未恢复');
+    assert(fallback.fallbackVisible === true && fallback.controls === true, '原生音频失败后未显示回退播放器/语音合成');
+    await ev(`window.__vocabPlayAudio=window.__realPlayAudio`);
+    // 语音引擎失败，检查 TTS 回退提示与按钮恢复
+    await ev(`window.__speechMode='throw'; 'ok'`);
+    await ev(`document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button')[2].click()`);
+    await sleep(400);
     const failed = await ev(`(()=>{const b=document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button');return {play:b[0].hidden,stop:b[1].hidden,toast:document.querySelector('#toast')?.textContent||''};})()`);
-    assert(failed.play === false && failed.stop === true, '朗读失败后播放按钮未恢复');
-    assert(/朗读未能播放/.test(failed.toast), '朗读失败没有提示');
+    assert(failed.play === false && failed.stop === true, '语音合成失败后播放按钮未恢复');
+    assert(/朗读未能播放|朗读被浏览器拦截/.test(failed.toast), '语音合成失败没有提示');
     await ev(`window.__speechMode='noop'`);
   });
 

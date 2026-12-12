@@ -446,11 +446,62 @@ function bestEnglishVoice(){
   for(const name of VOICE_PRIORITY){const match=pool.find(v=>v.name===name);if(match)return match;}
   return pool.find(v=>/en[-_]GB/i.test(v.lang))||pool.find(v=>/en[-_]US/i.test(v.lang))||pool[0];
 }
+function isIOSSpeech(){
+ const ua=navigator.userAgent||"";
+ return /iP(hone|ad|od)/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+}
+function resetSpeechQueue(){
+ try{
+  // iOS Safari 在无内容播放时 cancel 可能吞掉紧接着的 speak；只在确有队列时清空。
+  if(speechSynthesis.speaking||speechSynthesis.pending) speechSynthesis.cancel();
+ }catch{/* 忽略 */}
+}
+function primeSpeech(){
+ try{
+  speechSynthesis.getVoices();
+  if(speechSynthesis.paused) speechSynthesis.resume();
+ }catch{/* 忽略 */}
+}
+let currentPlaybackAudio=null;
+function createAudioElement(src,type="audio/mp4"){
+ const audio=document.createElement("audio");
+ audio.preload="metadata";
+ audio.playsInline=true;
+ audio.setAttribute("playsinline","");
+ audio.setAttribute("webkit-playsinline","");
+ audio.setAttribute("controlsList","nodownload");
+ if(src){
+  const source=document.createElement("source");
+  source.src=src;source.type=type;
+  audio.append(source);
+ }
+ return audio;
+}
+async function playAudioElement(audio){
+ if(!audio)throw new Error("audio-missing");
+ if(currentPlaybackAudio&&currentPlaybackAudio!==audio){try{currentPlaybackAudio.pause();}catch{/* 忽略 */}}
+ currentPlaybackAudio=audio;
+ try{
+  if(audio.readyState===0)audio.load();
+  try{audio.currentTime=0;}catch{/* 忽略 */}
+  await audio.play();
+  return true;
+ }catch(error){
+  if(currentPlaybackAudio===audio)currentPlaybackAudio=null;
+  throw error;
+ }
+}
+function stopAudioElement(audio=currentPlaybackAudio){
+ const target=audio||currentPlaybackAudio;
+ if(target){try{target.pause();target.currentTime=0;}catch{/* 忽略 */}}
+ if(currentPlaybackAudio===target)currentPlaybackAudio=null;
+}
 function reportSpeechError(event){
   const code=event?.error;
   if(code==="canceled"||code==="interrupted")return;
   diagPush("speech",code||"unknown");
-  toast("朗读未能播放，请重试或在雅思单词库切换本地英语音色");
+  if(code==="not-allowed")toast("朗读被浏览器拦截：请再点一次，或用系统浏览器打开");
+  else toast("朗读未能播放，请重试或在雅思单词库切换本地英语音色");
 }
 function speak(word){
   if(!speakText(word,.92,undefined,reportSpeechError)){
@@ -478,20 +529,22 @@ let speechGen=0;
 function speakText(text,rate=.92,onend,onerror){
   if(!("speechSynthesis"in window))return false;
   const gen=++speechGen;
-  speechSynthesis.cancel();
+  resetSpeechQueue();
   try{
     const u=makeUtterance(text,rate);
     u.onend=()=>{if(gen===speechGen)onend?.();};
     u.onerror=event=>{if(gen===speechGen)onerror?.(event);};
     speechSynthesis.speak(u);
+    try{if(speechSynthesis.paused)speechSynthesis.resume();}catch{/* 忽略 */}
   }catch(error){onerror?.(error);}
   return true;
 }
 function speakLong(text,rate=.95,onprogress,onend,onerror){
   if(!("speechSynthesis"in window))return false;
   const gen=++speechGen;
-  speechSynthesis.cancel();
-  const chunks=splitSpeech(text);
+  resetSpeechQueue();
+  // iOS Safari 对“在 onend 里继续 speak”不稳定，长文改为单段朗读。
+  const chunks=isIOSSpeech()?[String(text||"").replace(/\s+/g," ").trim()].filter(Boolean):splitSpeech(text);
   if(!chunks.length){onend&&onend();return true;}
   let i=0;
   const next=()=>{
@@ -1569,6 +1622,10 @@ function init(){
   });
   window.__vocabSpeak=speak;
   window.__vocabSpeechError=reportSpeechError;
+  window.__vocabCreateAudio=createAudioElement;
+  window.__vocabPlayAudio=playAudioElement;
+  window.__vocabStopAudio=stopAudioElement;
+  document.addEventListener("pointerdown",primeSpeech,{once:true,passive:true});
   window.__aiGrade=aiGrade;
   window.__vocabSpeakLong=speakLong;
   window.__vocabStopSpeech=()=>{try{speechGen++;speechSynthesis.cancel();}catch{}};

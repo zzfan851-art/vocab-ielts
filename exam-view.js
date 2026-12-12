@@ -398,7 +398,7 @@ export async function renderExam(){
    el('real').value=pool[Math.floor(Math.random()*pool.length)].examId;
    renderExam();
   }));
-  if(row.audio){const a=document.createElement('audio');a.controls=true;a.src=objectUrl(row.audio);el('media').append(a);}else if(row.script){el('media').append(button('朗读练习材料',()=>{if(!window.speechSynthesis){status('此浏览器不支持朗读');return;}speechSynthesis.cancel();const voice=new SpeechSynthesisUtterance(row.script);voice.lang='en-GB';speechSynthesis.speak(voice);}));}
+  if(row.audio){const a=document.createElement('audio');a.controls=true;a.src=objectUrl(row.audio);el('media').append(a);}else if(row.script){el('media').append(button('朗读练习材料',()=>{if(!window.__vocabSpeakLong){status('此浏览器不支持朗读');return;}status('正在朗读练习材料…');window.__vocabSpeakLong(row.script,1,null,()=>status('朗读结束'),(e)=>{status(`朗读失败（${(e&&e.error)||'浏览器限制'}），可展开原文阅读`);window.__diag?.('speech',(e&&e.error)||'exam-failed');});}));}
   if(row.pdf){const a=document.createElement('a');a.href=objectUrl(row.pdf);a.target='_blank';a.rel='noopener';a.textContent='打开原卷 PDF';el('media').append(a);}
   el('answer').value=progress().answer;el('count').textContent=countWords(el('answer').value)+' 词';el('key').hidden=!row.key;el('key').open=false;el('key').querySelector('p').textContent=row.key||'';showNotes();renderExamProgress();if(!isReal&&skill==='speaking')await speaking(ticket);
  }catch{if(ticket===version)status('本机题库读取失败，请检查浏览器存储权限。');}

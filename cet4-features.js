@@ -310,15 +310,56 @@ function renderMcqPractice(body, item, kind) {
     const stop = node('button', 'secondary-button', '停止');
     stop.type = 'button';
     stop.hidden = true;
+    const fallback = node('button', 'text-button', '用语音合成朗读');
+    fallback.type = 'button';
+    fallback.hidden = true;
+    const note = node('p', 'cet4-practice-note', item.audio
+      ? '优先播放内置听力录音（与雅思听力使用同一套音频能力）；若当前设备无法播放，可切换语音合成。'
+      : '当前设备使用语音合成朗读听力材料；建议先听一遍再作答。');
+    let ttsMode = !item.audio;
+    const audioEl = item.audio && typeof window.__vocabCreateAudio === 'function'
+      ? window.__vocabCreateAudio(item.audio, 'audio/mp4')
+      : null;
     const reset = () => { play.hidden = false; stop.hidden = true; };
-    play.addEventListener('click', () => {
+    const showNativeFallback = error => {
+      ttsMode = false;
+      reset();
+      fallback.hidden = false;
+      if (audioEl) {
+        audioEl.hidden = false;
+        audioEl.controls = true;
+      }
+      note.textContent = '内置录音播放失败，可直接点下方播放器重试，或点「用语音合成朗读」。';
+      window.__diag?.('cet4-audio', (error && (error.message || error.name)) || 'play-failed');
+    };
+    const startTts = () => {
+      ttsMode = true;
       play.hidden = true; stop.hidden = false;
       speakText(item.script, reset);
+    };
+    play.addEventListener('click', () => {
+      play.hidden = true; stop.hidden = false;
+      if (!ttsMode && audioEl) {
+        const start = window.__vocabPlayAudio || (() => Promise.reject(new Error('audio-api-missing')));
+        start(audioEl).catch(showNativeFallback);
+      } else {
+        startTts();
+      }
     });
-    stop.addEventListener('click', () => { window.__vocabStopSpeech(); reset(); });
-    controls.append(play, stop);
-    body.append(controls);
-    body.append(node('p', 'cet4-practice-note', '听力材料使用与雅思模块相同的朗读音色（可在单词库切换音色）；建议先听一遍再作答。'));
+    stop.addEventListener('click', () => {
+      window.__vocabStopAudio?.();
+      window.__vocabStopSpeech?.();
+      reset();
+    });
+    fallback.addEventListener('click', startTts);
+    if (audioEl) {
+      audioEl.hidden = true;
+      audioEl.addEventListener('ended', reset);
+      audioEl.addEventListener('error', () => showNativeFallback(new Error('media-error')));
+      body.append(audioEl);
+    }
+    controls.append(play, stop, fallback);
+    body.append(controls, note);
   } else {
     const passage = node('article', 'cet4-passage');
     passage.textContent = item.text;

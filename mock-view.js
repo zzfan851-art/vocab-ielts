@@ -430,7 +430,33 @@ export async function renderMock(){
  if(subject==='listening')box.append(speedWrap);
 
  let index=0;parts.forEach((p,part)=>{const group=node('section');group.className='metric-card';group.append(node('h3',`${part+1}. ${p.title}`));if(p.text)group.append(node('pre',p.text));if(p.image){const img=node('img');img.src=p.image;img.alt='Task 1 chart';img.className='mock-writing-image';group.append(img);if(p.imageNote){const cap=node('small',p.imageNote);cap.className='image-note';group.append(cap);}}
- if(p.audio){const audio=node('audio');audio.src=p.audio;audio.preload='none';audio.setAttribute('playsinline','');audio.setAttribute('webkit-playsinline','');audio.playsInline=true;audio.playbackRate=listenSpeed;const play=action('播放本段录音',async()=>{if(box.querySelector('audio[data-active]'))return;play.disabled=true;audio.dataset.active='1';try{await audio.play();if(revision===ticket)save({played:[...new Set([...attempt().played,part])]});}catch{play.disabled=false;delete audio.dataset.active;play.textContent='播放失败，点击重试';}});audio.onended=()=>{delete audio.dataset.active;play.textContent='本段已播放';};if(a.played.includes(part)){play.disabled=true;play.textContent='本段已播放';}group.append(audio,play);}
+ if(p.audio){
+   const audio=window.__vocabCreateAudio?window.__vocabCreateAudio(p.audio,'audio/mp4'):node('audio');
+   if(!audio.querySelector('source')&&!audio.src)audio.src=p.audio;
+   audio.preload='metadata';audio.playsInline=true;audio.setAttribute('playsinline','');audio.setAttribute('webkit-playsinline','');audio.playbackRate=listenSpeed;audio.hidden=true;
+   const showFallback=()=>{audio.hidden=false;audio.controls=true;fallback.hidden=false;play.disabled=false;delete audio.dataset.active;play.textContent='播放失败，点击重试';};
+   const play=action('播放本段录音',async()=>{
+     if(box.querySelector('audio[data-active]'))return;
+     window.__vocabStopSpeech?.();
+     play.disabled=true;audio.dataset.active='1';
+     try{
+       const start=window.__vocabPlayAudio||((el)=>el.play());
+       await start(audio);
+       if(revision===ticket)save({played:[...new Set([...attempt().played,part])]});
+     }catch(error){window.__diag?.('mock-audio',(error&&(error.message||error.name))||'play-failed');showFallback();}
+   });
+   const fallback=action('语音合成朗读',()=>{
+     if(!window.__vocabSpeakLong){notify('此设备不支持语音合成，可点播放器直接播放录音');return;}
+     audio.hidden=false;audio.controls=true;
+     window.__vocabSpeakLong(p.script||'',listenSpeed,null,()=>{fallback.textContent='语音合成朗读';},error=>{notify('语音合成失败，可点播放器直接播放录音');window.__diag?.('speech',(error&&error.error)||'failed');});
+     fallback.textContent='朗读中…';
+   });
+   fallback.hidden=true;
+   audio.onended=()=>{delete audio.dataset.active;play.textContent='本段已播放';};
+   audio.onerror=()=>{window.__diag?.('mock-audio','media-error');showFallback();};
+   if(a.played.includes(part)){play.disabled=true;play.textContent='本段已播放';}
+   group.append(audio,play,fallback);
+ }
  p.prompts.forEach(prompt=>{const i=index++;const label=node('label',subject==='writing'?prompt:(prompt?`${i+1}. ${prompt}`:`第 ${i+1} 题（见上方题目）`));const input=node(subject==='writing'?'textarea':'input');input.value=a.answers[i]||'';label.append(input);group.append(label);const counter=node('small');if(subject==='writing'){input.rows=10;group.append(counter);counter.textContent=`${countWords(input.value)} 词`;}
  input.oninput=()=>{if(person!==owner()||ticket!==revision)return;if(Date.now()>=a.end){finish();return;}const answers=[...attempt().answers];answers[i]=input.value;save({answers});counter.textContent=`${countWords(input.value)} 词`;};});box.append(group);});
  if(subject==='speaking'){

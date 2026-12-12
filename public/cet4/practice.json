@@ -1,5 +1,5 @@
 {
-  "note": "原创 CET-4 风格练习内容（非真题，不含四级真题原文/音频）。由 Vocab IELTS 项目编写，可随项目一起分发。",
+  "note": "原创 CET-4 风格练习内容（非真题，不含四级真题原文/音频）。由 Vocab IELTS 项目编写，可随项目一起分发。 听力录音由项目脚本合成，随项目以 CC BY 4.0 分发。",
   "license": "CC BY 4.0（Vocab IELTS 原创练习内容）",
   "listening": [
     {
@@ -63,7 +63,8 @@
           "answer": 1,
           "explain": "原文：'digital materials, so you don't need to purchase anything'。"
         }
-      ]
+      ],
+      "audio": "./cet4/audio/listening-1.m4a"
     },
     {
       "id": "l2",
@@ -126,7 +127,8 @@
           "answer": 2,
           "explain": "原文：'send an email to library@campus.edu'。"
         }
-      ]
+      ],
+      "audio": "./cet4/audio/listening-2.m4a"
     }
   ],
   "reading": [
