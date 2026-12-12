@@ -1178,15 +1178,18 @@ async function setupReleaseNotes(){
  if(!note)return;
  let seen="";try{seen=localStorage.getItem(RELEASE_SEEN_KEY)||"";}catch{}
  if(seen===note.version)return;
- const banner=$("#whats-new-banner");
- if(!banner)return;
- const title=$("#whats-new-title"),summary=$("#whats-new-summary");
- if(title)title.textContent=`v${note.version} · ${note.title||"本次更新"}`;
- if(summary)summary.textContent=note.summary||"";
- banner.classList.remove("hidden");
- const open=()=>{renderReleaseModal();const modal=$("#whats-new-modal");modal?.classList.add("open");modal?.setAttribute("aria-hidden","false");markReleaseSeen(note.version);banner.classList.add("hidden");};
- $("#whats-new-open")?.addEventListener("click",open);
- $("#whats-new-dismiss")?.addEventListener("click",()=>{markReleaseSeen(note.version);banner.classList.add("hidden");});
+ const banners=[...document.querySelectorAll(".whats-new-banner")];
+ if(!banners.length)return;
+ for(const banner of banners){
+  const title=banner.querySelector(".whats-new-title"),summary=banner.querySelector(".whats-new-summary");
+  if(title)title.textContent=`v${note.version} · ${note.title||"本次更新"}`;
+  if(summary)summary.textContent=note.summary||"";
+  banner.classList.remove("hidden");
+ }
+ const hideAll=()=>{for(const banner of document.querySelectorAll(".whats-new-banner"))banner.classList.add("hidden");};
+ const open=()=>{renderReleaseModal();const modal=$("#whats-new-modal");modal?.classList.add("open");modal?.setAttribute("aria-hidden","false");markReleaseSeen(note.version);hideAll();};
+ document.querySelectorAll(".whats-new-open").forEach(btn=>btn.addEventListener("click",open));
+ document.querySelectorAll(".whats-new-dismiss").forEach(btn=>btn.addEventListener("click",()=>{markReleaseSeen(note.version);hideAll();}));
  $("#whats-new-close")?.addEventListener("click",()=>{const modal=$("#whats-new-modal");modal?.classList.remove("open");modal?.setAttribute("aria-hidden","true");});
  $("#whats-new-modal")?.addEventListener("click",e=>{if(e.target.id==="whats-new-modal"){e.currentTarget.classList.remove("open");e.currentTarget.setAttribute("aria-hidden","true");}});
 }
