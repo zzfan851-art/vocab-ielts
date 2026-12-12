@@ -256,6 +256,7 @@ function setViewNow(view){
   $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
   const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",practice:"真题练习","practice-hub":"练习",mock:"单科模考",archive:"过往真题",partners:"学习伙伴",cet4:"四级首页","cet4-vocab":"四级词汇","cet4-practice":"四级练习","cet4-review":"冲刺复盘","cet4-stats":"四级统计"};$("#crumb-current").textContent=names[view];
   renderCurrentView(); window.scrollTo(0,0);
+  setTimeout(applyPendingAutoUpdate,50);
 }
 const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,practice:renderExam,"practice-hub":renderPracticeHub,mock:renderMock,archive:renderArchive,partners:renderPartners,cet4:renderCet4,"cet4-vocab":renderCet4Vocab,"cet4-practice":renderCet4Practice,"cet4-review":renderCet4Review,"cet4-stats":renderCet4Stats};
 function renderCurrentView(){
@@ -1541,28 +1542,49 @@ async function setupReleaseNotes(){
  $("#whats-new-close")?.addEventListener("click",()=>{const modal=$("#whats-new-modal");modal?.classList.remove("open");modal?.setAttribute("aria-hidden","true");});
  $("#whats-new-modal")?.addEventListener("click",e=>{if(e.target.id==="whats-new-modal"){e.currentTarget.classList.remove("open");e.currentTarget.setAttribute("aria-hidden","true");}});
 }
-function setupUpdateBanner(registration){
- const banner=$("#update-banner");
- if(!banner||!registration)return;
- const show=()=>banner.classList.remove("hidden");
- if(registration.waiting&&navigator.serviceWorker.controller)show();
- registration.addEventListener("updatefound",()=>{
-  const worker=registration.installing;
-  if(!worker)return;
-  worker.addEventListener("statechange",()=>{
-   if(worker.state==="installed"&&navigator.serviceWorker.controller)show();
-  });
- });
- $("#apply-update")?.addEventListener("click",()=>{
-  const waiting=registration.waiting;
-  if(waiting&&waiting.postMessage)waiting.postMessage({type:"SKIP_WAITING"});
-  else location.reload();
- });
- let reloading=false;
- navigator.serviceWorker?.addEventListener("controllerchange",()=>{
-  if(reloading)return;reloading=true;location.reload();
- });
+let autoUpdatePending=false, autoUpdateReloading=false;
+function autoUpdateBusy(){
+ return !!document.querySelector(".modal-backdrop.open")||!!document.querySelector("#service-gate.open")||currentView==="practice"||currentView==="mock";
 }
+function applyPendingAutoUpdate(){
+ if(!autoUpdatePending||autoUpdateReloading)return;
+ if(document.visibilityState==="hidden"||autoUpdateBusy())return;
+ autoUpdateReloading=true;
+ location.reload();
+}
+function requestAutoUpdateReload(){
+ autoUpdatePending=true;
+ setTimeout(applyPendingAutoUpdate,400);
+}
+function setupUpdateBanner(registration){
+ if(!registration)return;
+ let hadController=!!navigator.serviceWorker.controller;
+ const activate=worker=>{
+  if(!worker)return;
+  if(worker.state==="installed"){
+   try{worker.postMessage({type:"SKIP_WAITING"});}catch{/* 忽略 */}
+   return;
+  }
+  worker.addEventListener("statechange",()=>{
+   if(worker.state==="installed"&&navigator.serviceWorker.controller){
+    try{worker.postMessage({type:"SKIP_WAITING"});}catch{/* 忽略 */}
+   }
+  });
+ };
+ if(registration.waiting&&navigator.serviceWorker.controller)activate(registration.waiting);
+ registration.addEventListener("updatefound",()=>activate(registration.installing));
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{
+  if(!hadController){hadController=true;return;}
+  requestAutoUpdateReload();
+ });
+ const check=()=>{if(navigator.onLine)registration.update().catch(()=>{});};
+ if(document.readyState==="complete")setTimeout(check,800);else window.addEventListener("load",check,{once:true});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden){check();setTimeout(applyPendingAutoUpdate,500);}});
+ window.addEventListener("focus",check);
+ setInterval(check,10*60*1000);
+ document.addEventListener("click",()=>setTimeout(applyPendingAutoUpdate,350),{passive:true});
+}
+
 async function aiGrade(payload){
  if(!supabaseClient||!currentUser)throw Error("请先登录后再使用 AI 批改");
  const {data,error}=await supabaseClient.functions.invoke("ai-grade",{body:payload});
