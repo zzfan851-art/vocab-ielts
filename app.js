@@ -2,7 +2,7 @@ import {setupExams, setupArchive, renderExam, renderArchive, leaveExam, refreshE
 import {renderMock, stopMock, openMockSubject} from "./mock-view.js";
 import {setupPartners, refreshPartners, renderPartners, refreshPresenceMode} from "./partners.js";
 import {renderCet4Vocab, updateCet4HomeMeta} from "./cet4-lib.js";
-import {setupCet4, renderCet4Practice, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
+import {setupCet4, renderCet4Practice, leaveCet4Practice, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
 import {analyzeWriting, analyzeSpeaking} from "./grading.js";
 import {clearStore} from "./exam-library.js";
@@ -188,6 +188,7 @@ function setView(view){
 function setViewNow(view){
   if(currentView==="practice"&&view!=="practice")leaveExam();
   if(currentView==="mock"&&view!=="mock")stopMock();
+  if(currentView==="cet4-practice"&&view!=="cet4-practice")leaveCet4Practice();
   if(view==="partners"&&!supabaseClient&&hasCloudConfig())startCloud().then(()=>refreshPartners()).catch(()=>{});
   if(!wordPacksLoaded && (view==="library" || view==="review")) ensureWordPacks().then(()=>{ if(currentView===view) renderCurrentView(); });
   currentView=view;$$(".view").forEach(el=>el.classList.toggle("active",el.id===`view-${view}`));

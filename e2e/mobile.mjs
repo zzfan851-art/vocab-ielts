@@ -40,8 +40,18 @@ function startServer() {
         const s = await stat(file);
         if (s.isDirectory()) throw Error('dir');
         const data = await readFile(file);
-        res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
-        res.end(data);
+        const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' };
+        const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+        if (range) {
+          const start = Number(range[1]);
+          const end = range[2] ? Math.min(Number(range[2]), data.length - 1) : data.length - 1;
+          if (start > end) { res.writeHead(416, { 'Content-Range': 'bytes */' + data.length }); res.end(); return; }
+          res.writeHead(206, { ...headers, 'Content-Range': 'bytes ' + start + '-' + end + '/' + data.length, 'Content-Length': end - start + 1 });
+          res.end(data.subarray(start, end + 1));
+          return;
+        }
+        res.writeHead(200, { ...headers, 'Content-Length': data.length });
+        res.end(req.method === 'HEAD' ? undefined : data);
       } catch { res.writeHead(404); res.end('not found'); }
     });
     server.listen(PORT, '127.0.0.1', () => resolve(server));
@@ -97,7 +107,7 @@ async function runDevice(device, tab) {
   });
   const send = (method, params = {}) => new Promise((resolve, reject) => { const i = ++id; pending.set(i, { resolve, reject }); ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async expr => {
-    const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+    const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true, userGesture: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
     return r.result.value;
   };
@@ -182,35 +192,29 @@ async function runDevice(device, tab) {
     await ev(`document.querySelector('[data-cet4-tab=listening]').click()`);
     await waitFor(`document.querySelectorAll('#cet4-practice-body .cet4-pack-card').length >= 1`, 10000, '四级听力包');
     await ev(`document.querySelector('#cet4-practice-body .cet4-pack-card .primary-button').click()`);
-    await waitFor(`document.querySelector('#cet4-practice-body .cet4-listen-controls .primary-button') && !document.querySelector('#cet4-practice-body .cet4-listen-controls .primary-button').hidden`, 8000, '听力播放按钮');
-    // 内置录音是否存在且可加载
-    const audioInfo = await ev(`(async()=>{const audio=document.querySelector('#cet4-practice-body audio');const src=audio?.querySelector('source')?.src||audio?.src||'';let status=0;try{status=(await fetch(src,{method:'HEAD'})).status;}catch{}return {hasAudio:!!audio,status,src:src.split('/').slice(-2).join('/'),canPlay:audio?audio.canPlayType('audio/mp4'):''};})()`);
+    await waitFor(`document.querySelector('#cet4-practice-body .listen-audio audio')`, 8000, '四级听力播放器');
+    const audioInfo = await ev(`(async()=>{const audio=document.querySelector('#cet4-practice-body .listen-audio audio');const src=audio?.querySelector('source')?.src||audio?.src||'';let status=0;try{status=(await fetch(src,{method:'HEAD'})).status;}catch{}return {hasAudio:!!audio,status,src:src.split('/').slice(-2).join('/'),canPlay:audio?audio.canPlayType('audio/mp4'):''};})()`);
     assert(audioInfo.hasAudio, '四级听力缺少内置音频元素');
     assert(audioInfo.status === 200, '四级听力音频文件无法加载：HTTP ' + audioInfo.status);
-    // 用可控 play 验证原生播放按钮状态（headless 环境可能无音频输出）
-    await ev(`window.__realPlayAudio=window.__vocabPlayAudio; window.__vocabPlayAudio=()=>Promise.resolve(true); 'ok'`);
-    await ev(`document.querySelector('#cet4-practice-body .cet4-listen-controls .primary-button').click()`);
+    // 原生播放器实际播放（headless 允许播放）
+    const nativePlay = await ev(`(async()=>{const audio=document.querySelector('#cet4-practice-body .listen-audio audio');try{await window.__vocabPlayAudio(audio);await new Promise(r=>setTimeout(r,700));const ok=!audio.paused;window.__vocabStopAudio(audio);return {ok,paused:audio.paused,time:audio.currentTime};}catch(e){return {ok:false,error:e.name};}})()`);
+    assert(nativePlay.ok, '四级听力原生播放失败：' + (nativePlay.error || 'unknown'));
+    // 备用语音合成入口
+    const beforeTts = await ev(`window.__speakCalls`);
+    await ev(`[...document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button')].find(b=>/朗读原文/.test(b.textContent)).click()`);
     await sleep(300);
-    const playing = await ev(`(()=>{const b=document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button');return {play:b[0].hidden,stop:b[1].hidden};})()`);
-    assert(playing.play === true && playing.stop === false, '听力播放后按钮状态未切换');
-    await ev(`document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button')[1].click()`);
+    assert(await ev(`window.__speakCalls`) > beforeTts, '四级听力语音合成备用入口未触发');
+    const stopState = await ev(`(()=>{const b=[...document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button')];return {stopHidden:b.find(x=>/停止/.test(x.textContent))?.hidden};})()`);
+    assert(stopState.stopHidden === false, '四级听力语音合成停止按钮未出现');
+    await ev(`[...document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button')].find(b=>/停止/.test(b.textContent)).click()`);
     await sleep(200);
-    const stopped = await ev(`(()=>{const b=document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button');return {play:b[0].hidden,stop:b[1].hidden};})()`);
-    assert(stopped.play === false && stopped.stop === true, '停止后播放按钮未恢复');
-    // 原生播放失败：应显示播放器和语音合成回退
-    await ev(`window.__vocabPlayAudio=()=>Promise.reject(new Error('forced audio failure')); 'ok'`);
-    await ev(`document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button')[0].click()`);
-    await sleep(400);
-    const fallback = await ev(`(()=>{const b=document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button');const audio=document.querySelector('#cet4-practice-body audio');return {play:b[0].hidden,stop:b[1].hidden,fallbackVisible:!!b[2]&&!b[2].hidden,controls:audio?audio.controls:null};})()`);
-    assert(fallback.play === false && fallback.stop === true, '原生音频失败后播放按钮未恢复');
-    assert(fallback.fallbackVisible === true && fallback.controls === true, '原生音频失败后未显示回退播放器/语音合成');
-    await ev(`window.__vocabPlayAudio=window.__realPlayAudio`);
-    // 语音引擎失败，检查 TTS 回退提示与按钮恢复
+    assert(await ev(`[...document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button')].find(b=>/停止/.test(b.textContent)).hidden`) === true, '停止后按钮未恢复');
+    // 语音引擎失败，检查备用入口提示与恢复
     await ev(`window.__speechMode='throw'; 'ok'`);
-    await ev(`document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button')[2].click()`);
+    await ev(`[...document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button')].find(b=>/朗读原文/.test(b.textContent)).click()`);
     await sleep(400);
-    const failed = await ev(`(()=>{const b=document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button');return {play:b[0].hidden,stop:b[1].hidden,toast:document.querySelector('#toast')?.textContent||''};})()`);
-    assert(failed.play === false && failed.stop === true, '语音合成失败后播放按钮未恢复');
+    const failed = await ev(`(()=>{const b=[...document.querySelectorAll('#cet4-practice-body .cet4-listen-controls button')];return {stopHidden:b.find(x=>/停止/.test(x.textContent))?.hidden,toast:document.querySelector('#toast')?.textContent||''};})()`);
+    assert(failed.stopHidden === true, '语音合成失败后停止按钮未恢复');
     assert(/朗读未能播放|朗读被浏览器拦截/.test(failed.toast), '语音合成失败没有提示');
     await ev(`window.__speechMode='noop'`);
   });

@@ -46,7 +46,7 @@ test("offline launch uses a complete cached shell with the matching CSS and JS",
  const home=await app.dispatch("fetch",nav());
  assert.match(await home.text(),/vocab-ielts-app/);
  for(const [path,destination] of [["assets/app.css","style"],["assets/app.js","script"]]){
-  const response=await app.dispatch("fetch",{url:scope+path,method:"GET",destination});
+  const response=await app.dispatch("fetch",{url:scope+path,method:"GET",destination,headers:new Headers()});
   assert.equal(response.status,200);
  }
 });
@@ -61,4 +61,9 @@ test("missing CSS cannot install a new cache; a live error never overwrites cach
  assert.equal(app.dispatch("fetch",nav(scope+"?eo_token=fake")),undefined);
  app.setOffline();
  assert.match(await (await app.dispatch("fetch",nav())).text(),/vocab-ielts-app/);
+});
+test("audio range requests bypass the service worker cache",async()=>{
+ const app=boot();await app.dispatch("install");await app.dispatch("activate");
+ const request={url:scope+"mock/listening-1.m4a",method:"GET",headers:new Headers({range:"bytes=0-"}),destination:"audio",mode:"no-cors"};
+ assert.equal(app.dispatch("fetch",request),undefined);
 });

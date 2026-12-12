@@ -1,3 +1,4 @@
+import { createListenAudio, listenRate, listenRateSelect } from './listening-audio.js';
 import {setupMock,renderMock,stopMock} from './mock-view.js';
 import {skills,examples,sources,validatePack,countWords,getRow,storeRows,listRealExams,realExamLabel} from './exam-library.js';
 import {analyzeWriting} from './grading.js';
@@ -224,41 +225,6 @@ function splitTranscript(text){
   }
   return raw.length?raw:[t];
 }
-const LISTEN_RATE_KEY="vocab-ielts-listen-rate";
-const LISTEN_RATES=[0.5,0.6,0.75,0.9,1,1.25,1.5,1.75,2];
-function listenRate(){
-  let v=0.9;
-  try{v=Number(localStorage.getItem(LISTEN_RATE_KEY))||0.9;}catch{}
-  return LISTEN_RATES.includes(v)?v:0.9;
-}
-function listenRateSelect(onchange){
-  const wrap=document.createElement("label");wrap.className="listen-speed";wrap.append(document.createTextNode("语速 "));
-  const select=document.createElement("select");select.id="ex-rate";
-  for(const r of LISTEN_RATES)select.add(new Option(r+"×",String(r)));
-  select.value=String(listenRate());
-  select.onchange=()=>{try{localStorage.setItem(LISTEN_RATE_KEY,select.value);}catch{};onchange&&onchange(Number(select.value));};
-  wrap.append(select);
-  return wrap;
-}
-function createListenAudio(url,rate){
-  const wrap=document.createElement("div");wrap.className="listen-audio";
-  const label=document.createElement("div");label.className="listen-original";label.textContent="原声录音";
-  const audio=document.createElement("audio");
-  audio.controls=true;audio.preload="metadata";audio.playsInline=true;
-  audio.setAttribute("playsinline","");audio.setAttribute("webkit-playsinline","");
-  audio.setAttribute("controlsList","nodownload");
-  const source=document.createElement("source");source.src=url;source.type="audio/mpeg";
-  audio.append(source);audio.playbackRate=rate;
-  const meta=document.createElement("div");meta.className="listen-meta";
-  const ops=document.createElement("div");ops.className="listen-ops";
-  const retry=button("重新加载音频",()=>{status("正在重新加载原声录音…");meta.textContent="加载中…";try{audio.load();}catch{}});
-  const open=document.createElement("a");open.href=url;open.target="_blank";open.rel="noopener";open.className="text-button";open.textContent="在浏览器打开音频";
-  ops.append(retry,open);
-  audio.onloadedmetadata=()=>{if(Number.isFinite(audio.duration))meta.textContent=`时长约 ${Math.round(audio.duration/60)} 分钟 · 可调语速`;};
-  audio.onerror=()=>{window.__diag?.('audio',row.audioUrl||'');meta.textContent="原声音频加载失败（网络受限或浏览器限制）：可用下方「朗读原文」或点「在浏览器打开音频」";};
-  wrap.append(label,audio,meta,ops);
-  return {wrap,audio};
-}
 function renderListening(row){
   const box=el('tts');box.hidden=false;box.replaceChildren();
   const segs=splitTranscript(row.transcript);
@@ -266,7 +232,7 @@ function renderListening(row){
   const isWeChat=/MicroMessenger/i.test(navigator.userAgent);
   let audio=null;
   if(row.audioUrl){
-    const created=createListenAudio(row.audioUrl,rate());
+    const created=createListenAudio(row.audioUrl,{status});
     audio=created.audio;
     box.append(created.wrap);
     if("mediaSession" in navigator&&typeof MediaMetadata==="function"){

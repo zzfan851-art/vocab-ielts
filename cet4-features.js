@@ -1,6 +1,7 @@
 // CET-4 功能：词汇学习/复习、原创听力/阅读/写作/翻译练习、统计
 import { loadCet4Library } from './cet4-lib.js';
 import { analyzeWriting } from './grading.js';
+import { createListenAudio, listenRate, listenRateSelect } from './listening-audio.js';
 
 const GOAL = 20;
 let deps = {};
@@ -163,12 +164,12 @@ function renderStudyCard() {
   body.append(hint);
 }
 
-function speakText(text, onDone) {
+function speakText(text, onDone, rate = 0.92) {
   const onError = error => {
     onDone?.();
     window.__vocabSpeechError(error);
   };
-  if (!window.__vocabSpeakLong(text, 0.92, null, onDone, onError)) {
+  if (!window.__vocabSpeakLong(text, rate, null, onDone, onError)) {
     onError({ error: 'synthesis-unavailable' });
   }
 }
@@ -257,10 +258,17 @@ function statMini(label, value, note) {
 }
 
 /* ---------------- 四级练习 ---------------- */
+export function leaveCet4Practice() {
+  const body = $('#cet4-practice-body');
+  body?.querySelector('audio')?.pause();
+  body?.querySelector('.cet4-listen-stop:not([hidden])')?.click();
+}
+
 export async function renderCet4Practice() {
   const body = $('#cet4-practice-body');
   if (!body) return;
   document.querySelectorAll('[data-cet4-tab]').forEach(b => b.classList.toggle('active', b.dataset.cet4Tab === practiceTab));
+  leaveCet4Practice();
   body.replaceChildren(node('p', 'partner-loading', '正在加载四级练习…'));
   let pack;
   try { pack = await loadPracticePacks(); } catch (err) {
@@ -274,7 +282,7 @@ export async function renderCet4Practice() {
     if (item) return renderMcqPractice(body, item, practiceTab);
   }
   body.replaceChildren();
-  const intro = node('p', 'cet4-practice-note', '以下为原创 CET-4 风格练习，不是历年真题；听力由浏览器语音合成朗读。');
+  const intro = node('p', 'cet4-practice-note', '以下为原创 CET-4 风格练习，不是历年真题；听力练习附带配套录音。');
   body.append(intro);
   const grid = node('div', 'cet4-pack-grid');
   const done = state().practice || {};
@@ -305,61 +313,28 @@ function renderMcqPractice(body, item, kind) {
   body.append(node('h2', 'cet4-pack-title', item.title));
   if (kind === 'listening') {
     const controls = node('div', 'cet4-listen-controls');
-    const play = node('button', 'primary-button', '播放听力材料');
-    play.type = 'button';
-    const stop = node('button', 'secondary-button', '停止');
-    stop.type = 'button';
+    const fallback = node('button', 'text-button', '朗读原文（备用）');
+    const stop = node('button', 'secondary-button cet4-listen-stop', '停止朗读');
+    const reset = () => { fallback.disabled = false; stop.hidden = true; };
+    fallback.type = stop.type = 'button';
     stop.hidden = true;
-    const fallback = node('button', 'text-button', '用语音合成朗读');
-    fallback.type = 'button';
-    fallback.hidden = true;
-    const note = node('p', 'cet4-practice-note', item.audio
-      ? '优先播放内置听力录音（与雅思听力使用同一套音频能力）；若当前设备无法播放，可切换语音合成。'
-      : '当前设备使用语音合成朗读听力材料；建议先听一遍再作答。');
-    let ttsMode = !item.audio;
-    const audioEl = item.audio && typeof window.__vocabCreateAudio === 'function'
-      ? window.__vocabCreateAudio(item.audio, 'audio/mp4')
-      : null;
-    const reset = () => { play.hidden = false; stop.hidden = true; };
-    const showNativeFallback = error => {
-      ttsMode = false;
-      reset();
-      fallback.hidden = false;
-      if (audioEl) {
-        audioEl.hidden = false;
-        audioEl.controls = true;
-      }
-      note.textContent = '内置录音播放失败，可直接点下方播放器重试，或点「用语音合成朗读」。';
-      window.__diag?.('cet4-audio', (error && (error.message || error.name)) || 'play-failed');
-    };
-    const startTts = () => {
-      ttsMode = true;
-      play.hidden = true; stop.hidden = false;
-      speakText(item.script, reset);
-    };
-    play.addEventListener('click', () => {
-      play.hidden = true; stop.hidden = false;
-      if (!ttsMode && audioEl) {
-        const start = window.__vocabPlayAudio || (() => Promise.reject(new Error('audio-api-missing')));
-        start(audioEl).catch(showNativeFallback);
-      } else {
-        startTts();
-      }
-    });
-    stop.addEventListener('click', () => {
-      window.__vocabStopAudio?.();
-      window.__vocabStopSpeech?.();
-      reset();
-    });
-    fallback.addEventListener('click', startTts);
-    if (audioEl) {
-      audioEl.hidden = true;
-      audioEl.addEventListener('ended', reset);
-      audioEl.addEventListener('error', () => showNativeFallback(new Error('media-error')));
-      body.append(audioEl);
+    let audio;
+    if (item.audio) {
+      const player = createListenAudio(item.audio, { type: 'audio/mp4', title: '四级练习录音' });
+      audio = player.audio;
+      audio.addEventListener('play', () => { if (!stop.hidden) stop.click(); });
+      body.append(player.wrap);
     }
-    controls.append(play, stop, fallback);
-    body.append(controls, note);
+    controls.append(listenRateSelect(rate => { if (audio) audio.playbackRate = rate; }));
+    fallback.addEventListener('click', () => {
+      audio?.pause();
+      fallback.disabled = true;
+      stop.hidden = false;
+      speakText(item.script, reset, listenRate());
+    });
+    stop.addEventListener('click', () => { window.__vocabStopSpeech?.(); reset(); });
+    controls.append(fallback, stop);
+    body.append(controls);
   } else {
     const passage = node('article', 'cet4-passage');
     passage.textContent = item.text;
