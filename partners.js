@@ -41,6 +41,12 @@ export function setupPartners(options) {
   renderPartners();
 }
 
+export function openPartnerInbox() {
+  tab = 'messages';
+  document.querySelectorAll('[data-partner-tab]').forEach(btn => btn.classList.toggle('active', btn.dataset.partnerTab === 'messages'));
+  if (document.getElementById('view-partners')?.classList.contains('active')) renderPartners();
+}
+
 export function refreshPresenceMode() {
   if (!presenceChannel) return;
   try {

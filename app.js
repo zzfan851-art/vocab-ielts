@@ -1,7 +1,7 @@
 import { setupPushSettings } from "./notification-settings.js";
 import {setupExams, setupArchive, renderExam, renderArchive, leaveExam, refreshExamArchive} from "./exam-view.js";
 import {renderMock, stopMock, openMockSubject} from "./mock-view.js";
-import {setupPartners, refreshPartners, renderPartners, refreshPresenceMode} from "./partners.js";
+import {setupPartners, refreshPartners, renderPartners, refreshPresenceMode, openPartnerInbox} from "./partners.js";
 import {renderCet4Vocab, updateCet4HomeMeta} from "./cet4-lib.js";
 import {setupCet4, renderCet4Practice, leaveCet4Practice, renderCet4Review, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
@@ -231,6 +231,17 @@ function renderPracticeHub(){
  const btn=document.createElement("button");btn.type="button";btn.className="primary-button";btn.textContent="继续模考 →";
  btn.addEventListener("click",()=>{setView("mock");setTimeout(()=>openMockSubject(unfinished.subject),0);});
  card.append(copy,btn);resume.append(card);
+}
+function applyDeepLink(attempt=0){
+ const params=new URLSearchParams(location.search);
+ const view=params.get("view");
+ if(!view||!renderers[view])return;
+ if(attempt<20&&(document.querySelector(".modal-backdrop.open")||document.querySelector("#service-gate.open"))){
+  setTimeout(()=>applyDeepLink(attempt+1),500);return;
+ }
+ setView(view);
+ if(view==="partners"&&params.get("tab")==="messages")openPartnerInbox();
+ try{const clean=new URL(location.href);clean.searchParams.delete("view");clean.searchParams.delete("tab");history.replaceState(null,"",clean.pathname+clean.search+clean.hash);}catch{}
 }
 function setView(view){
   setViewNow(view);
@@ -1408,7 +1419,7 @@ function showPushPrompt(){
  const modal=$("#push-permission-modal"),status=$("#push-permission-status"),btn=$("#push-permission-enable");
  const supported=pushSettings.isSupported?.()!==false;
  if(status)status.textContent=supported
-  ?"开启后，每日复习和好友消息可以通过系统通知提醒你。"
+  ?"开启后，好友消息和每日复习都可以通过系统通知提醒你。"
   :"当前浏览器不支持系统推送：iPhone / iPad 请先添加到主屏幕，再从图标打开。";
  if(btn)btn.textContent=supported?"开启手机推送":"知道了";
  modal?.classList.add("open");
@@ -1450,7 +1461,7 @@ function setupPushPrompt(){
   btn.disabled=true;if(status)status.textContent="正在开启手机推送…";
   try{
    await pushSettings.enable();
-   if(status)status.textContent="手机推送已开启，每天按提醒时间发送。";
+   if(status)status.textContent="手机推送已开启，每日提醒和好友消息都会推送。";
    toast("手机推送已开启");
    setTimeout(closePushPrompt,700);
   }catch(error){
@@ -1801,6 +1812,7 @@ function init(){
   renderCurrentView();
   if(dataLoadCorrupt)setTimeout(()=>toast("本地学习记录读取失败，原始数据已备份，可联系开发者恢复"),1200);
   setupReleaseNotes();
+  setTimeout(()=>applyDeepLink(0),900);
   setTimeout(()=>schedulePushPrompt(1200),1600);
   if(!hasCloudConfig())refreshAccountUI();
   else{

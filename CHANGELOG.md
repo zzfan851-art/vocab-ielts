@@ -1,3 +1,9 @@
+# Vocab IELTS · 0.41.0
+
+- 交友消息系统推送：新消息触发通知、显示发送者与预览、点击进入学习伙伴消息；推送文案与 SW 深链更新
+
+---
+
 # Vocab IELTS · 0.40.0
 
 - 兼容性修复：randomUUID/Object.hasOwn/AbortSignal.timeout/dialog/通知权限旧 API；0.8.0 起旧数据归一化与损坏数据备份；新增兼容层测试

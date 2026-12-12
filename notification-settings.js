@@ -102,7 +102,7 @@ export function setupPushSettings({ getClient, getUser, getConfig, getTime }) {
       }
       status.textContent = '正在开启手机推送…';
       await enable();
-      status.textContent = '手机推送已开启。每天按此设备的提醒时间发送。';
+      status.textContent = '手机推送已开启。每日提醒和好友消息会按此设备发送。';
     } catch (error) {
       status.textContent = (error instanceof Error && error.message) || '无法更新通知设置，请稍后重试';
     } finally {

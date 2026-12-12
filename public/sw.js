@@ -1,7 +1,7 @@
 /* Only cache a complete app shell. Never save an EdgeOne error/preview page as the offline homepage. */
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = "vocab-ielts-scope:" + SCOPE.pathname + ":";
-const CACHE = PREFIX + "v0.40.0-app";
+const CACHE = PREFIX + "v0.41.0-app";
 const SHELL = new URL("./index.html", self.location.href).href;
 const STATIC = ["./manifest.webmanifest","./icon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./icons/apple-touch-icon.png"];
 const scope = SCOPE;
@@ -82,19 +82,36 @@ self.addEventListener("fetch", event => {
 });
 
 self.addEventListener("push",event=>{
-  event.waitUntil(self.registration.showNotification("Vocab IELTS",{
-    body:"到每日复习时间了，打开应用开始学习。",
-    icon:new URL("./icons/icon-192.png",scope).href,
-    tag:"vocab-daily-review"
-  }));
+  event.waitUntil((async()=>{
+    let payload={};
+    try{payload=event.data?event.data.json():{};}catch{/* 非 JSON 推送保持默认文案 */}
+    const base=scope.href;
+    const title=typeof payload.title==="string"&&payload.title?payload.title:"Vocab IELTS";
+    const body=typeof payload.body==="string"&&payload.body?payload.body:"到每日复习时间了，打开应用开始学习。";
+    let target=base;
+    try{target=new URL(typeof payload.url==="string"?payload.url:"./",base).href;}catch{target=base;}
+    await self.registration.showNotification(title,{
+      body,
+      icon:new URL("./icons/icon-192.png",base).href,
+      badge:new URL("./icons/icon-192.png",base).href,
+      tag:typeof payload.tag==="string"&&payload.tag?payload.tag:"vocab-daily-review",
+      data:{url:target}
+    });
+  })());
 });
 self.addEventListener("notificationclick",event=>{
-  if(event.notification.tag!=="vocab-daily-review")return;
   event.notification.close();
+  const target=(event.notification.data&&event.notification.data.url)||scope.href;
   event.waitUntil((async()=>{
     const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
-    const home=windows.find(client=>client.url===scope.href);
-    if(home)await home.focus();
-    else await self.clients.openWindow(scope.href);
+    const same=windows.find(client=>client.url===target);
+    if(same){await same.focus();return;}
+    const home=windows.find(client=>client.url.startsWith(scope.href));
+    if(home){
+      await home.focus();
+      try{if(typeof home.navigate==="function")await home.navigate(target);}catch{/* 部分浏览器不支持 navigate */}
+      return;
+    }
+    await self.clients.openWindow(target);
   })());
 });
