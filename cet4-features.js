@@ -444,6 +444,16 @@ function renderMcqPractice(body, item, kind) {
     const s = state();
     s.practice ??= {};
     s.practice[item.id] = { score, total: item.questions.length, at: Date.now(), kind };
+    s.mistakes = Array.isArray(s.mistakes) ? s.mistakes : [];
+    item.questions.forEach((q, qi) => {
+      const id = `${item.id}:${qi}`;
+      if (answers[qi] === q.answer) {
+        s.mistakes = s.mistakes.filter(m => m.id !== id);
+        return;
+      }
+      const entry = { id, packId: item.id, packTitle: item.title, kind, q: q.q, options: q.options, answer: q.answer, picked: answers[qi], explain: q.explain || '', at: Date.now() };
+      s.mistakes = [entry, ...s.mistakes.filter(m => m.id !== id)].slice(0, 200);
+    });
     save(); updateCet4Home();
     resultBox.replaceChildren();
     resultBox.append(node('h3', undefined, `本次得分：${score} / ${item.questions.length}`));
@@ -612,6 +622,167 @@ function openTranslation(body, item) {
     output.append(node('p', undefined, item.reference));
     deps.toast?.('翻译已保存');
   });
+}
+
+/* ---------------- 冲刺复盘 ---------------- */
+const PLAN_TEMPLATE = [
+  { id: 'day1', title: '词汇：完成 20 个四级词的三模式学习' },
+  { id: 'day2', title: '听力：完成 1 组完整录音练习并核对原文' },
+  { id: 'day3', title: '阅读：完成 1 篇仔细阅读，整理错题原因' },
+  { id: 'day4', title: '写作：完成 1 篇写作并使用本地分析' },
+  { id: 'day5', title: '翻译：完成 1 篇汉译英并对照参考译文' },
+  { id: 'day6', title: '错题：复盘错题本，重做至少 1 组错题' },
+  { id: 'day7', title: '综合：听力 + 阅读各 1 组，睡前过一遍高频词' }
+];
+function ensurePlan() {
+  const s = state();
+  if (!Array.isArray(s.plan) || !s.plan.length) {
+    s.plan = PLAN_TEMPLATE.map(item => ({ ...item, done: false }));
+    save();
+  }
+  return s.plan;
+}
+function reviewStats() {
+  const s = state();
+  const practice = Object.entries(s.practice || {});
+  const listening = practice.filter(([, r]) => r?.kind === 'listening');
+  const reading = practice.filter(([, r]) => r?.kind === 'reading');
+  const rate = list => list.length ? Math.round(list.reduce((sum, [, r]) => sum + (Number(r.score) || 0) / Math.max(1, Number(r.total) || 1), 0) / list.length * 100) : null;
+  return {
+    listening: rate(listening), reading: rate(reading),
+    listeningCount: listening.length, readingCount: reading.length,
+    writing: Object.keys(s.writing || {}).length,
+    translation: Object.keys(s.translation || {}).length,
+    mistakes: Array.isArray(s.mistakes) ? s.mistakes : [],
+    words: Object.values(s.words || {}).filter(w => w?.seen > 0).length,
+    mastered: Object.values(s.words || {}).filter(w => w?.status === 'mastered').length
+  };
+}
+function reviewAdvice(stats) {
+  const tips = [];
+  if (stats.mistakes.length) tips.push(`错题本还有 ${stats.mistakes.length} 道待复盘，优先看解析后重做。`);
+  if (stats.listening !== null && stats.listening < 70) tips.push('听力正确率低于 70%，建议每天 1 组完整录音，先听再做。');
+  else if (stats.listening === null) tips.push('还没有听力练习记录，先完成一组校园对话热身。');
+  if (stats.reading !== null && stats.reading < 70) tips.push('阅读正确率低于 70%，放慢速度，先定位原文再选答案。');
+  else if (stats.reading === null) tips.push('还没有阅读练习记录，先完成 1 篇仔细阅读。');
+  if (stats.writing < 1) tips.push('至少完成 1 篇写作并做一次本地分析，熟悉字数与结构。');
+  if (stats.translation < 1) tips.push('至少完成 1 篇翻译，对照参考译文积累表达。');
+  if (stats.mastered < 20) tips.push('已掌握词汇还不多，优先完成每日 20 词的三模式。');
+  if (!tips.length) tips.push('状态不错：保持每天 20 词 + 1 组听力/阅读，考前重点看错题本。');
+  return tips.slice(0, 4);
+}
+function examDateText() {
+  const value = state().examDate;
+  if (!value) return '还没有设置考试日期';
+  const days = Math.ceil((new Date(value + 'T00:00:00').getTime() - Date.now()) / 86400000);
+  if (!Number.isFinite(days)) return '考试日期无效';
+  if (days < 0) return `考试日期已过 ${Math.abs(days)} 天，可重新设置`;
+  return `距离考试还有 ${days} 天`;
+}
+export function renderCet4Review() {
+  const body = $('#cet4-review-body');
+  if (!body) return;
+  const s = state();
+  const stats = reviewStats();
+  const plan = ensurePlan();
+  body.replaceChildren();
+
+  const head = node('div', 'cet4-review-head');
+  const countdown = node('div', 'cet4-review-countdown');
+  countdown.append(node('div', 'eyebrow', 'EXAM COUNTDOWN'), node('h2', undefined, examDateText()));
+  const date = document.createElement('input');
+  date.type = 'date'; date.className = 'cet4-review-date'; date.value = s.examDate || '';
+  date.addEventListener('change', () => {
+    s.examDate = date.value; save(); renderCet4Review();
+  });
+  countdown.append(date);
+  head.append(countdown);
+  const planCard = node('div', 'cet4-review-progress');
+  const done = plan.filter(x => x.done).length;
+  planCard.append(node('div', 'eyebrow', '7-DAY PLAN'), node('strong', undefined, `${done} / ${plan.length} 天完成`));
+  const bar = node('div', 'progress-track'); const fill = node('div', 'progress-fill'); fill.style.width = `${done / plan.length * 100}%`; bar.append(fill); planCard.append(bar);
+  head.append(planCard);
+  body.append(head);
+
+  const grid = node('div', 'cet4-review-grid');
+  // 错题本
+  const mistakesCard = node('article', 'cet4-review-card');
+  const mistakeHead = node('div', 'cet4-review-card-head');
+  mistakeHead.append(node('h2', undefined, '错题本'), node('span', 'cet4-chip', String(stats.mistakes.length)));
+  mistakesCard.append(mistakeHead);
+  if (!stats.mistakes.length) {
+    mistakesCard.append(node('p', 'cet4-practice-note', '还没有错题。做完一组听力/阅读后，答错的题会自动收进这里。'));
+  } else {
+    stats.mistakes.slice(0, 8).forEach(item => {
+      const details = node('details', 'cet4-mistake');
+      const summary = node('summary');
+      summary.append(node('strong', undefined, item.q), node('small', undefined, `${item.packTitle} · 第 ${Number(item.id.split(':')[1]) + 1} 题`));
+      details.append(summary);
+      const options = node('div', 'cet4-mistake-options');
+      item.options.forEach((opt, oi) => {
+        const row = node('div', 'cet4-mistake-option' + (oi === item.answer ? ' correct' : oi === item.picked ? ' wrong' : ''));
+        row.textContent = `${String.fromCharCode(65 + oi)}. ${opt}`;
+        options.append(row);
+      });
+      details.append(options);
+      if (item.explain) details.append(node('p', 'cet4-mistake-explain', item.explain));
+      const ops = node('div', 'cet4-mistake-actions');
+      const redo = node('button', 'secondary-button', '重练这一组');
+      redo.type = 'button';
+      redo.addEventListener('click', () => {
+        setPracticeTab(item.kind === 'reading' ? 'reading' : 'listening');
+        activePractice = item.packId;
+        openPracticeView();
+      });
+      const remove = node('button', 'text-button', '移除');
+      remove.type = 'button';
+      remove.addEventListener('click', () => {
+        s.mistakes = (s.mistakes || []).filter(m => m.id !== item.id); save(); renderCet4Review();
+      });
+      ops.append(redo, remove); details.append(ops);
+      mistakesCard.append(details);
+    });
+  }
+  grid.append(mistakesCard);
+
+  // 薄弱项
+  const weakCard = node('article', 'cet4-review-card');
+  weakCard.append(node('h2', undefined, '薄弱项'));
+  const rows = [
+    ['听力', stats.listening, `${stats.listeningCount} 组`],
+    ['阅读', stats.reading, `${stats.readingCount} 篇`],
+    ['写作', stats.writing ? null : null, `${stats.writing} 篇`],
+    ['翻译', null, `${stats.translation} 篇`]
+  ];
+  rows.forEach(([label, rate, note]) => {
+    const row = node('div', 'cet4-review-stat');
+    row.append(node('span', undefined, label));
+    const track = node('div', 'progress-track');
+    if (rate !== null) { const f = node('div', 'progress-fill'); f.style.width = `${rate}%`; track.append(f); }
+    row.append(track, node('small', undefined, rate !== null ? `${rate}% · ${note}` : note));
+    weakCard.append(row);
+  });
+  const advice = node('div', 'cet4-review-advice');
+  reviewAdvice(stats).forEach(tip => advice.append(node('p', undefined, '• ' + tip)));
+  weakCard.append(advice);
+  grid.append(weakCard);
+
+  // 7 天计划
+  const planListCard = node('article', 'cet4-review-card cet4-review-plan');
+  planListCard.append(node('h2', undefined, '7 天考前计划'));
+  plan.forEach((item, index) => {
+    const label = node('label', 'cet4-plan-item');
+    const check = document.createElement('input'); check.type = 'checkbox'; check.checked = !!item.done;
+    const text = document.createElement('span'); text.textContent = `Day ${index + 1} · ${item.title}`;
+    check.addEventListener('change', () => { item.done = check.checked; s.plan = plan; save(); renderCet4Review(); });
+    label.append(check, text); planListCard.append(label);
+  });
+  const reset = node('button', 'text-button', '重置计划进度');
+  reset.type = 'button';
+  reset.addEventListener('click', () => { s.plan = plan.map(item => ({ ...item, done: false })); save(); renderCet4Review(); });
+  planListCard.append(reset);
+  grid.append(planListCard);
+  body.append(grid);
 }
 
 /* ---------------- 统计 ---------------- */

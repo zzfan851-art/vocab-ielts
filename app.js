@@ -3,7 +3,7 @@ import {setupExams, setupArchive, renderExam, renderArchive, leaveExam, refreshE
 import {renderMock, stopMock, openMockSubject} from "./mock-view.js";
 import {setupPartners, refreshPartners, renderPartners, refreshPresenceMode} from "./partners.js";
 import {renderCet4Vocab, updateCet4HomeMeta} from "./cet4-lib.js";
-import {setupCet4, renderCet4Practice, leaveCet4Practice, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
+import {setupCet4, renderCet4Practice, leaveCet4Practice, renderCet4Review, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
 import {analyzeWriting, analyzeSpeaking} from "./grading.js";
 import {clearStore} from "./exam-library.js";
@@ -65,10 +65,10 @@ let supabaseClient = null, currentUser = null, syncTimer = null, cloudInit = nul
 let recoveryMode=false, pendingProfilePrompt=false;
 
 let studyClock = null, extraPractice = false, studyGeneration = 0;
-function freshCet4(){return {words:{},daily:{},practice:{},writing:{},translation:{},streak:0,lastStudy:""};}
+function freshCet4(){return {words:{},daily:{},practice:{},writing:{},translation:{},mistakes:[],plan:[],examDate:"",streak:0,lastStudy:""};}
 function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],aiGrades:[],examArchive:[],cet4:freshCet4(),profile:{...DEFAULT_PROFILE},updatedAt:new Date().toISOString()};}
 function loadData(){
-  try { const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}"); return {...freshData(),...saved,words:saved.words||{},customWords:Array.isArray(saved.customWords)?saved.customWords:[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[],aiGrades:Array.isArray(saved.aiGrades)?saved.aiGrades:[],examArchive:Array.isArray(saved.examArchive)?saved.examArchive:[],cet4:(()=>{const c=saved.cet4||{};return {...freshCet4(),...c,words:{...(c.words||{})},daily:{...(c.daily||{})},practice:{...(c.practice||{})},writing:{...(c.writing||{})},translation:{...(c.translation||{})}};})(),profile:normalizeProfile(saved.profile)}; }
+  try { const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}"); return {...freshData(),...saved,words:saved.words||{},customWords:Array.isArray(saved.customWords)?saved.customWords:[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[],aiGrades:Array.isArray(saved.aiGrades)?saved.aiGrades:[],examArchive:Array.isArray(saved.examArchive)?saved.examArchive:[],cet4:(()=>{const c=saved.cet4||{};return {...freshCet4(),...c,words:{...(c.words||{})},daily:{...(c.daily||{})},practice:{...(c.practice||{})},writing:{...(c.writing||{})},translation:{...(c.translation||{})},mistakes:Array.isArray(c.mistakes)?c.mistakes:[],plan:Array.isArray(c.plan)?c.plan:[]};})(),profile:normalizeProfile(saved.profile)}; }
   catch(e){return freshData();}
 }
 function saveData(sync=true){
@@ -233,10 +233,10 @@ function setViewNow(view){
   if(!wordPacksLoaded && (view==="library" || view==="review")) ensureWordPacks().then(()=>{ if(currentView===view) renderCurrentView(); });
   currentView=view;$$(".view").forEach(el=>el.classList.toggle("active",el.id===`view-${view}`));
   $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
-  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",practice:"真题练习","practice-hub":"练习",mock:"单科模考",archive:"过往真题",partners:"学习伙伴",cet4:"四级首页","cet4-vocab":"四级词汇","cet4-practice":"四级练习","cet4-stats":"四级统计"};$("#crumb-current").textContent=names[view];
+  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",practice:"真题练习","practice-hub":"练习",mock:"单科模考",archive:"过往真题",partners:"学习伙伴",cet4:"四级首页","cet4-vocab":"四级词汇","cet4-practice":"四级练习","cet4-review":"冲刺复盘","cet4-stats":"四级统计"};$("#crumb-current").textContent=names[view];
   renderCurrentView(); window.scrollTo(0,0);
 }
-const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,practice:renderExam,"practice-hub":renderPracticeHub,mock:renderMock,archive:renderArchive,partners:renderPartners,cet4:renderCet4,"cet4-vocab":renderCet4Vocab,"cet4-practice":renderCet4Practice,"cet4-stats":renderCet4Stats};
+const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,practice:renderExam,"practice-hub":renderPracticeHub,mock:renderMock,archive:renderArchive,partners:renderPartners,cet4:renderCet4,"cet4-vocab":renderCet4Vocab,"cet4-practice":renderCet4Practice,"cet4-review":renderCet4Review,"cet4-stats":renderCet4Stats};
 function renderCurrentView(){
   renderers[currentView]?.();
   if(currentView!=="home"&&currentView!=="review") updateReviewBadge();
@@ -983,6 +983,9 @@ function mergeCloudData(local,remote){
    practice:mergeByAt(rc.practice,lc.practice),
    writing:mergeByAt(rc.writing,lc.writing),
    translation:mergeByAt(rc.translation,lc.translation),
+   mistakes:(()=>{const map=new Map();for(const item of [...(rc.mistakes||[]),...(lc.mistakes||[])]){if(!item?.id)continue;const prev=map.get(item.id);if(!prev||Number(item.at||0)>=Number(prev.at||0))map.set(item.id,item);}return [...map.values()].sort((a,b)=>Number(b.at||0)-Number(a.at||0)).slice(0,200);})(),
+   plan:(()=>{const map=new Map();for(const item of [...(rc.plan||[]),...(lc.plan||[])]){if(!item?.id)continue;const prev=map.get(item.id);map.set(item.id,{...prev,...item,done:!!(prev?.done||item.done)});}return [...map.values()];})(),
+   examDate:String(lc.examDate||rc.examDate||""),
    streak:Math.max(Number(rc.streak)||0,Number(lc.streak)||0),
    lastStudy:[String(rc.lastStudy||''),String(lc.lastStudy||'')].sort().pop()
   };

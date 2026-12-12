@@ -173,6 +173,11 @@ async function main(){
    await ev(`[...document.querySelectorAll('#cet4-practice-body .cet4-question')].forEach(q=>{const i=q.querySelector('input');if(i){i.checked=true;i.dispatchEvent(new Event('change',{bubbles:true}));}})`);
    await ev(`document.querySelector('#cet4-practice-body .cet4-quiz-form>.primary-button').click()`);
    await waitFor(`/本次得分/.test(document.querySelector('#cet4-practice-body .cet4-practice-result')?.innerText||'')`,8000,'四级阅读得分');
+   // 四级冲刺复盘
+   await ev(`document.querySelector('[data-view=cet4-review]').click()`);
+   await waitFor(`document.querySelector('#view-cet4-review')?.classList.contains('active')`,8000,'四级冲刺复盘');
+   assert(await ev(`document.querySelectorAll('#cet4-review-body .cet4-plan-item').length`)===7,'冲刺计划应为 7 天');
+   assert((await ev(`document.querySelector('#cet4-review-body')?.innerText||''`)).includes('错题本'),'冲刺复盘缺少错题本');
    // 四级统计
    await ev(`document.querySelector('[data-view=cet4-stats]').click()`);
    await waitFor(`!!document.querySelector('#cet4-stats-body .cet4-recent-list')`,8000,'四级统计');

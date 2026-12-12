@@ -51,6 +51,7 @@
           <button class="nav-item" data-view="cet4-vocab"><span class="nav-icon">▤</span> 四级词汇 <span class="nav-count" id="cet4-vocab-count">建设中</span></button>
           <button class="nav-item" data-view="cet4-practice"><span class="nav-icon">▧</span> 四级练习</button>
           <button class="nav-item" data-view="cet4-stats"><span class="nav-icon">▥</span> 四级统计</button>
+          <button class="nav-item" data-view="cet4-review"><span class="nav-icon">◎</span> 冲刺复盘</button>
           <button class="nav-item" data-view="partners"><span class="nav-icon">☺</span> 学习伙伴 <span class="nav-count partner-unread" id="partner-unread-cet4">0</span></button>
         </nav>
         <div class="cet4-side-note">四级学习功能已可用<br><small>4,926 词 · 原创练习</small></div>
@@ -319,6 +320,7 @@
           <button type="button" class="quick-card" data-cet4-practice="listening"><span class="quick-icon cet4">◉</span><span class="quick-text"><strong>听力练习</strong><small>6 组完整录音</small></span><span class="quick-arrow">→</span></button>
           <button type="button" class="quick-card" data-cet4-practice="reading"><span class="quick-icon cet4">▤</span><span class="quick-text"><strong>阅读练习</strong><small>4 篇仔细阅读</small></span><span class="quick-arrow">→</span></button>
           <button type="button" class="quick-card" data-cet4-practice="writing"><span class="quick-icon cet4">✎</span><span class="quick-text"><strong>写作与翻译</strong><small>4 写作 · 4 翻译</small></span><span class="quick-arrow">→</span></button>
+          <button type="button" class="quick-card" data-go="cet4-review"><span class="quick-icon cet4">◎</span><span class="quick-text"><strong>冲刺复盘</strong><small>错题本 · 考前计划</small></span><span class="quick-arrow">→</span></button>
         </div>
 
         <div class="section-heading"><div><div class="eyebrow">ROADMAP</div><h2>四级备考路线</h2></div></div>
@@ -326,7 +328,7 @@
           <article class="cet4-step"><span class="cet4-step-no">01</span><strong>词汇打底</strong><p>4,926 词资料库、每日学习与间隔复习。</p><em class="cet4-ready">已可用</em></article>
           <article class="cet4-step"><span class="cet4-step-no">02</span><strong>专项训练</strong><p>原创 CET-4 风格听力、阅读、写作与翻译练习。</p><em class="cet4-ready">已可用</em></article>
           <article class="cet4-step"><span class="cet4-step-no">03</span><strong>历年真题</strong><p>需要合规授权的四级真题与听力音频。</p><em>未接入（版权）</em></article>
-          <article class="cet4-step"><span class="cet4-step-no">04</span><strong>冲刺复盘</strong><p>错题本、薄弱项和考前计划。</p><em>建设中</em></article>
+          <article class="cet4-step"><span class="cet4-step-no">04</span><strong>冲刺复盘</strong><p>错题本、薄弱项和 7 天考前计划。</p><em class="cet4-ready">已可用</em></article>
         </div>
         <div class="cet4-home-stats" id="cet4-home-stats"></div>
         <p class="cet4-note">当前状态：四级词汇资料库已接入（4,926 词），词汇学习/复习、原创听力与阅读练习、写作翻译练习已可用；历年四级真题与官方听力音频涉及版权，不随本应用分发。</p>
@@ -363,6 +365,11 @@
           <button class="module-tab" data-cet4-tab="writing" role="tab">写作与翻译</button>
         </div>
         <div id="cet4-practice-body"></div>
+      </section>
+
+      <section class="view" id="view-cet4-review">
+        <div class="page-intro"><div class="eyebrow">CET-4 REVIEW</div><h1>冲刺复盘</h1><p class="subheading">集中处理错题、定位薄弱项，并按 7 天计划推进考前复习。</p></div>
+        <div id="cet4-review-body"></div>
       </section>
 
       <section class="view" id="view-cet4-stats">
@@ -414,6 +421,7 @@
       <button class="mobile-nav-item" data-view="cet4-vocab"><span>▤</span><small>词汇</small></button>
       <button class="mobile-nav-item" data-view="cet4-practice"><span>▧</span><small>练习</small></button>
       <button class="mobile-nav-item" data-view="cet4-stats"><span>▥</span><small>统计</small></button>
+      <button class="mobile-nav-item" data-view="cet4-review"><span>◎</span><small>复盘</small></button>
       <button class="mobile-nav-item" data-view="partners"><span>☺</span><small>伙伴</small></button>
     </div>
   </nav>
