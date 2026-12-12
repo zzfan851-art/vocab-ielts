@@ -129,8 +129,11 @@ async function main(){
    await waitFor(`!document.querySelector('#onboarding-modal')?.classList.contains('open')`,5000,'教程关闭');
    // 首页更新公告应推送一次
    await waitFor(`!document.querySelector('#whats-new-banner')?.classList.contains('hidden')`,8000,'更新公告');
-   await ev(`document.querySelector('#whats-new-dismiss')?.click()`);
-   await waitFor(`document.querySelector('#whats-new-banner')?.classList.contains('hidden')`,5000,'关闭更新公告');
+   await ev(`document.querySelector('#whats-new-open')?.click()`);
+   await waitFor(`document.querySelector('#whats-new-modal')?.classList.contains('open')`,5000,'更新内容弹窗');
+   assert(await ev(`document.querySelectorAll('#whats-new-content h3').length`)===1,'更新弹窗不应显示历史版本');
+   await ev(`document.querySelector('#whats-new-close')?.click()`);
+   await waitFor(`!document.querySelector('#whats-new-modal')?.classList.contains('open')`,5000,'关闭更新弹窗');
   });
   await step('考试方向切换：四级分区骨架',async()=>{
    await ev(`document.querySelector('#switch-service').click()`);

@@ -1,3 +1,9 @@
+# Vocab IELTS · 0.36.1
+
+- 手机系统推送上线：未开启推送的登录用户打开应用自动显示一键开启引导；更新弹窗只展示当前版本内容；新增 push-reminders SQL/Edge Function/Cron 部署资产
+
+---
+
 # Vocab IELTS · 0.35.0
 
 - 雅思/四级音频统一为共享模块；四级听力内置录音与回退；Service Worker 放行音频 Range 请求修复移动端播放；离开四级练习自动暂停；移动端音频测试更新

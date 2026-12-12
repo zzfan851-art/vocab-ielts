@@ -11,10 +11,10 @@ const fixtures=new Map([
   ["/vocab/assets/app.css",["text/css","body{color:#222}"]],
   ...["manifest.webmanifest","icon.svg","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/apple-touch-icon.png"].map(path=>["/vocab/"+path,["application/octet-stream","asset"]])
 ]);
-function boot({brokenCSS=false}={}){
+function boot({brokenCSS=false,showNotification,openWindow}={}){
  const registered={},stores=new Map();
  let online=true,denied=false;
- const self={location:{href:scope+"sw.js",origin:new URL(scope).origin},registration:{scope},clients:{claim(){}},addEventListener(name,cb){registered[name]=cb;}};
+ const self={location:{href:scope+"sw.js",origin:new URL(scope).origin},registration:{scope,showNotification},clients:{claim(){},matchAll:async()=>[],openWindow},addEventListener(name,cb){registered[name]=cb;}};
  const caches={
    keys:async()=>[...stores.keys()],
    delete:async name=>stores.delete(name),
@@ -35,7 +35,7 @@ function boot({brokenCSS=false}={}){
  };
  runInNewContext(worker,{self,caches,fetch,URL,Response,Promise,Set,Error});
  return {stores,caches,setOffline(){online=false;},setDenied(){denied=true;},
-  dispatch(name,request){let result;registered[name]({request,respondWith(p){result=p;},waitUntil(p){result=p;}});return result;}
+  dispatch(name,request,details){let result;registered[name]({request,...details,respondWith(p){result=p;},waitUntil(p){result=p;}});return result;}
  };
 }
 const nav=(url=scope)=>({url,mode:"navigate",method:"GET",destination:"document"});
@@ -66,4 +66,16 @@ test("audio range requests bypass the service worker cache",async()=>{
  const app=boot();await app.dispatch("install");await app.dispatch("activate");
  const request={url:scope+"mock/listening-1.m4a",method:"GET",headers:new Headers({range:"bytes=0-"}),destination:"audio",mode:"no-cors"};
  assert.equal(app.dispatch("fetch",request),undefined);
+});
+
+test("daily reminder displays a system notification and opens the app when tapped",async()=>{
+ const notifications=[], opened=[];
+ const app=boot({showNotification:(title,options)=>notifications.push({title,options}),openWindow:url=>opened.push(url)});
+ await app.dispatch("push");
+ assert.equal(notifications[0].title,"Vocab IELTS");
+ assert.equal(notifications[0].options.tag,"vocab-daily-review");
+ let closed=false;
+ await app.dispatch("notificationclick",undefined,{notification:{tag:"vocab-daily-review",close(){closed=true;}}});
+ assert.equal(closed,true);
+ assert.deepEqual(opened,[scope]);
 });

@@ -1,7 +1,7 @@
 /* Only cache a complete app shell. Never save an EdgeOne error/preview page as the offline homepage. */
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = "vocab-ielts-scope:" + SCOPE.pathname + ":";
-const CACHE = PREFIX + "v0.35.0-app";
+const CACHE = PREFIX + "v0.36.1-app";
 const SHELL = new URL("./index.html", self.location.href).href;
 const STATIC = ["./manifest.webmanifest","./icon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./icons/apple-touch-icon.png"];
 const scope = SCOPE;
@@ -78,5 +78,23 @@ self.addEventListener("fetch", event => {
     const type=response.headers.get("content-type")||"";
     if(response.ok&&!type.includes("text/html")){try{await cache.put(request,response.clone());}catch{}}
     return response;
+  })());
+});
+
+self.addEventListener("push",event=>{
+  event.waitUntil(self.registration.showNotification("Vocab IELTS",{
+    body:"到每日复习时间了，打开应用开始学习。",
+    icon:new URL("./icons/icon-192.png",scope).href,
+    tag:"vocab-daily-review"
+  }));
+});
+self.addEventListener("notificationclick",event=>{
+  if(event.notification.tag!=="vocab-daily-review")return;
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+    const home=windows.find(client=>client.url===scope.href);
+    if(home)await home.focus();
+    else await self.clients.openWindow(scope.href);
   })());
 });

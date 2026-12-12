@@ -1,3 +1,4 @@
+import { setupPushSettings } from "./notification-settings.js";
 import {setupExams, setupArchive, renderExam, renderArchive, leaveExam, refreshExamArchive} from "./exam-view.js";
 import {renderMock, stopMock, openMockSubject} from "./mock-view.js";
 import {setupPartners, refreshPartners, renderPartners, refreshPresenceMode} from "./partners.js";
@@ -707,8 +708,8 @@ function showLaunchWordmark(){
   setTimeout(dismiss,450);
 }
 function toggleTheme(){document.body.classList.toggle("dark");try{localStorage.setItem("vocab-ielts-theme",document.body.classList.contains("dark")?"dark":"light");}catch{}}
-function openAccount(){$("#account-modal").classList.add("open");$("#account-modal").setAttribute("aria-hidden","false");if(supabaseClient||!hasCloudConfig())refreshAccountUI();else startCloud();}
-function closeAccount(){$("#account-modal").classList.remove("open");$("#account-modal").setAttribute("aria-hidden","true");}
+function openAccount(){pushSettings?.refresh();$("#account-modal").classList.add("open");$("#account-modal").setAttribute("aria-hidden","false");if(supabaseClient||!hasCloudConfig())refreshAccountUI();else startCloud();}
+function closeAccount(){$("#account-modal").classList.remove("open");$("#account-modal").setAttribute("aria-hidden","true");if(currentUser){pushPromptAttempts=0;schedulePushPrompt(700);}}
 function setSyncStatus(msg,kind="muted"){const el=$("#sync-status");el.textContent=msg;el.className=`sync-status ${kind}`;$("#account-status").textContent=msg;}
 const profileOf=()=>normalizeProfile(data.profile);
 function renderProfileHeader(){
@@ -822,6 +823,7 @@ function refreshAccountUI(){
   const ver=$("#app-version");
   if(ver)ver.textContent=`Vocab IELTS v${APP_VERSION}`;
   renderProfileHeader();renderAccountProfile();
+  if(currentUser)schedulePushPrompt(1200);
 }
 function hasCloudConfig(){
   const cfg=window.VOCAB_SUPABASE_CONFIG||{};
@@ -1047,7 +1049,9 @@ async function signUp(){
   else{toast("注册成功");pendingProfilePrompt=true;setTimeout(()=>{if(pendingProfilePrompt){pendingProfilePrompt=false;maybePromptProfile();}},3500);}
 }
 async function signOut(){
-  if(!supabaseClient)return;const {error}=await supabaseClient.auth.signOut();
+  if(!supabaseClient)return;
+  try{await pushSettings?.stopForSignOut();}catch{toast("未能关闭本机手机推送，可在系统设置中关闭通知");}
+  const {error}=await supabaseClient.auth.signOut();
   if(error){setSyncStatus("退出登录失败","bad");return;}currentUser=null;refreshAccountUI();renderProfileHeader();toast("已退出登录");
 }
 
@@ -1249,6 +1253,7 @@ function renderSupport(amount){
 function openSupport(){renderSupport();$("#support-modal").classList.add("open");$("#support-modal").setAttribute("aria-hidden","false");}
 function closeSupport(){$("#support-modal").classList.remove("open");$("#support-modal").setAttribute("aria-hidden","true");}
 
+let pushSettings;
 const REMINDER_KEY="vocab-ielts-reminder";
 function reminderConfig(){try{return JSON.parse(localStorage.getItem(REMINDER_KEY)||"{}")}catch{return{}}}
 function saveReminderConfig(patch){try{localStorage.setItem(REMINDER_KEY,JSON.stringify({...reminderConfig(),...patch}))}catch{}}
@@ -1264,13 +1269,90 @@ function setupReminder(){
    try{Notification.requestPermission().then(permission=>{if(permission==="granted")toast("通知权限已开启，到点会提醒你");}).catch(()=>{});}catch{}
   }
  });
- time.addEventListener("change",()=>saveReminderConfig({time:time.value||"20:00"}));
+ pushSettings=setupPushSettings({getClient:()=>supabaseClient,getUser:()=>currentUser,
+  getConfig:()=>window.VOCAB_SUPABASE_CONFIG,getTime:()=>time.value||"20:00"});
+ time.addEventListener("change",async()=>{
+  const previous=reminderConfig().time||"20:00",next=time.value||"20:00";
+  try{await pushSettings.updateTime();saveReminderConfig({time:next});}
+  catch(error){time.value=previous;toast(error.message);}
+ });
  setInterval(checkReminder,60000);
  setTimeout(checkReminder,4000);
 }
+const PUSH_PROMPT_SEEN_KEY="vocab-ielts-push-prompt-seen";
+let pushPromptAttempts=0;
+function pushPromptBlocked(){
+ return !!(document.querySelector(".modal-backdrop.open")||document.querySelector("#service-gate.open"));
+}
+function closePushPrompt(){
+ const modal=$("#push-permission-modal");
+ modal?.classList.remove("open");
+ modal?.setAttribute("aria-hidden","true");
+}
+function showPushPrompt(){
+ if(!currentUser||!pushSettings)return false;
+ if(pushSettings.isEnabled())return false;
+ let seen="";try{seen=sessionStorage.getItem(PUSH_PROMPT_SEEN_KEY)||"";}catch{}
+ if(seen==="1")return false;
+ if(pushPromptBlocked())return false;
+ try{sessionStorage.setItem(PUSH_PROMPT_SEEN_KEY,"1");}catch{}
+ const modal=$("#push-permission-modal"),status=$("#push-permission-status"),btn=$("#push-permission-enable");
+ const supported=pushSettings.isSupported?.()!==false;
+ if(status)status.textContent=supported
+  ?"开启后，每日复习和好友消息可以通过系统通知提醒你。"
+  :"当前浏览器不支持系统推送：iPhone / iPad 请先添加到主屏幕，再从图标打开。";
+ if(btn)btn.textContent=supported?"开启手机推送":"知道了";
+ modal?.classList.add("open");
+ modal?.setAttribute("aria-hidden","false");
+ return true;
+}
+function schedulePushPrompt(delay=1000){
+ if(!currentUser||!pushSettings||pushSettings.isEnabled())return;
+ let seen="";try{seen=sessionStorage.getItem(PUSH_PROMPT_SEEN_KEY)||"";}catch{}
+ if(seen==="1")return;
+ if(pushPromptAttempts>6)return;
+ if(document.querySelector("#push-permission-modal")?.classList.contains("open"))return;
+ setTimeout(()=>{
+  if(!currentUser||!pushSettings||pushSettings.isEnabled())return;
+  if(sessionStorage.getItem(PUSH_PROMPT_SEEN_KEY)==="1")return;
+  if(pushPromptBlocked()){
+   pushPromptAttempts++;
+   schedulePushPrompt(2200);
+   return;
+  }
+  pushPromptAttempts=0;
+  if(showPushPrompt())toast("开启手机推送，不错过每日复习提醒");
+ },Math.max(0,delay));
+}
+function setupPushPrompt(){
+ document.addEventListener("click",()=>{
+  if(!currentUser)return;
+  pushPromptAttempts=0;
+  schedulePushPrompt(1500);
+ },{passive:true});
+ $("#push-permission-close")?.addEventListener("click",closePushPrompt);
+ $("#push-permission-later")?.addEventListener("click",closePushPrompt);
+ $("#push-permission-modal")?.addEventListener("click",e=>{if(e.target.id==="push-permission-modal")closePushPrompt();});
+ $("#push-permission-enable")?.addEventListener("click",async()=>{
+  const btn=$("#push-permission-enable"),status=$("#push-permission-status");
+  if(!currentUser){closePushPrompt();openAccount();return;}
+  if(pushSettings?.isSupported?.()===false){closePushPrompt();toast("iPhone / iPad 请先添加到主屏幕，再从图标打开");return;}
+  if(!pushSettings)return;
+  btn.disabled=true;if(status)status.textContent="正在开启手机推送…";
+  try{
+   await pushSettings.enable();
+   if(status)status.textContent="手机推送已开启，每天按提醒时间发送。";
+   toast("手机推送已开启");
+   setTimeout(closePushPrompt,700);
+  }catch(error){
+   if(status)status.textContent=(error instanceof Error&&error.message)||"无法开启推送，请稍后重试";
+   btn.disabled=false;
+  }
+ });
+}
 function checkReminder(){
  const cfg=reminderConfig();
- if(!cfg.enabled)return;
+ if(!cfg.enabled||pushSettings?.refresh())return;
  const [hour,minute]=(cfg.time||"20:00").split(":").map(Number);
  const now=new Date();
  if(now.getHours()*60+now.getMinutes()<hour*60+(minute||0))return;
@@ -1305,13 +1387,13 @@ let releaseNotes=null;
 function markReleaseSeen(version){try{localStorage.setItem(RELEASE_SEEN_KEY,version||APP_VERSION);}catch{}}
 function renderReleaseModal(){
  const box=$("#whats-new-content");if(!box||!releaseNotes)return;
+ const note=(releaseNotes.notes||[]).find(n=>n.version===APP_VERSION)||(releaseNotes.notes||[])[0];
  box.replaceChildren();
- for(const note of releaseNotes.notes||[]){
-  const h=document.createElement("h3");h.textContent=`v${note.version} · ${note.title||"更新"}`;box.append(h);
-  if(note.date){const time=document.createElement("time");time.textContent=note.date;box.append(time);}
-  if(note.summary){const p=document.createElement("p");p.textContent=note.summary;box.append(p);}
-  if(Array.isArray(note.items)&&note.items.length){const ul=document.createElement("ul");note.items.forEach(item=>{const li=document.createElement("li");li.textContent=item;ul.append(li);});box.append(ul);}
- }
+ if(!note)return;
+ const h=document.createElement("h3");h.textContent=`v${note.version} · ${note.title||"本次更新"}`;box.append(h);
+ if(note.date){const time=document.createElement("time");time.textContent=note.date;box.append(time);}
+ if(note.summary){const p=document.createElement("p");p.textContent=note.summary;box.append(p);}
+ if(Array.isArray(note.items)&&note.items.length){const ul=document.createElement("ul");note.items.forEach(item=>{const li=document.createElement("li");li.textContent=item;ul.append(li);});box.append(ul);}
 }
 async function setupReleaseNotes(){
  try{
@@ -1584,7 +1666,7 @@ function init(){
    }
    renderSupport(amount);
   }));
-  setupReminder();setupStorageSettings();setupOnboarding();setupServiceGate();
+  setupReminder();setupPushPrompt();setupStorageSettings();setupOnboarding();setupServiceGate();
   setupCet4({getState:()=>data.cet4,save:()=>saveData(),toast});
   $("#save-profile")?.addEventListener("click",saveAccountProfile);
   $("#forgot-password")?.addEventListener("click",requestPasswordReset);
@@ -1606,6 +1688,7 @@ function init(){
   showLaunchWordmark();
   renderCurrentView();
   setupReleaseNotes();
+  setTimeout(()=>schedulePushPrompt(1200),1600);
   if(!hasCloudConfig())refreshAccountUI();
   else{
     const start=()=>startCloud().then(()=>flush(supabaseClient));

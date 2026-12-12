@@ -505,7 +505,9 @@
           <label class="switch"><input type="checkbox" id="reminder-enabled"><span></span></label>
         </div>
         <div class="settings-row"><span>提醒时间</span><input type="time" id="reminder-time" value="20:00"></div>
-        <small class="account-danger-note">提醒需要浏览器通知权限，且 App 需保持打开；安装为 PWA 后体验更好。</small>
+        <small class="account-danger-note">此开关用于页面内提醒。手机系统推送可在退出页面后接收。</small>
+        <div class="settings-row"><span>手机系统通知</span><button type="button" class="secondary-button" id="push-reminder-toggle">开启手机推送</button></div>
+        <small class="account-danger-note" id="push-reminder-status" role="status">每台设备可单独开启。iPhone / iPad 请从主屏幕图标打开后授权。</small>
         <div class="settings-row"><span>口语录音占用</span><span id="storage-usage">计算中…</span></div>
         <button type="button" class="text-button danger-text" id="clear-recordings">清理全部口语录音</button>
       </div>
@@ -513,6 +515,22 @@
       <div class="account-status" id="account-status">学习记录保存在当前设备。</div>
       <div class="account-actions"><button class="secondary-button" id="copy-diagnostics">复制诊断信息</button></div>
       <div class="account-meta"><span id="app-version"></span></div>
+    </section>
+  </div>
+  <div class="modal-backdrop" id="push-permission-modal" aria-hidden="true">
+    <section class="push-permission-card" role="dialog" aria-modal="true" aria-labelledby="push-permission-title">
+      <div class="push-permission-head"><div><div class="eyebrow">STAY ON TRACK</div><h2 id="push-permission-title">开启手机推送</h2></div><button class="close-button" id="push-permission-close" aria-label="关闭">×</button></div>
+      <p class="push-permission-copy">每天到复习时间给你发一条提醒，退出页面或锁屏也能收到。</p>
+      <ul class="push-permission-list">
+        <li>只发送每日复习提醒，不推送广告</li>
+        <li>每台设备可单独开启或关闭</li>
+        <li>iPhone / iPad 请先从主屏幕图标打开，再授权通知</li>
+      </ul>
+      <small class="push-permission-status" id="push-permission-status" role="status">开启后，好友消息和每日复习都可以通过系统通知提醒你。</small>
+      <div class="push-permission-actions">
+        <button type="button" class="primary-button" id="push-permission-enable">开启手机推送</button>
+        <button type="button" class="text-button" id="push-permission-later">暂不开启</button>
+      </div>
     </section>
   </div>
   <div class="modal-backdrop" id="avatar-modal" aria-hidden="true">
