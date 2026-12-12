@@ -155,7 +155,7 @@ body { text-wrap:pretty; }
   .quiz-panel { flex-wrap:wrap; align-items:flex-start; gap:12px; margin-top:32px; }
   .quiz-panel p { max-width:none; }
   .quiz-panel .secondary-button { width:100%; }
-  #quiz-dialog, #operations { padding:22px 18px; border-radius:20px; max-height:calc(100dvh - 24px); }
+  #quiz-dialog, #operations { padding:22px 18px; border-radius:20px; max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); }
   #quiz-question { min-height:0; }
 }
 
@@ -184,3 +184,8 @@ body { text-wrap:pretty; }
 .ai-result{margin-top:8px}.ai-buttons{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.ai-task-result{width:100%}.ai-result strong{display:block;margin:8px 0 3px}
 .ai-correction{display:grid;gap:2px;border-left:3px solid #f59e0b;padding:6px 10px;margin:6px 0;background:#fffbeb;border-radius:6px;font-size:11px}.ai-correction small{color:#92400e}.ai-essay-preview{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px;line-height:1.9;white-space:pre-wrap}.ai-essay-preview mark{background:#fde68a;padding:0 2px;border-radius:3px}.ai-history-card{background:var(--surface);border:1px solid var(--line);border-radius:17px;padding:18px 20px}.ai-history-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line)}.ai-history-row:last-child{border-bottom:0}.ai-history-row strong{display:block;font-size:12px}.ai-history-row small{font-size:9px;color:#999}.ai-band-badge{min-width:44px;text-align:center;background:#eef4ff;color:#1769e0;border-radius:20px;padding:5px 8px;font-size:12px;font-weight:700}.ai-history-trend{font-size:10px;color:#777;margin:8px 0 0}body.dark .ai-correction{background:#3a3020;color:#e8d5a8}body.dark .ai-essay-preview{background:#24262b}body.dark .ai-history-card{background:#202125}
 .onboarding-card{width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--surface);border-radius:22px;padding:22px 26px 20px;box-shadow:0 25px 80px rgba(0,0,0,.25)}.onboarding-head{display:flex;justify-content:space-between;align-items:center}.onboarding-body h2{font-size:22px;letter-spacing:-.6px;margin:10px 0 10px}.onboarding-body{font-size:12px;line-height:1.9;color:#555}.onboarding-body p{margin:0 0 8px}.onboarding-body ul{margin:6px 0 0;padding-left:1.1rem}.onboarding-body li{margin:4px 0}.onboarding-dots{display:flex;gap:6px;justify-content:center;margin:14px 0 10px}.onboarding-dot{width:7px;height:7px;border-radius:50%;background:#d5d7dd}.onboarding-dot.active{background:#1769e0;width:18px;border-radius:6px}.onboarding-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:12px}.onboarding-nav{display:flex;gap:8px}.onboarding-nav button{padding:9px 14px;font-size:11px}.onboarding-nav .secondary-button:disabled{opacity:.4;cursor:default}body.dark .onboarding-body{color:#bbb}
+
+/* 兼容老版 Safari / 老 Android WebView：无 <dialog> 支持时的兜底样式 */
+dialog:not([open]){display:none}
+#quiz-dialog.dialog-fallback{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:45;margin:0;display:block}
+body.dialog-fallback-open::after{content:"";position:fixed;inset:0;background:rgba(20,24,32,.48);z-index:44}

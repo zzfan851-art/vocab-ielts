@@ -774,7 +774,8 @@ export function renderCet4Review() {
     const label = node('label', 'cet4-plan-item');
     const check = document.createElement('input'); check.type = 'checkbox'; check.checked = !!item.done;
     const text = document.createElement('span'); text.textContent = `Day ${index + 1} · ${item.title}`;
-    check.addEventListener('change', () => { item.done = check.checked; s.plan = plan; save(); renderCet4Review(); });
+    label.classList.toggle('done', !!item.done);
+    check.addEventListener('change', () => { item.done = check.checked; s.plan = plan; label.classList.toggle('done', check.checked); save(); renderCet4Review(); });
     label.append(check, text); planListCard.append(label);
   });
   const reset = node('button', 'text-button', '重置计划进度');

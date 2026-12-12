@@ -1,3 +1,4 @@
+import { hasOwn } from './compat.js';
 export const skills = {listening:'听力', speaking:'口语', reading:'阅读', writing:'写作'};
 export const sources = {cambridge:'剑桥真题', real_exam:'实考真题'};
 export const examples = {
@@ -22,7 +23,7 @@ export function validatePack(input,files=new Map()) {
       const hasText=typeof x.text==='string'&&x.text.trim();
       const hasTranscript=typeof x.transcript==='string'&&x.transcript.trim();
       if(!hasText&&!hasTranscript)throw Error('实考真题需要英文正文 text 或听力原文 transcript');
-      const skill=typeof x.skill==='string'&&Object.hasOwn(skills,x.skill)?x.skill:'reading';
+      const skill=typeof x.skill==='string'&&hasOwn(skills,x.skill)?x.skill:'reading';
       const id=`real/${x.examId.trim()}`;
       if(seen.has(id))throw Error(`题包有重复位置：${id}`);seen.add(id);
       const row={id,source:'real_exam',examId:x.examId.trim(),skill,text:hasText?x.text:'',title:String(x.title||''),category:String(x.category||''),sourceLabel:String(x.sourceLabel||''),month:String(x.month||''),testNo:Number.isInteger(x.testNo)?x.testNo:null,passage:Number.isInteger(x.passage)?x.passage:null};
@@ -32,7 +33,7 @@ export function validatePack(input,files=new Map()) {
       if(typeof x.imageNote==='string'&&x.imageNote.length<200)row.imageNote=x.imageNote;
       return row;
     }
-    if(!Number.isInteger(x.book)||x.book<7||x.book>20||!Number.isInteger(x.test)||x.test<1||x.test>4||!Object.hasOwn(skills,x.skill)||typeof x.text!=='string'||!x.text.trim())throw Error('检查册号（7–20）、套号（1–4）、科目和英文题干');
+    if(!Number.isInteger(x.book)||x.book<7||x.book>20||!Number.isInteger(x.test)||x.test<1||x.test>4||!hasOwn(skills,x.skill)||typeof x.text!=='string'||!x.text.trim())throw Error('检查册号（7–20）、套号（1–4）、科目和英文题干');
     const id=`${x.book}/${x.test}/${x.skill}`;
     if(seen.has(id))throw Error(`题包有重复位置：${id}`);seen.add(id);
     const row={id,book:x.book,test:x.test,skill:x.skill,text:x.text};

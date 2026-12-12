@@ -1,3 +1,4 @@
+import { randomId } from "./compat.js";
 const pendingKey = "vocab-ops-events-v1";
 const deviceKey = "vocab-ops-device-v1";
 let sending = false;
@@ -8,11 +9,11 @@ export function record(client, kind, error) {
   try {
     let device = localStorage.getItem(deviceKey);
     if (!device) {
-      device = crypto.randomUUID();
+      device = randomId();
       localStorage.setItem(deviceKey, device);
     }
     const raw = String(error?.code || error?.status || "unknown");
-    const event = {event_id:crypto.randomUUID(), device_id:device, event_kind:kind,
+    const event = {event_id:randomId(), device_id:device, event_kind:kind,
       event_time:new Date().toISOString(), code:error ? (/^[\w-]{1,64}$/.test(raw) ? raw : "unknown") : null};
     const queue = readPending();
     queue.push(event);
@@ -36,7 +37,11 @@ export async function flush(client) {
 }
 export async function showOperations(client) {
   const dialog=document.querySelector("#operations");
-  if (!dialog.open) dialog.showModal();
+  if (!dialog) return;
+  if (!dialog.open) {
+    if (typeof dialog.showModal === "function") { try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); } }
+    else dialog.setAttribute("open", "");
+  }
   const summary=dialog.querySelector("dl"), list=dialog.querySelector("ol"), status=dialog.querySelector("p");
   summary.replaceChildren(); list.replaceChildren(); status.textContent="正在读取今日数据…";
   try {

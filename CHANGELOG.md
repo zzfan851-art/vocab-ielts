@@ -1,3 +1,9 @@
+# Vocab IELTS · 0.40.0
+
+- 兼容性修复：randomUUID/Object.hasOwn/AbortSignal.timeout/dialog/通知权限旧 API；0.8.0 起旧数据归一化与损坏数据备份；新增兼容层测试
+
+---
+
 # Vocab IELTS · 0.39.0
 
 - 补全四级冲刺复盘模块：自动错题本、薄弱项、考试倒计时、7天考前计划与云端同步；四级首页/导航/路线图更新

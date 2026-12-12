@@ -5,6 +5,8 @@ import {setupPartners, refreshPartners, renderPartners, refreshPresenceMode} fro
 import {renderCet4Vocab, updateCet4HomeMeta} from "./cet4-lib.js";
 import {setupCet4, renderCet4Practice, leaveCet4Practice, renderCet4Review, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
+import {randomId} from "./compat.js";
+import {normalizeSavedData, normalizeCet4} from "./data-compat.js";
 import {analyzeWriting, analyzeSpeaking} from "./grading.js";
 import {clearStore} from "./exam-library.js";
 import {record, flush, showOperations} from "./operations.js";
@@ -65,11 +67,19 @@ let supabaseClient = null, currentUser = null, syncTimer = null, cloudInit = nul
 let recoveryMode=false, pendingProfilePrompt=false;
 
 let studyClock = null, extraPractice = false, studyGeneration = 0;
+let dataLoadCorrupt=false;
 function freshCet4(){return {words:{},daily:{},practice:{},writing:{},translation:{},mistakes:[],plan:[],examDate:"",streak:0,lastStudy:""};}
-function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],aiGrades:[],examArchive:[],cet4:freshCet4(),profile:{...DEFAULT_PROFILE},updatedAt:new Date().toISOString()};}
+function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],aiGrades:[],examArchive:[],examEntries:{},cet4:freshCet4(),profile:{...DEFAULT_PROFILE},updatedAt:new Date().toISOString()};}
 function loadData(){
-  try { const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}"); return {...freshData(),...saved,words:saved.words||{},customWords:Array.isArray(saved.customWords)?saved.customWords:[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[],aiGrades:Array.isArray(saved.aiGrades)?saved.aiGrades:[],examArchive:Array.isArray(saved.examArchive)?saved.examArchive:[],cet4:(()=>{const c=saved.cet4||{};return {...freshCet4(),...c,words:{...(c.words||{})},daily:{...(c.daily||{})},practice:{...(c.practice||{})},writing:{...(c.writing||{})},translation:{...(c.translation||{})},mistakes:Array.isArray(c.mistakes)?c.mistakes:[],plan:Array.isArray(c.plan)?c.plan:[]};})(),profile:normalizeProfile(saved.profile)}; }
-  catch(e){return freshData();}
+  try {
+    const saved=normalizeSavedData(JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}"));
+    return {...freshData(),...saved,words:saved.words||{},customWords:saved.customWords||[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[],aiGrades:saved.aiGrades||[],examArchive:saved.examArchive||[],examEntries:saved.examEntries||{},cet4:(()=>{const c=normalizeCet4(saved.cet4);return {...freshCet4(),...c,words:{...(c.words||{})},daily:{...(c.daily||{})},practice:{...(c.practice||{})},writing:{...(c.writing||{})},translation:{...(c.translation||{})},mistakes:c.mistakes||[],plan:c.plan||[]};})(),profile:normalizeProfile(saved.profile)};
+  }
+  catch(e){
+    dataLoadCorrupt=true;
+    try{localStorage.setItem("vocab-ielts-data-v2-corrupt-backup",localStorage.getItem(STORAGE_KEY)||"");}catch{}
+    return freshData();
+  }
 }
 function saveData(sync=true){
   data.updatedAt=new Date().toISOString();
@@ -155,7 +165,7 @@ function diagPush(type,detail){
 const REMOTE_KEY='vocab-ielts-device-id';
 let lastRemoteAt=0,remoteSent=0;
 function remoteDeviceId(){
- try{let v=localStorage.getItem(REMOTE_KEY);if(!v){v=(crypto.randomUUID&&crypto.randomUUID())||String(Date.now())+Math.random();localStorage.setItem(REMOTE_KEY,v);}return v;}catch{return 'unknown';}
+ try{let v=localStorage.getItem(REMOTE_KEY);if(!v){v=randomId();localStorage.setItem(REMOTE_KEY,v);}return v;}catch{return 'unknown';}
 }
 function remoteReport(type,detail){
  try{
@@ -445,7 +455,7 @@ function completeStudy(){
  const locked=duration<minimumMs;
  if(!locked){
   record(supabaseClient,"study_completed");
-  data.sessions[crypto.randomUUID()]={day:todayKey(),ms:duration};
+  data.sessions[randomId()]={day:todayKey(),ms:duration};
   saveData();
  }
  $("#switch-mode").disabled=true;
@@ -744,7 +754,7 @@ function backupData(){
 }
 async function restoreDataFile(file){
   try{
-    const parsed=JSON.parse(await file.text()),incoming=parsed.data||parsed;
+    const parsed=JSON.parse(await file.text()),incoming=normalizeSavedData(parsed.data||parsed);
     if(!incoming||typeof incoming!=="object"||!incoming.words){toast("备份文件格式不正确");return;}
     if(!confirm("恢复备份会合并词本和学习记录，是否继续？"))return;
     data={...data,...incoming,words:{...data.words,...incoming.words},daily:{...data.daily,...incoming.daily},
@@ -946,6 +956,7 @@ async function initCloud(){
   if(initialId)setTimeout(syncFromCloud,0);
 }
 function mergeCloudData(local,remote){
+  remote=normalizeSavedData(remote);
   const merged={...local,words:{...local.words},daily:{...local.daily},history:[...(local.history||[])],
     deletedCustomWords:Object.fromEntries(Object.entries({...local.deletedCustomWords,...remote.deletedCustomWords}).map(([id])=>[id,[local.deletedCustomWords?.[id],remote.deletedCustomWords?.[id]].filter(Boolean).sort().pop()]))};
   for(const [id,r] of Object.entries(remote.words||{})){
@@ -975,7 +986,7 @@ function mergeCloudData(local,remote){
    if(!prev||String(item.completedAt||'')>String(prev.completedAt||''))archiveMap.set(item.examId,item);
   }
   merged.examArchive=[...archiveMap.values()].sort((a,b)=>String(b.completedAt||'').localeCompare(String(a.completedAt||''))).slice(0,600);
-  const lc=local.cet4||freshCet4(), rc=remote.cet4||freshCet4();
+  const lc=normalizeCet4(local.cet4), rc=normalizeCet4(remote.cet4);
   const mergeByAt=(a,b)=>{const out={...(a||{})};for(const [id,item] of Object.entries(b||{})){if(!out[id]||Number(item?.at||0)>Number(out[id]?.at||0))out[id]=item;}return out;};
   merged.cet4={
    words:(()=>{const w={...(rc.words||{})};for(const [k,v] of Object.entries(lc.words||{})){if(!w[k]||String(v?.lastAt||'')>String(w[k]?.lastAt||''))w[k]=v;}return w;})(),
@@ -1205,6 +1216,18 @@ function drawQuiz(){
     }
   }else{$("#quiz-answer").value="";$("#quiz-answer").focus();}
 }
+function openQuizDialog(){
+ const dialog=$("#quiz-dialog");if(!dialog)return;
+ if(typeof dialog.showModal==="function"){try{dialog.showModal();return;}catch{/* 回退 */}}
+ dialog.setAttribute("open","");dialog.classList.add("dialog-fallback");
+ document.body.classList.add("dialog-fallback-open");
+}
+function closeQuizDialog(){
+ const dialog=$("#quiz-dialog");if(!dialog)return;
+ if(typeof dialog.close==="function"){try{dialog.close();}catch{/* 回退 */}}
+ dialog.removeAttribute("open");dialog.classList.remove("dialog-fallback");
+ document.body.classList.remove("dialog-fallback-open");
+}
 function openQuiz(){
   quizDay=todayKey();
   if(!data.quizzes[quizDay]){
@@ -1213,7 +1236,7 @@ function openQuiz(){
     data.quizzes[quizDay]={questions:pool.map(id=>{const {word,meaning}=WORDS.find(w=>w.id===id);return {word,meaning};}),answers:[]};
     saveData();
   }
-  $("#quiz-dialog").showModal();drawQuiz();
+  openQuizDialog();drawQuiz();
 }
 function setupStudyTracking(){
   let displayedDay=todayKey();
@@ -1226,13 +1249,13 @@ function setupStudyTracking(){
     if(studyClock)trackFocus();
     if(displayedDay!==todayKey()){
       displayedDay=todayKey();
-      $("#quiz-dialog").close();renderHome();
+      closeQuizDialog();renderHome();
     }
   },500);
   $("#daily-test").addEventListener("click",openQuiz);
   $("#quiz-answer-form").addEventListener("submit",event=>{
     event.preventDefault();
-    if(quizDay!==todayKey()){$("#quiz-dialog").close();renderHome();return;}
+    if(quizDay!==todayKey()){closeQuizDialog();renderHome();return;}
     const quiz=data.quizzes[quizDay], question=quiz.questions[quiz.answers.length];
     if(!question || !$("#quiz-answer").value.trim())return;
     quiz.answers.push(isAnswerCorrect(question.word,$("#quiz-answer").value));
@@ -1333,6 +1356,16 @@ let pushSettings;
 const REMINDER_KEY="vocab-ielts-reminder";
 function reminderConfig(){try{return JSON.parse(localStorage.getItem(REMINDER_KEY)||"{}")}catch{return{}}}
 function saveReminderConfig(patch){try{localStorage.setItem(REMINDER_KEY,JSON.stringify({...reminderConfig(),...patch}))}catch{}}
+function requestNotificationPermission(){
+ return new Promise(resolve=>{
+  let settled=false;
+  const done=permission=>{if(settled)return;settled=true;resolve(permission||"default");};
+  try{
+   const result=Notification.requestPermission(done);
+   if(result&&typeof result.then==="function")result.then(done,()=>done(Notification.permission));
+  }catch{done("denied");}
+ });
+}
 function setupReminder(){
  const enabled=$("#reminder-enabled"),time=$("#reminder-time");
  if(!enabled||!time)return;
@@ -1342,7 +1375,7 @@ function setupReminder(){
   saveReminderConfig({enabled:enabled.checked});
   toast(enabled.checked?"每日复习提醒已开启":"已关闭复习提醒");
   if(enabled.checked&&"Notification" in window&&Notification.permission!=="granted"){
-   try{Notification.requestPermission().then(permission=>{if(permission==="granted")toast("通知权限已开启，到点会提醒你");}).catch(()=>{});}catch{}
+   requestNotificationPermission().then(permission=>{if(permission==="granted")toast("通知权限已开启，到点会提醒你");}).catch(()=>{});
   }
  });
  pushSettings=setupPushSettings({getClient:()=>supabaseClient,getUser:()=>currentUser,
@@ -1390,7 +1423,7 @@ function schedulePushPrompt(delay=1000){
  if(document.querySelector("#push-permission-modal")?.classList.contains("open"))return;
  setTimeout(()=>{
   if(!currentUser||!pushSettings||pushSettings.isEnabled())return;
-  if(sessionStorage.getItem(PUSH_PROMPT_SEEN_KEY)==="1")return;
+  let prompted=false;try{prompted=sessionStorage.getItem(PUSH_PROMPT_SEEN_KEY)==="1";}catch{/* 隐私模式 */}if(prompted)return;
   if(pushPromptBlocked()){
    pushPromptAttempts++;
    schedulePushPrompt(2200);
@@ -1688,6 +1721,9 @@ function init(){
     const speaker=e.target.closest("[data-speak]");if(speaker){speak(speaker.dataset.speak);return;}
     const wod=e.target.closest("button[data-word]");if(wod){showWordDetail(wod.dataset.word);}
   });
+  $("#quiz-dialog .close-button")?.addEventListener("click",event=>{event.preventDefault();closeQuizDialog();});
+  $("#quiz-dialog")?.addEventListener("click",event=>{if(event.target.id==="quiz-dialog")closeQuizDialog();});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&$("#quiz-dialog")?.hasAttribute("open"))closeQuizDialog();});
   $("#close-study").addEventListener("click",closeStudy);$("#finish-study").addEventListener("click",()=>{
   const mode=$("#finish-study").dataset.mode;
   if(mode==="continue"){continuePractice();return;}
@@ -1763,6 +1799,7 @@ function init(){
   try{if(localStorage.getItem("vocab-ielts-theme")==="dark")document.body.classList.add("dark");}catch{}
   showLaunchWordmark();
   renderCurrentView();
+  if(dataLoadCorrupt)setTimeout(()=>toast("本地学习记录读取失败，原始数据已备份，可联系开发者恢复"),1200);
   setupReleaseNotes();
   setTimeout(()=>schedulePushPrompt(1200),1600);
   if(!hasCloudConfig())refreshAccountUI();

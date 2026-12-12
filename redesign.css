@@ -1013,3 +1013,4 @@ body.dark .cet4-review-card{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10p
  .cet4-review-grid{grid-template-columns:1fr}
  .cet4-review-plan{grid-column:auto}
 }
+.cet4-plan-item.done{color:var(--muted-2);text-decoration:line-through}

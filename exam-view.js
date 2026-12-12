@@ -37,7 +37,7 @@ async function translate(){
  const online=button('使用 MyMemory 在线翻译所选段落',async()=>{
   const seq=++request,text=paragraphs[picker.selectedIndex]||'';online.disabled=true;output.textContent='正在翻译…';
   try{const chunks=[];let chunk='';for(const word of text.split(/\s+/)){const next=(chunk+' '+word).trim();if(chunk&&new TextEncoder().encode(next).length>480){chunks.push(chunk);chunk=word;}else chunk=next;}if(chunk)chunks.push(chunk);
-   const translated=[];for(const q of chunks){if(seq!==request||version!==ticket)return;const res=await fetch('https://api.mymemory.translated.net/get?'+new URLSearchParams({q,langpair:'en|zh-CN'}),{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});const data=await res.json();if(!res.ok||Number(data.responseStatus)!==200||!data.responseData?.translatedText)throw Error();translated.push(data.responseData.translatedText);}if(seq===request&&version===ticket)output.textContent=translated.join(' ');
+   const translated=[];for(const q of chunks){if(seq!==request||version!==ticket)return;const res=await fetch('https://api.mymemory.translated.net/get?'+new URLSearchParams({q,langpair:'en|zh-CN'}),{referrerPolicy:'no-referrer',signal:timeoutSignal(12000)});const data=await res.json();if(!res.ok||Number(data.responseStatus)!==200||!data.responseData?.translatedText)throw Error();translated.push(data.responseData.translatedText);}if(seq===request&&version===ticket)output.textContent=translated.join(' ');
   }catch{if(seq===request&&version===ticket)output.textContent='在线翻译暂不可用，可用下方链接查看译文。';}finally{online.disabled=false;}
  });target.append(picker,output,online,fallback);picker.onchange=display;display();
 }
@@ -430,7 +430,7 @@ export function setupExams(getOwner,getEntries,write){owner=getOwner;entries=get
  let quoted='';
  el('note').onclick=()=>{quoted=quote;el('citation').textContent=quoted;el('notepad').hidden=false;el('note-body').value='';el('note-body').focus();};
  el('cancel-note').onclick=()=>{el('notepad').hidden=true;};
- el('notepad').onsubmit=e=>{e.preventDefault();const text=el('note-body').value.trim();if(!text)return;save({notes:[...progress().notes,{id:crypto.randomUUID(),quote:quoted,text}]});el('notepad').hidden=true;showNotes();status('批注已保存');};
+ el('notepad').onsubmit=e=>{e.preventDefault();const text=el('note-body').value.trim();if(!text)return;save({notes:[...progress().notes,{id:randomId(),quote:quoted,text}]});el('notepad').hidden=true;showNotes();status('批注已保存');};
  setupMock(getOwner,getEntries,write);
  window.__openRealExam=async (examId,skillValue)=>{el('source').value='real_exam';controlVisibility();if(el('real-skill'))el('real-skill').value=skillValue||'';await populateReal(examId);await renderExam();window.scrollTo({top:0,behavior:'smooth'});};
  renderExamProgress();

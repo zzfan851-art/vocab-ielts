@@ -1,6 +1,22 @@
 {
-  "latest": "0.39.0",
+  "latest": "0.40.0",
   "notes": [
+    {
+      "version": "0.40.0",
+      "date": "2026-12-12",
+      "title": "兼容性与旧数据倒查修复",
+      "summary": "按 Safari 14 / 老 Android WebView 基线补齐 randomUUID、Object.hasOwn、AbortSignal.timeout、<dialog> 等兼容层，并加入从 0.8.0 起的本地/云端/备份数据归一化。",
+      "items": [
+        "修复旧版 Safari/WebView 缺少 crypto.randomUUID 时完成学习、保存批注会报错",
+        "修复缺少 Object.hasOwn / AbortSignal.timeout 时真题校验、翻译请求报错",
+        "修复不支持 <dialog>.showModal 的浏览器无法打开/关闭每日小测",
+        "兼容旧版通知权限回调式 API，避免关闭提醒时产生 Promise 异常",
+        "新增从 0.8.0 起的本地数据归一化：旧词库、旧小测、旧自定义词、旧云数据可继续读取",
+        "损坏或缺失字段会自动清洗；无法解析的原始数据会备份到 localStorage 后提示",
+        "补齐 :has / dvh 等 CSS 降级，老浏览器布局尽量保持可用",
+        "新增兼容层与数据迁移测试（53 项自动化测试）"
+      ]
+    },
     {
       "version": "0.39.0",
       "date": "2026-12-12",

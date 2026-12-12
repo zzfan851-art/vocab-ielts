@@ -1,5 +1,16 @@
 const SUBSCRIPTION_KEY = 'vocab-ielts-push-owner';
 
+function requestPermission() {
+  return new Promise(resolve => {
+    let settled = false;
+    const done = permission => { if (!settled) { settled = true; resolve(permission || 'default'); } };
+    try {
+      const result = Notification.requestPermission(done);
+      if (result && typeof result.then === 'function') result.then(done, () => done(Notification.permission));
+    } catch { done('denied'); }
+  });
+}
+
 function supported() {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
@@ -42,7 +53,7 @@ export function setupPushSettings({ getClient, getUser, getConfig, getTime }) {
       if (error) throw new Error('未能关闭云端推送，请稍后重试');
       await subscription.unsubscribe();
     }
-    localStorage.removeItem(SUBSCRIPTION_KEY);
+    try { localStorage.removeItem(SUBSCRIPTION_KEY); } catch { /* 忽略 */ }
     refresh();
   }
 
@@ -52,7 +63,7 @@ export function setupPushSettings({ getClient, getUser, getConfig, getTime }) {
     if (!client || !user) throw new Error('登录后可开启手机推送');
     if (!supported()) throw new Error('iPhone / iPad 请先添加到主屏幕，再从图标打开。其他设备请使用支持推送的系统浏览器。');
     if (Notification.permission !== 'granted') {
-      const permission = await Notification.requestPermission();
+      const permission = await requestPermission();
       if (permission !== 'granted') throw new Error('请在系统或浏览器设置中允许通知');
     }
     const config = getConfig();
@@ -109,7 +120,7 @@ export function setupPushSettings({ getClient, getUser, getConfig, getTime }) {
       if (!refresh()) return;
       const subscription = await (await activeRegistration()).pushManager.getSubscription();
       if (!subscription) {
-        localStorage.removeItem(SUBSCRIPTION_KEY);
+        try { localStorage.removeItem(SUBSCRIPTION_KEY); } catch { /* 忽略 */ }
         refresh();
         throw new Error('推送订阅已失效，请重新开启手机推送');
       }
@@ -122,7 +133,7 @@ export function setupPushSettings({ getClient, getUser, getConfig, getTime }) {
       catch (error) {
         const subscription = await (await activeRegistration()).pushManager.getSubscription();
         if (subscription) await subscription.unsubscribe();
-        localStorage.removeItem(SUBSCRIPTION_KEY);
+        try { localStorage.removeItem(SUBSCRIPTION_KEY); } catch { /* 忽略 */ }
         refresh();
       }
     }
