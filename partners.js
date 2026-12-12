@@ -16,7 +16,7 @@ let presenceClient = null;
 let presenceUser = null;
 let lastSeenTimer = null;
 let search = '';
-const state = { me: null, profiles: [], requests: [], friendships: [], messages: [], blocks: [], error: '', onlineIds: new Set() };
+const state = { me: null, profiles: [], requests: [], friendships: [], messages: [], blocks: [], error: '', onlineIds: new Set(), onlineModes: new Map() };
 
 function client() { return deps.getClient?.() || null; }
 function me() { return deps.getUser?.() || null; }
@@ -35,6 +35,13 @@ export function setupPartners(options) {
   renderPartners();
 }
 
+export function refreshPresenceMode() {
+  if (!presenceChannel) return;
+  try {
+    presenceChannel.track({ user_id: me()?.id || null, mode: deps.getService?.() || '', online_at: Date.now() });
+  } catch { /* 忽略 */ }
+}
+
 export function refreshPartners() {
   if (!deps.getClient) return;
   if (!me()) {
@@ -42,7 +49,7 @@ export function refreshPartners() {
     chatWith = null;
     if (channel) { try { channel.unsubscribe(); } catch {} channel = null; channelClient = null; channelFor = null; }
     disconnectPresence();
-    state.onlineIds = new Set();
+    state.onlineIds = new Set(); state.onlineModes = new Map();
     if (document.getElementById('view-partners')?.classList.contains('active')) renderPartners();
     updateBadges();
     return;
@@ -119,7 +126,7 @@ function partnerCard(profile, options = {}) {
   const meta = tag(profile);
   if (meta) nameBox.append(meta);
   if (options.kind === 'friend') {
-    if (state.onlineIds.has(profile.user_id)) nameBox.append(node('small', 'partner-online-text', '● 在线'));
+    if (state.onlineIds.has(profile.user_id)) nameBox.append(node('small', 'partner-online-text', onlineLabel(profile.user_id)));
     else {
       const seen = relativeTime(profile.last_seen_at);
       if (seen) nameBox.append(node('small', 'partner-online-text offline', seen));
@@ -306,8 +313,8 @@ function renderMessages(container) {
       row.append(avatarNode(p, 'small'));
       const copy = node('div', 'partner-name');
       copy.append(node('strong', undefined, p.display_name || '雅思考生'));
-      copy.append(node('small', undefined, last ? (last.sender === me().id ? '我：' : '') + last.body : '开始聊天'));
-      if (state.onlineIds.has(f.user_id)) copy.append(node('small', 'partner-online-text', '● 在线'));
+      copy.append(node('small', undefined, last ? (last.sender === me().id ? `我：${last.body} · ${last.read_at ? '已读' : '未读'}` : last.body) : '开始聊天'));
+      if (state.onlineIds.has(f.user_id)) copy.append(node('small', 'partner-online-text', onlineLabel(f.user_id)));
       else { const seen = relativeTime(p.last_seen_at); if (seen) copy.append(node('small', 'partner-online-text offline', seen)); }
       row.append(copy);
       if (unread) row.append(node('span', 'partner-badge', String(unread)));
@@ -334,7 +341,9 @@ function renderMessages(container) {
     msgs.forEach(m => {
       const bubble = node('div', 'partner-bubble' + (m.sender === me().id ? ' mine' : ''));
       bubble.append(node('span', undefined, m.body));
-      bubble.append(node('small', undefined, shortDate(m.created_at)));
+      const meta = node('small', undefined, shortDate(m.created_at));
+      if (m.sender === me().id) meta.textContent = `${shortDate(m.created_at)} · ${m.read_at ? '已读' : '未读'}`;
+      bubble.append(meta);
       box.append(bubble);
     });
     chatPane.append(box);
@@ -381,7 +390,7 @@ function renderProfile(container) {
   const avatar = avatarNode({ ...own, display_name: own.display_name || appProfile.name || displayName(appProfile, me().email), avatar: appProfile }, 'large');
   card.append(avatar);
   card.append(node('p', 'partner-empty-line', '头像与「账号资料」共用，可在右上角账号面板修改。'));
-  card.append(node('p', 'partner-online-self', '在线状态：已开启，好友可以看到你是否在线。'));
+  card.append(node('p', 'partner-online-self', '在线状态：已开启，雅思 / 四级互通，好友可以看到你是否在线。'));
   const form = node('form', 'partner-form');
   const nameLabel = node('label', undefined, '昵称');
   const nameInput = document.createElement('input'); nameInput.maxLength = 20; nameInput.value = own.display_name || appProfile.name || ''; nameInput.placeholder = '例如：雅思冲 7 的小王';
@@ -517,8 +526,14 @@ function connectPresence() {
     presenceChannel = c.channel('online-partners', { config: { presence: { key: myId } } });
     const updateOnline = () => {
       try {
-        state.onlineIds = new Set(Object.keys(presenceChannel.presenceState() || {}));
-      } catch { state.onlineIds = new Set(); }
+        const map = presenceChannel.presenceState() || {};
+        state.onlineIds = new Set(Object.keys(map));
+        state.onlineModes = new Map();
+        for (const [id, list] of Object.entries(map)) {
+          const meta = Array.isArray(list) && list.length ? list[0] : null;
+          state.onlineModes.set(id, (meta && meta.mode) || '');
+        }
+      } catch { state.onlineIds = new Set(); state.onlineModes = new Map(); }
       if (document.getElementById('view-partners')?.classList.contains('active')) renderPartners();
     };
     presenceChannel.on('presence', { event: 'sync' }, updateOnline);
@@ -526,7 +541,7 @@ function connectPresence() {
     presenceChannel.on('presence', { event: 'leave' }, updateOnline);
     presenceChannel.subscribe(status => {
       if (status === 'SUBSCRIBED') {
-        try { presenceChannel.track({ user_id: myId, online_at: Date.now() }); } catch { /* 忽略 */ }
+        try { presenceChannel.track({ user_id: myId, mode: deps.getService?.() || '', online_at: Date.now() }); } catch { /* 忽略 */ }
         const myIdNow = myId;
         const now = new Date().toISOString();
         try { c.from('partner_profiles').update({ last_seen_at: now }).eq('user_id', myIdNow).then(() => {}, () => {}); } catch { /* 忽略 */ }
@@ -535,6 +550,14 @@ function connectPresence() {
   } catch { /* Realtime 不可用时静默降级 */ }
 }
 
+function serviceLabel(mode) { return mode === 'cet4' ? '四级' : mode === 'ielts' ? '雅思' : ''; }
+function onlineLabel(userId) {
+  if (state.onlineIds.has(userId)) {
+    const mode = serviceLabel(state.onlineModes.get(userId));
+    return mode ? `● 在线 · ${mode}` : '● 在线';
+  }
+  return '';
+}
 function relativeTime(iso) {
   if (!iso) return '';
   const diff = Date.now() - new Date(iso).getTime();
@@ -560,6 +583,14 @@ function connectRealtime() {
     if (!row || state.messages.some(m => m.id === row.id)) return;
     state.messages.push(row);
     if (chatWith === row.sender) markRead(row.sender);
+    if (document.getElementById('view-partners')?.classList.contains('active')) renderPartners(); else updateBadges();
+  });
+  channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `sender=eq.${myId}` }, payload => {
+    const row = payload?.new;
+    if (!row) return;
+    const index = state.messages.findIndex(m => m.id === row.id);
+    if (index >= 0) state.messages[index] = row;
+    else state.messages.push(row);
     if (document.getElementById('view-partners')?.classList.contains('active')) renderPartners(); else updateBadges();
   });
   channel.subscribe();

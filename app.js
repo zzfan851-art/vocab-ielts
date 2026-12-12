@@ -1,6 +1,6 @@
 import {setupExams, setupArchive, renderExam, renderArchive, leaveExam, refreshExamArchive} from "./exam-view.js";
 import {renderMock, stopMock} from "./mock-view.js";
-import {setupPartners, refreshPartners, renderPartners} from "./partners.js";
+import {setupPartners, refreshPartners, renderPartners, refreshPresenceMode} from "./partners.js";
 import {renderCet4Vocab, updateCet4HomeMeta} from "./cet4-lib.js";
 import {setupCet4, renderCet4Practice, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
@@ -156,6 +156,13 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":
 function difficultyOf(w){return Object.prototype.hasOwnProperty.call(DIFFICULTY_LABEL,w.difficulty)?w.difficulty:"intermediate";}
 function difficultyText(w){return DIFFICULTY_LABEL[difficultyOf(w)]||"进阶";}
 function setView(view){
+  const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  if(view!==currentView&&document.startViewTransition&&!reduce){
+    try{document.startViewTransition(()=>setViewNow(view));return;}catch{/* 回退 */}
+  }
+  setViewNow(view);
+}
+function setViewNow(view){
   if(currentView==="practice"&&view!=="practice")leaveExam();
   if(currentView==="mock"&&view!=="mock")stopMock();
   if(view==="partners"&&!supabaseClient&&hasCloudConfig())startCloud().then(()=>refreshPartners()).catch(()=>{});
@@ -1234,6 +1241,8 @@ function applyServiceMode(mode,save){
   const node=document.getElementById(id);if(node)node.classList.toggle("hidden",!show);
  }
  const label=document.getElementById("side-service-label");if(label)label.textContent=serviceName(mode);
+ const mobileSwitch=document.getElementById("mobile-service-switch");if(mobileSwitch)mobileSwitch.textContent=serviceName(mode);
+ try{refreshPresenceMode();}catch{}
 }
 function openServiceGate(required){
  const gate=document.getElementById("service-gate");if(!gate)return;
@@ -1258,6 +1267,7 @@ function chooseService(mode){
 function setupServiceGate(){
  document.querySelectorAll(".service-option").forEach(btn=>btn.addEventListener("click",()=>chooseService(btn.dataset.service)));
  document.getElementById("switch-service")?.addEventListener("click",()=>openServiceGate(false));
+ document.getElementById("mobile-service-switch")?.addEventListener("click",()=>openServiceGate(false));
  document.getElementById("service-gate-close")?.addEventListener("click",closeServiceGate);
  const gate=document.getElementById("service-gate");
  gate?.addEventListener("click",e=>{if(e.target===gate)closeServiceGate();});
@@ -1330,7 +1340,7 @@ function init(){
   });
   refreshExamArchive();
   consumeRecoveryLink();
-  setupPartners({getClient:()=>supabaseClient,getUser:()=>currentUser,getProfile:()=>data.profile,toast,openAccount});
+  setupPartners({getClient:()=>supabaseClient,getUser:()=>currentUser,getProfile:()=>data.profile,getService:()=>serviceMode,toast,openAccount});
   setupStudyTracking();
   $("#ops-open").classList.toggle("hidden",new URLSearchParams(location.search).get("ops")!=="1");
   for(const id of ["ops-open","ops-refresh"])$("#"+id).onclick=()=>showOperations(supabaseClient);

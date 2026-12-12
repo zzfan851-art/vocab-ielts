@@ -780,3 +780,80 @@ body[data-service="cet4"] .topbar .mobile-brand strong{color:var(--cet4)}
   .cet4-question{padding:13px 14px}
   .cet4-read-button{font-size:9.5px;padding:4px 8px}
 }
+
+/* ============================================================
+   0.31.0：跨模式在线/已读未读 + 手机切换 + 流体玻璃体验
+   ============================================================ */
+/* 手机端考试方向切换 */
+.mobile-service-switch{display:none;align-items:center;justify-content:center;gap:4px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.72);backdrop-filter:blur(14px) saturate(160%);color:var(--text);border-radius:999px;padding:6px 11px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
+.mobile-service-switch:active{transform:scale(.96)}
+body[data-service="cet4"] .mobile-service-switch{color:var(--cet4);border-color:rgba(192,57,43,.22);background:rgba(255,245,242,.85)}
+
+/* 流体过渡：View Transitions（支持的浏览器） */
+::view-transition-old(root){animation:vtOut .26s cubic-bezier(.22,1,.36,1) both}
+::view-transition-new(root){animation:vtIn .38s cubic-bezier(.22,1,.36,1) both}
+@keyframes vtOut{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.994)}}
+@keyframes vtIn{from{opacity:0;transform:translateY(10px) scale(.994)}to{opacity:1;transform:none}}
+@supports (view-transition-name: root){
+  .view{animation:none!important}
+}
+@supports not (view-transition-name: root){
+  .view{animation:viewIn .3s var(--ease) both}
+}
+
+/* 流体玻璃：固定栏与主视觉的层叠高光 */
+.sidebar,.topbar,.mobile-nav{background-image:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.62));box-shadow:inset 0 1px 0 rgba(255,255,255,.65)}
+body.dark .sidebar,body.dark .topbar,body.dark .mobile-nav{background-image:linear-gradient(180deg,rgba(30,30,34,.92),rgba(22,22,26,.78));box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.topbar,.mobile-nav,.sidebar{will-change:backdrop-filter;transform:translateZ(0)}
+.home-hero,.cet4-hero,.whats-new-banner,.review-banner,.account-modal,.study-modal,.onboarding-card,.whats-new-modal,.partner-report-modal{position:relative;isolation:isolate}
+.home-hero::after,.cet4-hero::after,.whats-new-banner::after,.account-modal::after,.study-modal::after,.onboarding-card::after,.whats-new-modal::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;
+  background:radial-gradient(120% 70% at 18% 0%,rgba(255,255,255,.55),transparent 46%);
+  opacity:.55;
+}
+body.dark .home-hero::after,body.dark .cet4-hero::after,body.dark .whats-new-banner::after,body.dark .account-modal::after,body.dark .study-modal::after,body.dark .onboarding-card::after{opacity:.16}
+.home-hero>*,.cet4-hero>*,.whats-new-banner>*,.account-modal>*,.study-modal>*,.onboarding-card>*,.whats-new-modal>*{position:relative;z-index:1}
+
+/* 流体按钮：渐变 + 高光 + 回弹 */
+.primary-button{background-image:linear-gradient(180deg,#3b95ff,var(--blue));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 16px rgba(0,113,227,.18);transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .3s var(--ease),background-color .2s var(--ease)}
+.primary-button:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 22px rgba(0,113,227,.24)}
+.primary-button:active{transform:scale(.965)}
+.secondary-button,.utility-button,.quick-card,.word-card,.cet4-pack-card,.partner-card,.archive-card,.nav-item,.module-tab,.filter-chip{transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .28s var(--ease),background-color .2s var(--ease),border-color .2s var(--ease),color .2s var(--ease)}
+.secondary-button:active,.utility-button:active,.quick-card:active,.word-card:active,.cet4-pack-card:active,.partner-card:active,.archive-card:active,.nav-item:active,.module-tab:active,.filter-chip:active{transform:scale(.975)}
+.quick-card:hover,.word-card:hover,.cet4-pack-card:hover,.partner-card:hover,.archive-card:hover{transform:translateY(-2px)}
+.quick-icon,.metric-symbol{transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.quick-card:hover .quick-icon{transform:scale(1.08) rotate(-2deg)}
+.progress-fill{transition:width .7s cubic-bezier(.22,1,.36,1)}
+
+/* 滚动与触控顺滑 */
+html{scroll-behavior:smooth}
+body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
+@media (hover:none){
+  .quick-card:hover,.word-card:hover,.cet4-pack-card:hover,.partner-card:hover,.archive-card:hover{transform:none}
+}
+/* 列表渲染减负 */
+.word-card,.cet4-word,.partner-card,.cet4-pack-card,.archive-card{contain:layout style paint}
+.cet4-word,.recent-row{content-visibility:auto;contain-intrinsic-size:auto 88px}
+.cet4-lib-list,.word-grid,.archive-list{contain:layout style}
+.partner-avatar.online::after{content:"";position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:var(--green);border:2px solid var(--surface);box-shadow:0 0 0 2px rgba(76,208,138,.18)}
+.partner-avatar{position:relative}
+.cet4-question{box-shadow:0 1px 2px rgba(0,0,0,.02)}
+
+@media (max-width:840px){
+  .mobile-service-switch{display:inline-flex}
+  .top-actions{gap:8px}
+  .topbar{padding:0 14px}
+  .topbar .today-date{display:none}
+  .sidebar,.topbar,.mobile-nav{backdrop-filter:saturate(160%) blur(14px);-webkit-backdrop-filter:saturate(160%) blur(14px)}
+  .mobile-nav{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 -8px 24px rgba(0,0,0,.04)}
+  .home-hero::after,.cet4-hero::after{opacity:.4}
+}
+@media (max-width:430px){
+  #install-app-button{display:none!important}
+  .account-button{padding:6px 9px}
+  .topbar .icon-button{width:30px;height:30px}
+  .mobile-service-switch{padding:5px 9px;font-size:10.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  ::view-transition-old(root),::view-transition-new(root){animation:none!important}
+}
