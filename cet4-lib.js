@@ -89,7 +89,7 @@ function renderWord(item) {
   speak.addEventListener('click', event => {
     event.preventDefault();
     event.stopPropagation();
-    try { window.__vocabSpeak?.(item.word); } catch { /* 忽略 */ }
+    window.__vocabSpeak(item.word);
   });
   main.append(speak);
   if (item.pos) main.append(node('span', 'cet4-word-pos', item.pos));

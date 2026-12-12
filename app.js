@@ -137,7 +137,7 @@ window.addEventListener('error',e=>diagPush('error',`${e.message||'unknown'} @ $
 window.addEventListener('unhandledrejection',e=>diagPush('rejection',(e.reason&&e.reason.message)||String(e.reason||'unknown')));
 function diagnosticsText(){
  const log=diagRead();
- let voices=0;try{voices=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang)).length;}catch{}
+ let voices=0;try{voices=speechSynthesis.getVoices().filter(v=>/^en(?:$|[-_])/i.test(v.lang)).length;}catch{}
  return [
   `app: ${APP_VERSION}`,
   `time: ${new Date().toISOString()}`,
@@ -434,7 +434,7 @@ function nextWord(rating){
 function reveal(){$("#card-answer").classList.remove("hidden");$("#reveal-answer").classList.add("hidden");}
 const VOICE_STORAGE="vocab-ielts-voice";
 const VOICE_PRIORITY=["Samantha","Daniel","Kate","Serena","Karen","Moira","Alex","Ava","Tom","Fiona","Tessa","Rishi","Veena","Google UK English Female","Google UK English Male","Google US English"];
-function englishVoices(){try{return speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));}catch{return[];}}
+function englishVoices(){try{return speechSynthesis.getVoices().filter(v=>/^en(?:$|[-_])/i.test(v.lang));}catch{return[];}}
 function localEnglishVoices(){return englishVoices().filter(v=>v.localService);}
 function bestEnglishVoice(){
   const all=englishVoices();
@@ -446,14 +446,16 @@ function bestEnglishVoice(){
   for(const name of VOICE_PRIORITY){const match=pool.find(v=>v.name===name);if(match)return match;}
   return pool.find(v=>/en[-_]GB/i.test(v.lang))||pool.find(v=>/en[-_]US/i.test(v.lang))||pool[0];
 }
+function reportSpeechError(event){
+  const code=event?.error;
+  if(code==="canceled"||code==="interrupted")return;
+  diagPush("speech",code||"unknown");
+  toast("朗读未能播放，请重试或在雅思单词库切换本地英语音色");
+}
 function speak(word){
-  if(!("speechSynthesis"in window)){toast("当前浏览器暂不支持语音播放");return;}
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(word);
-  const voice=bestEnglishVoice();
-  if(voice){u.voice=voice;u.lang=voice.lang;}else{u.lang="en-GB";}
-  u.rate=.92;u.pitch=1;
-  speechSynthesis.speak(u);
+  if(!speakText(word,.92,undefined,reportSpeechError)){
+    toast("当前浏览器暂不支持语音播放");
+  }
 }
 function makeUtterance(text,rate){
   const u=new SpeechSynthesisUtterance(text);
@@ -475,12 +477,14 @@ function splitSpeech(text,maxLen=240){
 let speechGen=0;
 function speakText(text,rate=.92,onend,onerror){
   if(!("speechSynthesis"in window))return false;
-  speechGen++;
+  const gen=++speechGen;
   speechSynthesis.cancel();
-  const u=makeUtterance(text,rate);
-  if(typeof onend==="function")u.onend=onend;
-  if(typeof onerror==="function")u.onerror=onerror;
-  speechSynthesis.speak(u);
+  try{
+    const u=makeUtterance(text,rate);
+    u.onend=()=>{if(gen===speechGen)onend?.();};
+    u.onerror=event=>{if(gen===speechGen)onerror?.(event);};
+    speechSynthesis.speak(u);
+  }catch(error){onerror?.(error);}
   return true;
 }
 function speakLong(text,rate=.95,onprogress,onend,onerror){
@@ -497,7 +501,7 @@ function speakLong(text,rate=.95,onprogress,onend,onerror){
     u.onstart=()=>{onprogress&&onprogress(i+1,chunks.length);};
     u.onerror=(e)=>{if(gen!==speechGen)return;onerror&&onerror(e);};
     u.onend=()=>{if(gen!==speechGen)return;i++;next();};
-    speechSynthesis.speak(u);
+    try{speechSynthesis.speak(u);}catch(error){onerror?.(error);}
   };
   next();
   return true;
@@ -1501,7 +1505,6 @@ function init(){
     }
   });
   $("#type-answer").addEventListener("keydown",e=>{if(e.key==="Enter")$("#check-answer").click();});
-  $("#card-sound").addEventListener("click",e=>speak(e.currentTarget.dataset.speak));
   $("#account-button").addEventListener("click",openAccount);$("#account-close").addEventListener("click",closeAccount);
   $("#open-legal")?.addEventListener("click",()=>openLegal("privacy"));
   $("#open-support")?.addEventListener("click",openSupport);
@@ -1564,7 +1567,8 @@ function init(){
    try{await navigator.clipboard.writeText(text);toast("诊断信息已复制");}
    catch{window.prompt("复制以下诊断信息发给开发者：",text);}
   });
-  window.__vocabSpeak=speakText;
+  window.__vocabSpeak=speak;
+  window.__vocabSpeechError=reportSpeechError;
   window.__aiGrade=aiGrade;
   window.__vocabSpeakLong=speakLong;
   window.__vocabStopSpeech=()=>{try{speechGen++;speechSynthesis.cancel();}catch{}};

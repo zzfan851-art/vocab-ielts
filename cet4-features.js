@@ -125,7 +125,7 @@ function renderStudyCard() {
   const speak = node('button', 'sound-button', '🔊');
   speak.type = 'button';
   speak.setAttribute('aria-label', '播放发音');
-  speak.addEventListener('click', () => speakWord(item.word));
+  speak.addEventListener('click', () => window.__vocabSpeak(item.word));
   const wordLine = node('div', 'cet4-word-line');
   wordLine.append(prompt, speak);
   card.append(wordLine, phonetic);
@@ -163,33 +163,14 @@ function renderStudyCard() {
   body.append(hint);
 }
 
-function stopSpeech() {
-  try { window.__vocabStopSpeech?.(); } catch { /* 忽略 */ }
-  try { window.speechSynthesis?.cancel(); } catch { /* 忽略 */ }
-}
-function speakWord(word) {
-  stopSpeech();
-  if (typeof window.__vocabSpeak === 'function') { try { window.__vocabSpeak(word); return; } catch { /* 回退 */ } }
-  if (!('speechSynthesis' in window)) return;
-  const utter = new SpeechSynthesisUtterance(word);
-  utter.lang = 'en-US';
-  utter.rate = 0.9;
-  window.speechSynthesis.speak(utter);
-}
 function speakText(text, onDone) {
-  stopSpeech();
-  if (typeof window.__vocabSpeakLong === 'function') {
-    try {
-      window.__vocabSpeakLong(text, 0.92, null, onDone, onDone);
-      return;
-    } catch { /* 回退 */ }
+  const onError = error => {
+    onDone?.();
+    window.__vocabSpeechError(error);
+  };
+  if (!window.__vocabSpeakLong(text, 0.92, null, onDone, onError)) {
+    onError({ error: 'synthesis-unavailable' });
   }
-  if (!('speechSynthesis' in window)) return;
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = 'en-US';
-  utter.rate = 0.92;
-  utter.onend = () => onDone?.();
-  window.speechSynthesis.speak(utter);
 }
 
 function answerStudy(item, known) {
@@ -334,7 +315,7 @@ function renderMcqPractice(body, item, kind) {
       play.hidden = true; stop.hidden = false;
       speakText(item.script, reset);
     });
-    stop.addEventListener('click', () => { stopSpeech(); reset(); });
+    stop.addEventListener('click', () => { window.__vocabStopSpeech(); reset(); });
     controls.append(play, stop);
     body.append(controls);
     body.append(node('p', 'cet4-practice-note', '听力材料使用与雅思模块相同的朗读音色（可在单词库切换音色）；建议先听一遍再作答。'));

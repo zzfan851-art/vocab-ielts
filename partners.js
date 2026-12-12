@@ -16,6 +16,12 @@ let presenceClient = null;
 let presenceUser = null;
 let lastSeenTimer = null;
 let search = '';
+let chatViewState = null;
+let pendingChatScroll = null;
+const chatDrafts = new Map();
+const chatScrollMemory = new Map();
+const markReadInFlight = new Map();
+const markReadRetries = new Map();
 const state = { me: null, profiles: [], requests: [], friendships: [], messages: [], blocks: [], error: '', onlineIds: new Set(), onlineModes: new Map() };
 
 function client() { return deps.getClient?.() || null; }
@@ -49,6 +55,7 @@ export function refreshPartners() {
     chatWith = null;
     if (channel) { try { channel.unsubscribe(); } catch {} channel = null; channelClient = null; channelFor = null; }
     disconnectPresence();
+    resetReadRetry();
     state.onlineIds = new Set(); state.onlineModes = new Map();
     if (document.getElementById('view-partners')?.classList.contains('active')) renderPartners();
     updateBadges();
@@ -170,6 +177,7 @@ export async function renderPartners() {
   const user = me();
   if (!user) { body.replaceChildren(); guestView(body); updateBadges(); return; }
   if (loading) return;
+  captureChatViewState();
   loading = true;
   body.replaceChildren(node('p', 'partner-loading', '正在加载学习伙伴…'));
   try {
@@ -190,6 +198,15 @@ export async function renderPartners() {
   else if (tab === 'friends') renderFriends(body);
   else if (tab === 'messages') renderMessages(body);
   else renderProfile(body);
+  restoreChatViewState();
+  if (pendingChatScroll) {
+    const box = document.querySelector('.partner-chat-messages');
+    if (box && pendingChatScroll.friend === chatWith) {
+      const saved = pendingChatScroll.saved;
+      box.scrollTop = saved && !saved.atBottom ? saved.scrollTop : box.scrollHeight;
+    }
+    pendingChatScroll = null;
+  }
   updateBadges();
 }
 
@@ -297,6 +314,37 @@ function lastMessageWith(friendId) {
 }
 function unreadFrom(friendId) { const myId = me().id; return state.messages.filter(m => m.sender === friendId && m.recipient === myId && !m.read_at).length; }
 
+function captureChatViewState() {
+  const form = document.querySelector('.partner-chat-form');
+  const input = form?.querySelector('input');
+  if (!input || !chatWith) return;
+  chatDrafts.set(chatWith, input.value);
+  chatViewState = {
+    friend: chatWith,
+    draft: input.value,
+    focused: document.activeElement === input,
+    selectionStart: input.selectionStart,
+    selectionEnd: input.selectionEnd
+  };
+}
+
+function restoreChatViewState() {
+  const saved = chatViewState;
+  chatViewState = null;
+  if (!saved || saved.friend !== chatWith) return;
+  const input = document.querySelector('.partner-chat-form input');
+  if (!input) return;
+  if (saved.draft && input.value !== saved.draft) input.value = saved.draft;
+  if (saved.focused) {
+    input.focus({ preventScroll: true });
+    if (saved.selectionStart != null) {
+      const start = Math.min(saved.selectionStart, input.value.length);
+      const end = Math.min(saved.selectionEnd ?? start, input.value.length);
+      try { input.setSelectionRange(start, end); } catch { /* 输入类型不支持选区 */ }
+    }
+  }
+}
+
 function renderMessages(container) {
   const friends = friendRows();
   const wrap = node('div', 'partner-chat' + (chatWith ? ' has-chat' : ''));
@@ -347,10 +395,19 @@ function renderMessages(container) {
       box.append(bubble);
     });
     chatPane.append(box);
-    requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+    const rememberScroll = () => {
+      chatScrollMemory.set(friend.user_id, { scrollTop: box.scrollTop, atBottom: box.scrollTop + box.clientHeight >= box.scrollHeight - 24 });
+    };
+    box.addEventListener('scroll', rememberScroll, { passive: true });
+    pendingChatScroll = { friend: friend.user_id, saved: chatScrollMemory.get(friend.user_id) };
     const form = node('form', 'partner-chat-form');
     const input = document.createElement('input');
     input.type = 'text'; input.maxLength = 800; input.placeholder = '输入消息（最多 800 字）'; input.setAttribute('aria-label', '消息内容');
+    input.value = chatDrafts.get(friend.user_id) || '';
+    input.addEventListener('input', () => {
+      if (input.value) chatDrafts.set(friend.user_id, input.value);
+      else chatDrafts.delete(friend.user_id);
+    });
     const send = node('button', 'primary-button', '发送'); send.type = 'submit';
     form.append(input, send);
     form.addEventListener('submit', async e => {
@@ -361,6 +418,7 @@ function renderMessages(container) {
         const { data, error } = await client().from('messages').insert({ sender: me().id, recipient: friend.user_id, body }).select().single();
         if (error) throw error;
         if (data && !state.messages.some(m => m.id === data.id)) state.messages.push(data);
+        chatDrafts.delete(friend.user_id);
         input.value = ''; renderPartners();
       } catch (err) { send.disabled = false; status('发送失败：' + (err.message || '请稍后再试')); }
     });
@@ -371,13 +429,49 @@ function renderMessages(container) {
   container.append(wrap);
 }
 
+function clearReadRetry(friendId) {
+  const retry = markReadRetries.get(friendId);
+  if (retry?.timer) clearTimeout(retry.timer);
+  markReadRetries.delete(friendId);
+}
+
+function resetReadRetry() {
+  for (const friendId of markReadRetries.keys()) clearReadRetry(friendId);
+  markReadInFlight.clear();
+}
+
 async function markRead(friendId) {
   const myId = me()?.id; if (!myId) return;
-  if (!state.messages.some(m => m.sender === friendId && m.recipient === myId && !m.read_at)) return;
+  const hasUnread = () => state.messages.some(m => m.sender === friendId && m.recipient === myId && !m.read_at);
+  if (!hasUnread()) { clearReadRetry(friendId); return; }
+  if (markReadInFlight.get(friendId)) return;
+  if (markReadRetries.get(friendId)?.timer) return;
+  markReadInFlight.set(friendId, true);
   const now = new Date().toISOString();
-  state.messages = state.messages.map(m => (m.sender === friendId && m.recipient === myId && !m.read_at ? { ...m, read_at: now } : m));
-  try { await client().from('messages').update({ read_at: now }).eq('recipient', myId).eq('sender', friendId).is('read_at', null); } catch { /* 忽略已读同步失败 */ }
-  updateBadges();
+  try {
+    const { error } = await client().from('messages').update({ read_at: now }).eq('recipient', myId).eq('sender', friendId).is('read_at', null);
+    if (error) throw error;
+    // 写入成功后才清除本地未读，避免数据库失败时错误地“已读”。
+    state.messages = state.messages.map(m => (m.sender === friendId && m.recipient === myId && !m.read_at ? { ...m, read_at: now } : m));
+    clearReadRetry(friendId);
+    updateBadges();
+    if (!loading && document.getElementById('view-partners')?.classList.contains('active')) renderPartners();
+  } catch (err) {
+    const attempt = (markReadRetries.get(friendId)?.attempts || 0) + 1;
+    if (attempt <= 3) {
+      const timer = setTimeout(() => {
+        const current = markReadRetries.get(friendId);
+        if (current) current.timer = null;
+        markRead(friendId);
+      }, 1500 * attempt);
+      markReadRetries.set(friendId, { attempts: attempt, timer });
+    } else {
+      markReadRetries.delete(friendId);
+      status('已读状态同步失败，请稍后重试');
+    }
+  } finally {
+    markReadInFlight.delete(friendId);
+  }
 }
 
 function renderProfile(container) {
@@ -516,6 +610,15 @@ function touchLastSeen() {
   if (!lastSeenTimer) lastSeenTimer = setInterval(touchLastSeen, 60000);
 }
 
+export function pickLatestPresence(list) {
+  if (!Array.isArray(list) || !list.length) return null;
+  return list.reduce((latest, meta) => {
+    const time = Number(meta?.online_at) || 0;
+    const latestTime = Number(latest?.online_at) || 0;
+    return !latest || time >= latestTime ? meta : latest;
+  }, null);
+}
+
 function connectPresence() {
   const c = client(); const myId = me()?.id;
   if (!c || !myId) return;
@@ -530,11 +633,13 @@ function connectPresence() {
         state.onlineIds = new Set(Object.keys(map));
         state.onlineModes = new Map();
         for (const [id, list] of Object.entries(map)) {
-          const meta = Array.isArray(list) && list.length ? list[0] : null;
-          state.onlineModes.set(id, (meta && meta.mode) || '');
+          const latest = pickLatestPresence(list);
+          state.onlineModes.set(id, latest?.mode || '');
         }
       } catch { state.onlineIds = new Set(); state.onlineModes = new Map(); }
-      if (document.getElementById('view-partners')?.classList.contains('active')) renderPartners();
+      const typing = document.activeElement?.closest?.('.partner-chat-form');
+      if (document.getElementById('view-partners')?.classList.contains('active') && !typing) renderPartners();
+      else updateBadges();
     };
     presenceChannel.on('presence', { event: 'sync' }, updateOnline);
     presenceChannel.on('presence', { event: 'join' }, updateOnline);

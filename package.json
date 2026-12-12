@@ -1,6 +1,6 @@
 {
   "name": "vocab-ielts",
-  "version": "0.32.0",
+  "version": "0.33.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,8 @@
     "release:dry": "node scripts/release.mjs --dry-run",
     "publish": "node scripts/publish.mjs",
     "e2e": "node e2e/run.mjs",
-    "test:e2e": "npm run build && node e2e/run.mjs"
+    "test:e2e": "npm run build && node e2e/run.mjs",
+    "test:e2e:mobile": "npm run build && node e2e/mobile.mjs"
   },
   "devDependencies": {
     "vite": "^6.1.0"
