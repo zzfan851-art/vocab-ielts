@@ -7,6 +7,7 @@ import { createListenAudio, listenRate, listenRateSelect } from './listening-aud
 const GOAL = 20;
 let deps = {};
 let practicePack = null;
+let practicePackData = null;
 let practiceTab = 'listening';
 let activePractice = null;
 let session = null;
@@ -86,7 +87,8 @@ async function loadPracticePacks() {
       return res.json();
     }).catch(error => { practicePack = null; throw error; });
   }
-  return practicePack;
+  practicePackData = await practicePack;
+  return practicePackData;
 }
 
 /* ---------------- 词汇学习 / 复习 ---------------- */
@@ -336,8 +338,15 @@ export async function renderCet4Practice() {
     if (item) return renderMcqPractice(body, item, practiceTab);
   }
   body.replaceChildren();
-  const intro = node('p', 'cet4-practice-note', '以下为原创 CET-4 风格练习，不是历年真题；听力练习附带配套录音。');
+  const totalWriting = (pack.writing || []).length + (pack.translation || []).length;
+  const intro = node('p', 'cet4-practice-note', `以下为原创 CET-4 风格练习，不是历年真题；听力 ${(pack.listening || []).length} 组完整录音 · 阅读 ${(pack.reading || []).length} 篇 · 写作/翻译 ${totalWriting} 题。`);
   body.append(intro);
+  const tabCounts = { listening: (pack.listening || []).length, reading: (pack.reading || []).length, writing: totalWriting };
+  document.querySelectorAll('[data-cet4-tab]').forEach(btn => {
+    const base = btn.dataset.cet4Tab === 'writing' ? '写作与翻译' : btn.dataset.cet4Tab === 'listening' ? '听力' : '阅读';
+    const count = tabCounts[btn.dataset.cet4Tab];
+    btn.textContent = count ? `${base} ${count}` : base;
+  });
   const grid = node('div', 'cet4-pack-grid');
   const done = state().practice || {};
   list.forEach(item => {
@@ -346,7 +355,7 @@ export async function renderCet4Practice() {
     head.append(node('span', 'cet4-chip', practiceTab === 'listening' ? '听力' : '阅读'));
     head.append(node('small', undefined, `${item.questions.length} 题 · 约 ${item.minutes} 分钟`));
     card.append(head, node('h3', undefined, item.title));
-    card.append(node('p', undefined, practiceTab === 'listening' ? '播放材料后作答，交卷自动评分。' : '阅读短文后完成选择题，交卷查看解析。'));
+    card.append(node('p', undefined, practiceTab === 'listening' ? (item.audio ? '含完整录音 · 播放后作答，交卷自动评分。' : '播放后作答，交卷自动评分。') : '阅读短文后完成选择题，交卷查看解析。'));
     const record = done[item.id];
     if (record) card.append(node('em', 'cet4-pack-done', `已完成 · ${record.score}/${record.total} 题`));
     const start = node('button', 'primary-button', record ? '再练一次' : '开始练习');
@@ -453,6 +462,15 @@ function renderMcqPractice(body, item, kind) {
     retry.type = 'button';
     retry.addEventListener('click', () => renderCet4Practice());
     resultBox.append(retry);
+    const pack = practicePackData;
+    const list = pack ? (kind === 'reading' ? pack.reading : pack.listening) : [];
+    const at = list.findIndex(x => x.id === item.id);
+    if (at >= 0 && at < list.length - 1) {
+      const next = node('button', 'primary-button', '下一组练习');
+      next.type = 'button';
+      next.addEventListener('click', () => { activePractice = list[at + 1].id; renderCet4Practice(); });
+      resultBox.append(next);
+    }
   });
 }
 
@@ -482,6 +500,7 @@ function renderWritingTranslation(body, pack) {
     const open = node('button', 'primary-button', '开始翻译');
     open.type = 'button';
     open.addEventListener('click', () => openTranslation(body, item));
+    card.append(open);
     wrap.append(card);
   });
   body.append(wrap);
@@ -613,7 +632,7 @@ export async function renderCet4Stats() {
   const grid = node('div', 'stats-grid stats-grid-wide');
   grid.append(
     statBig('已学四级词', learned, '累计学过的词'),
-    statBig('已掌握', mastered, '连续两次认识'),
+    statBig('已掌握', mastered, '三模式通过'),
     statBig('今日学习', todayLearned(), `目标 ${GOAL} 词`),
     statBig('连续学习', Number(s.streak) || 0, '天')
   );

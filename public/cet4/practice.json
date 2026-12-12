@@ -1,5 +1,5 @@
 {
-  "note": "原创 CET-4 风格练习内容（非真题，不含四级真题原文/音频）。由 Vocab IELTS 项目编写，可随项目一起分发。 听力录音由项目脚本合成，随项目以 CC BY 4.0 分发。",
+  "note": "原创 CET-4 风格练习内容（非真题，不含四级真题原文/音频）。由 Vocab IELTS 项目编写，可随项目一起分发。 听力录音由项目脚本合成，随项目以 CC BY 4.0 分发。 听力录音由项目脚本合成，随项目以 CC BY 4.0 分发。",
   "license": "CC BY 4.0（Vocab IELTS 原创练习内容）",
   "listening": [
     {
@@ -129,6 +129,262 @@
         }
       ],
       "audio": "./cet4/audio/listening-2.m4a"
+    },
+    {
+      "id": "l3",
+      "title": "校园新闻：共享单车新规",
+      "minutes": 6,
+      "script": "Welcome to Campus News. Starting next Monday, the university will introduce a new rule for shared bicycles on campus. Students will need to return bikes to marked parking areas near each dormitory and teaching building. Bikes left in walkways or emergency exits will be removed by security staff. The university says the change follows several complaints about blocked paths and safety risks. To help students adapt, the first week will be a trial period: staff will remind users instead of issuing fines. After that, repeated violations may result in a temporary ban from using shared bikes. The university also plans to add two hundred new bicycles before the end of the month, with more parking spaces near the library and sports center. Students can report problems through the campus service app. The news desk will continue to follow the story.",
+      "questions": [
+        {
+          "q": "When will the new rule start?",
+          "options": [
+            "Next Monday",
+            "Next month",
+            "Next Friday",
+            "Next term"
+          ],
+          "answer": 0,
+          "explain": "原文：'Starting next Monday'。"
+        },
+        {
+          "q": "Where should students return shared bikes?",
+          "options": [
+            "Near the library only",
+            "Marked parking areas",
+            "Under dormitory stairs",
+            "At the sports center"
+          ],
+          "answer": 1,
+          "explain": "原文：'marked parking areas near each dormitory and teaching building'。"
+        },
+        {
+          "q": "Why is the university introducing the rule?",
+          "options": [
+            "To reduce bike theft",
+            "To make more money",
+            "To improve safety and clear paths",
+            "To limit the number of students"
+          ],
+          "answer": 2,
+          "explain": "原文提到 complaints about blocked paths and safety risks。"
+        },
+        {
+          "q": "What will happen during the first week?",
+          "options": [
+            "Students will be fined",
+            "Staff will give reminders",
+            "Bikes will be banned",
+            "Parking will be free"
+          ],
+          "answer": 1,
+          "explain": "原文：'staff will remind users instead of issuing fines'。"
+        },
+        {
+          "q": "What is the university adding?",
+          "options": [
+            "Two hundred new bicycles",
+            "A new library",
+            "More security cameras",
+            "A bike repair shop"
+          ],
+          "answer": 0,
+          "explain": "原文：'add two hundred new bicycles'。"
+        }
+      ],
+      "audio": "./cet4/audio/listening-3.m4a"
+    },
+    {
+      "id": "l4",
+      "title": "长对话：暑期实习面试",
+      "minutes": 6,
+      "script": "W: Good morning. You must be here for the summer internship interview.\nM: Yes. I applied for the marketing assistant position.\nW: Welcome. Could you tell me why you are interested in marketing?\nM: I enjoy understanding what makes people choose a product. I also ran the social media account for our student union last year.\nW: That is useful experience. How many hours can you work each week?\nM: I can work three days a week, about twenty-four hours, from July to the end of August.\nW: Good. The internship is unpaid, but we provide a travel allowance and lunch. Would that be acceptable?\nM: Yes. I mainly want to learn how a real campaign is planned and measured.\nW: We will contact successful candidates by Friday. Do you have any questions?\nM: Could you tell me what a typical day looks like?\nW: You would help collect customer feedback, prepare simple reports, and sit in on planning meetings.\nM: That sounds like a good learning opportunity.",
+      "questions": [
+        {
+          "q": "What position is the man applying for?",
+          "options": [
+            "Sales manager",
+            "Marketing assistant",
+            "Social media editor",
+            "Travel agent"
+          ],
+          "answer": 1,
+          "explain": "原文：'the marketing assistant position'。"
+        },
+        {
+          "q": "What experience does the man mention?",
+          "options": [
+            "Running a student social media account",
+            "Working in a travel agency",
+            "Managing a restaurant",
+            "Teaching marketing"
+          ],
+          "answer": 0,
+          "explain": "原文：'ran the social media account for our student union'。"
+        },
+        {
+          "q": "How many hours can the man work each week?",
+          "options": [
+            "About twelve",
+            "About eighteen",
+            "About twenty-four",
+            "About forty"
+          ],
+          "answer": 2,
+          "explain": "原文：'about twenty-four hours'。"
+        },
+        {
+          "q": "What does the internship provide?",
+          "options": [
+            "A high salary",
+            "Free housing",
+            "A travel allowance and lunch",
+            "A full-time job"
+          ],
+          "answer": 2,
+          "explain": "原文：'we provide a travel allowance and lunch'。"
+        },
+        {
+          "q": "When will successful candidates be contacted?",
+          "options": [
+            "By Friday",
+            "By Monday",
+            "Next month",
+            "After August"
+          ],
+          "answer": 0,
+          "explain": "原文：'We will contact successful candidates by Friday'。"
+        }
+      ],
+      "audio": "./cet4/audio/listening-4.m4a"
+    },
+    {
+      "id": "l5",
+      "title": "短文：睡眠与学习效率",
+      "minutes": 5,
+      "script": "Most students know that sleep is important, but research shows it is also an active part of learning. During sleep, the brain sorts information from the day and strengthens the pathways that hold new knowledge. In one experiment, students who slept for eight hours after studying remembered more words than students who stayed awake for the same period. However, sleep duration alone is not enough. A regular schedule matters more than sleeping late on weekends. Researchers also warn that cutting sleep by even one or two hours can reduce memory performance the next day. For students preparing for exams, the message is simple: a good night's sleep may be one of the most effective study tools. Instead of studying all night, review difficult material early in the evening and allow your brain to process it overnight.",
+      "questions": [
+        {
+          "q": "What is the main idea of the passage?",
+          "options": [
+            "Students should study all night",
+            "Sleep is an important study tool",
+            "Dreams predict exam results",
+            "Adults need less sleep than students"
+          ],
+          "answer": 1,
+          "explain": "文章核心：睡眠是有效的学习工具。"
+        },
+        {
+          "q": "What did the experiment find?",
+          "options": [
+            "Sleeping students remembered more words",
+            "Staying awake improved memory",
+            "Sleep had no effect",
+            "Students all slept for four hours"
+          ],
+          "answer": 0,
+          "explain": "原文：students who slept... remembered more words。"
+        },
+        {
+          "q": "What matters more than sleeping late on weekends?",
+          "options": [
+            "A regular sleep schedule",
+            "Drinking coffee",
+            "Sleeping in a dark room",
+            "Taking afternoon naps"
+          ],
+          "answer": 0,
+          "explain": "原文：'A regular schedule matters more than sleeping late on weekends'。"
+        },
+        {
+          "q": "What can cutting sleep by one or two hours do?",
+          "options": [
+            "Improve attention",
+            "Reduce memory performance",
+            "Increase creativity",
+            "Make people less hungry"
+          ],
+          "answer": 1,
+          "explain": "原文：'can reduce memory performance the next day'。"
+        },
+        {
+          "q": "What does the speaker advise students to do?",
+          "options": [
+            "Study difficult material early in the evening",
+            "Study all night before exams",
+            "Sleep only on weekends",
+            "Stop reviewing for exams"
+          ],
+          "answer": 0,
+          "explain": "原文：'review difficult material early in the evening'。"
+        }
+      ],
+      "audio": "./cet4/audio/listening-5.m4a"
+    },
+    {
+      "id": "l6",
+      "title": "对话：校园健康餐计划",
+      "minutes": 5,
+      "script": "W: I noticed the cafeteria has a new healthy menu. Is it popular?\nM: Yes, the vegetable bowls sell out quickly, but some students think they are too expensive.\nW: How much are they?\nM: Twelve yuan, compared with eight yuan for the regular rice dish. The university says the price reflects fresh ingredients and smaller portions of meat.\nW: Are they offering any discount?\nM: For the first month, students can get ten percent off if they bring their own lunch box. The cafeteria is also adding nutritional information to each dish.\nW: That is helpful. Do they plan to keep the regular menu?\nM: Yes, both menus will be available. The health menu is not compulsory.\nW: I see. Maybe I will try the vegetable bowl tomorrow.",
+      "questions": [
+        {
+          "q": "What new menu is the cafeteria offering?",
+          "options": [
+            "A breakfast menu",
+            "A healthy menu",
+            "A fast-food menu",
+            "A dessert menu"
+          ],
+          "answer": 1,
+          "explain": "原文：'a new healthy menu'。"
+        },
+        {
+          "q": "What do some students think about the healthy food?",
+          "options": [
+            "It is too cheap",
+            "It is too expensive",
+            "It is too spicy",
+            "It is unhealthy"
+          ],
+          "answer": 1,
+          "explain": "原文：'some students think they are too expensive'。"
+        },
+        {
+          "q": "How much is a vegetable bowl?",
+          "options": [
+            "Eight yuan",
+            "Ten yuan",
+            "Twelve yuan",
+            "Twenty yuan"
+          ],
+          "answer": 2,
+          "explain": "原文：'Twelve yuan'。"
+        },
+        {
+          "q": "How can students get a discount?",
+          "options": [
+            "By bringing their own lunch box",
+            "By eating before noon",
+            "By buying two bowls",
+            "By joining a club"
+          ],
+          "answer": 0,
+          "explain": "原文：ten percent off if they bring their own lunch box。"
+        },
+        {
+          "q": "What will happen to the regular menu?",
+          "options": [
+            "It will be removed",
+            "It will be available as well",
+            "It will be more expensive",
+            "It will only be for teachers"
+          ],
+          "answer": 1,
+          "explain": "原文：'both menus will be available'。"
+        }
+      ],
+      "audio": "./cet4/audio/listening-6.m4a"
     }
   ],
   "reading": [
@@ -255,6 +511,132 @@
           "explain": "结尾：'paths, lighting and safe access'。"
         }
       ]
+    },
+    {
+      "id": "r3",
+      "title": "Urban Green Spaces",
+      "minutes": 8,
+      "text": "Urban green spaces—parks, community gardens, and tree-lined streets—are often treated as decoration. Yet a growing body of research shows they play a practical role in city life.\n\nTrees provide shade and lower temperatures during heat waves. Green areas also absorb rainwater, reducing pressure on drainage systems during heavy storms. Access to parks has been linked with better mental health and more physical activity, especially for children and older people.\n\nHowever, not everyone benefits equally. Wealthier neighborhoods often have more and better-maintained green spaces, while low-income areas may have fewer trees and less safe parks. Some cities now use mapping tools to identify neighborhoods with the greatest need. Planning decisions that involve residents can also help ensure new parks serve local needs, rather than attracting property development that pushes existing residents out.\n\nThe lesson is that green space is not simply a luxury; it is part of urban infrastructure, like roads, water, and public transport.",
+      "questions": [
+        {
+          "q": "What is the main argument of the passage?",
+          "options": [
+            "Green spaces are only decorative",
+            "Green spaces are part of urban infrastructure",
+            "Cities should remove parks",
+            "Trees cause drainage problems"
+          ],
+          "answer": 1,
+          "explain": "文章结论：green space ... part of urban infrastructure。"
+        },
+        {
+          "q": "How do trees help during heat waves?",
+          "options": [
+            "They produce more rainwater",
+            "They provide shade and lower temperatures",
+            "They remove public transport",
+            "They attract property development"
+          ],
+          "answer": 1,
+          "explain": "原文：'provide shade and lower temperatures during heat waves'。"
+        },
+        {
+          "q": "What do green areas do during heavy storms?",
+          "options": [
+            "Absorb rainwater",
+            "Block drainage",
+            "Create stronger winds",
+            "Increase temperatures"
+          ],
+          "answer": 0,
+          "explain": "原文：'absorb rainwater, reducing pressure on drainage systems'。"
+        },
+        {
+          "q": "What inequality does the passage mention?",
+          "options": [
+            "Wealthier areas have better green spaces",
+            "Poor areas have more parks",
+            "Only children can use parks",
+            "Trees are illegal in some areas"
+          ],
+          "answer": 0,
+          "explain": "原文提到 wealthier neighborhoods often have more and better-maintained green spaces。"
+        },
+        {
+          "q": "What can help new parks meet local needs?",
+          "options": [
+            "Selling public land",
+            "Involving residents in planning",
+            "Building more roads",
+            "Removing mapping tools"
+          ],
+          "answer": 1,
+          "explain": "原文：'Planning decisions that involve residents...'。"
+        }
+      ]
+    },
+    {
+      "id": "r4",
+      "title": "Learning Online",
+      "minutes": 8,
+      "text": "Online courses have made it possible for people to study from almost anywhere, but they are not automatically more accessible or effective. A flexible schedule helps learners with jobs or caring responsibilities, and recorded lessons can be watched repeatedly.\n\nAt the same time, online study requires self-discipline and reliable technology. Students without a quiet place to study or a stable internet connection may fall behind. Research suggests that interaction matters: courses with regular discussion, feedback, and small group work have higher completion rates than those that simply upload videos. Teachers also need training to design activities that encourage participation rather than passive watching.\n\nFor these reasons, many institutions are adopting a blended approach, combining online materials with face-to-face sessions. The goal is not to replace the classroom completely, but to use each mode for what it does best.",
+      "questions": [
+        {
+          "q": "What advantage of online courses is mentioned?",
+          "options": [
+            "They are always easier",
+            "Learners can study flexibly",
+            "They need no technology",
+            "They replace teachers"
+          ],
+          "answer": 1,
+          "explain": "原文：'A flexible schedule helps learners...'。"
+        },
+        {
+          "q": "What can cause students to fall behind online?",
+          "options": [
+            "Too much discussion",
+            "Poor technology or study space",
+            "Regular feedback",
+            "Small group work"
+          ],
+          "answer": 1,
+          "explain": "原文：'without a quiet place... or a stable internet connection may fall behind'。"
+        },
+        {
+          "q": "Which courses have higher completion rates?",
+          "options": [
+            "Courses that only upload videos",
+            "Courses with interaction and feedback",
+            "Courses with no assignments",
+            "Courses taught only in classrooms"
+          ],
+          "answer": 1,
+          "explain": "原文：'courses with regular discussion, feedback, and small group work have higher completion rates'。"
+        },
+        {
+          "q": "What do teachers need according to the passage?",
+          "options": [
+            "Training in course design",
+            "Fewer students",
+            "More recorded videos",
+            "No group activities"
+          ],
+          "answer": 0,
+          "explain": "原文：'Teachers also need training to design activities...'。"
+        },
+        {
+          "q": "What is the blended approach?",
+          "options": [
+            "Replacing classrooms completely",
+            "Combining online materials with face-to-face sessions",
+            "Only using recorded lessons",
+            "Studying without teachers"
+          ],
+          "answer": 1,
+          "explain": "原文：'combining online materials with face-to-face sessions'。"
+        }
+      ]
     }
   ],
   "writing": [
@@ -275,6 +657,13 @@
       "title": "Writing 3: The Value of Time Management",
       "prompt": "Write a short essay on the importance of time management for college students. Your essay should include specific examples and suggestions. You should write at least 150 words.",
       "words": 150
+    },
+    {
+      "id": "w4",
+      "title": "Writing Task: Part-time Jobs",
+      "prompt": "Some people believe that university students should take a part-time job while studying. Others think students should focus only on their studies. Discuss both views and give your own opinion. Write at least 120 words.",
+      "minutes": 30,
+      "words": 120
     }
   ],
   "translation": [
@@ -295,6 +684,14 @@
       "title": "翻译 3：城市绿化",
       "zh": "近年来，越来越多的城市开始重视绿化。公园和街道两旁的树木不仅能美化环境，还能降温并吸收雨水，从而减少城市内涝的风险。",
       "reference": "In recent years, more and more cities have begun to pay attention to greening. Trees in parks and along streets can not only beautify the environment, but also lower temperatures and absorb rainwater, thereby reducing the risk of urban flooding."
+    },
+    {
+      "id": "t4",
+      "title": "翻译练习：中国茶文化",
+      "prompt": "中国的茶文化有着悠久的历史。茶不仅是日常饮品，也是待客和社交的重要方式。近年来，越来越多的年轻人开始学习传统茶艺，茶馆也成为人们交流与放松的场所。",
+      "reference": "Chinese tea culture has a long history. Tea is not only a daily drink but also an important way of welcoming guests and socializing. In recent years, more and more young people have begun to learn traditional tea art, and tea houses have become places for people to communicate and relax.",
+      "minutes": 20,
+      "zh": "中国的茶文化有着悠久的历史。茶不仅是日常饮品，也是待客和社交的重要方式。近年来，越来越多的年轻人开始学习传统茶艺，茶馆也成为人们交流与放松的场所。"
     }
   ]
 }
