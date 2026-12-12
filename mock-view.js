@@ -29,6 +29,8 @@ function notify(message){
  el.__mockTimer=setTimeout(()=>el.classList.remove('show'),2200);
 }
 export function setupMock(getOwner,getEntries,write){owner=getOwner;entries=getEntries;commit=write;}
+export function openMockSubject(id){ if(subjects[id]) subject=id; renderMock(); }
+
 export function stopMock(){revision++;clearInterval(timer);if(mockRecorder&&mockRecorder.state==='recording'){try{mockRecorder.stop();}catch{}}if(mockRecognition){try{mockRecognition.stop();}catch{}}mockRecorder=null;mockRecognition=null;root()?.querySelectorAll('audio').forEach(a=>a.pause());}
 function parseQuestionDetail(text,count,startN){
  const lines=String(text||'').split('\n').map(x=>x.trim()).filter(Boolean);

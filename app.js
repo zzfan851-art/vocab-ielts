@@ -1,5 +1,5 @@
 import {setupExams, setupArchive, renderExam, renderArchive, leaveExam, refreshExamArchive} from "./exam-view.js";
-import {renderMock, stopMock} from "./mock-view.js";
+import {renderMock, stopMock, openMockSubject} from "./mock-view.js";
 import {setupPartners, refreshPartners, renderPartners, refreshPresenceMode} from "./partners.js";
 import {renderCet4Vocab, updateCet4HomeMeta} from "./cet4-lib.js";
 import {setupCet4, renderCet4Practice, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
@@ -155,11 +155,34 @@ function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("sh
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function difficultyOf(w){return Object.prototype.hasOwnProperty.call(DIFFICULTY_LABEL,w.difficulty)?w.difficulty:"intermediate";}
 function difficultyText(w){return DIFFICULTY_LABEL[difficultyOf(w)]||"进阶";}
+function findUnfinishedMock(){
+ const entries=data.examEntries||{};
+ for(const [key,value] of Object.entries(entries)){
+  const match=key.match(/mock-v1\/(listening|reading|writing|speaking)$/);
+  if(!match||!value||value.done)continue;
+  if(!value.end&&!(Array.isArray(value.answers)&&value.answers.length))continue;
+  return {subject:match[1],entry:value};
+ }
+ return null;
+}
+function renderPracticeHub(){
+ const resume=document.getElementById("practice-hub-resume");
+ if(!resume)return;
+ resume.replaceChildren();
+ const unfinished=findUnfinishedMock();
+ if(!unfinished)return;
+ const labels={listening:"听力",reading:"阅读",writing:"写作",speaking:"口语"};
+ const card=document.createElement("article");card.className="practice-resume-card";
+ const copy=document.createElement("div");
+ const eyebrow=document.createElement("div");eyebrow.className="eyebrow";eyebrow.textContent="UNFINISHED MOCK";
+ const title=document.createElement("strong");title.textContent=`继续${labels[unfinished.subject]||"单科"}模考`;
+ const hint=document.createElement("small");hint.textContent="上次的试卷和作答还在，直接回到作答页。";
+ copy.append(eyebrow,title,hint);
+ const btn=document.createElement("button");btn.type="button";btn.className="primary-button";btn.textContent="继续模考 →";
+ btn.addEventListener("click",()=>{setView("mock");setTimeout(()=>openMockSubject(unfinished.subject),0);});
+ card.append(copy,btn);resume.append(card);
+}
 function setView(view){
-  const reduce=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-  if(view!==currentView&&document.startViewTransition&&!reduce){
-    try{document.startViewTransition(()=>setViewNow(view));return;}catch{/* 回退 */}
-  }
   setViewNow(view);
 }
 function setViewNow(view){
@@ -169,16 +192,50 @@ function setViewNow(view){
   if(!wordPacksLoaded && (view==="library" || view==="review")) ensureWordPacks().then(()=>{ if(currentView===view) renderCurrentView(); });
   currentView=view;$$(".view").forEach(el=>el.classList.toggle("active",el.id===`view-${view}`));
   $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
-  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",practice:"真题练习",mock:"单科模考",archive:"过往真题",partners:"学习伙伴",cet4:"四级首页","cet4-vocab":"四级词汇","cet4-practice":"四级练习","cet4-stats":"四级统计"};$("#crumb-current").textContent=names[view];
+  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",practice:"真题练习","practice-hub":"练习",mock:"单科模考",archive:"过往真题",partners:"学习伙伴",cet4:"四级首页","cet4-vocab":"四级词汇","cet4-practice":"四级练习","cet4-stats":"四级统计"};$("#crumb-current").textContent=names[view];
   renderCurrentView(); window.scrollTo(0,0);
 }
-const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,practice:renderExam,mock:renderMock,archive:renderArchive,partners:renderPartners,cet4:renderCet4,"cet4-vocab":renderCet4Vocab,"cet4-practice":renderCet4Practice,"cet4-stats":renderCet4Stats};
+const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,practice:renderExam,"practice-hub":renderPracticeHub,mock:renderMock,archive:renderArchive,partners:renderPartners,cet4:renderCet4,"cet4-vocab":renderCet4Vocab,"cet4-practice":renderCet4Practice,"cet4-stats":renderCet4Stats};
 function renderCurrentView(){
   renderers[currentView]?.();
   if(currentView!=="home"&&currentView!=="review") updateReviewBadge();
 }
 function updateReviewBadge(count=dueWords().length){$("#review-count").textContent=count;}
 function renderAll(){renderCurrentView();try{refreshExamArchive();}catch{}}
+function todayStudyMs(){
+ return Object.values(data.sessions||{}).filter(s=>s&&s.day===todayKey()).reduce((sum,s)=>sum+(Number(s.ms)||0),0);
+}
+function homeNextState(){
+ const learned=(data.daily[todayKey()]||[]).length;
+ const due=dueWords().length;
+ const quiz=data.quizzes?.[todayKey()];
+ const minutes=Math.floor(todayStudyMs()/60000);
+ const pool=dailyPool().length;
+ if(quiz){
+  const answered=quiz.answers.length;
+  return {action:"quiz",label:answered>=15?"查看今日小测成绩":"继续今日小测",hint:`今日小测 ${answered}/15 题 · 有效学习 ${minutes} 分钟`};
+ }
+ if(quizReady()&&pool===15){
+  return {action:"quiz",label:"开始今日小测",hint:`有效学习 ${minutes} 分钟 · 今日新词 ${learned}/${data.goal} · 小测已解锁（15 题）`};
+ }
+ if(learned<data.goal){
+  return {action:"learn",label:learned?"继续背词":"开始今日学习",hint:`有效学习 ${minutes}/10 分钟 · 今日新词 ${learned}/${data.goal} · 小测还需 ${Math.max(0,15-pool)} 个词`};
+ }
+ if(due>0){
+  return {action:"review",label:`开始复习 ${due} 词`,hint:`有效学习 ${minutes}/10 分钟 · 到期复习 ${due} 词`};
+ }
+ return {action:"learn",label:"继续背词",hint:`有效学习 ${minutes}/10 分钟 · 小测还需 ${Math.max(0,15-pool)} 个词`};
+}
+function startDailyStudy(){
+ const fresh=WORDS.filter(w=>wordState(w).seen===0);
+ openStudy(fresh.slice(0,10).length?fresh.slice(0,10):dueWords().slice(0,10));
+}
+function runHomeAction(){
+ const state=homeNextState();
+ if(state.action==="quiz")openQuiz();
+ else if(state.action==="review")startReview();
+ else startDailyStudy();
+}
 function renderHome(){
   renderQuizEntry();
   const today=data.daily[todayKey()]||[],learned=today.length,mastered=WORDS.filter(w=>wordState(w).status==="mastered").length;
@@ -189,9 +246,11 @@ function renderHome(){
   const heroLearned=$("#hero-learned");if(heroLearned)heroLearned.textContent=learned;
   const ring=$("#hero-ring");
   if(ring){const circumference=2*Math.PI*86;ring.style.strokeDasharray=String(circumference);ring.style.strokeDashoffset=String(circumference*(1-Math.min(1,learned/Math.max(1,data.goal))));}
-  const heroReview=$("#hero-review-count");if(heroReview)heroReview.textContent=dueCount;
+  const next=homeNextState();
+  const nextBtn=$("#start-learning");
+  if(nextBtn){nextBtn.innerHTML=`${next.label} <span>→</span>`;nextBtn.dataset.action=next.action;}
+  const hint=$("#home-next-hint");if(hint)hint.textContent=next.hint;
   const quickReview=$("#quick-review-count");if(quickReview)quickReview.textContent=dueCount;
-  const heroReviewBtn=$("#start-review-hero");if(heroReviewBtn)heroReviewBtn.disabled=dueCount===0;
   const recent=(data.history||[]).map(id=>WORDS.find(w=>w.id===id)).filter(Boolean).slice(0,4);
   $("#recent-list").innerHTML=recent.length?recent.map(w=>{const s=statusClass(wordState(w).status);return `<div class="recent-row"><span class="recent-word">${escapeHtml(w.word)}</span><span class="recent-meaning">${escapeHtml(w.meaning)}</span><span class="status-chip ${s}">${statusText(s)}</span></div>`}).join(""):`<div class="empty-state">你的学习记录会显示在这里。先从今天的第一个单词开始吧。</div>`;
   updateReviewBadge();
@@ -324,24 +383,45 @@ function showStudyCard(){
   if(studyMode==="listening")setTimeout(()=>{if($("#study-modal").classList.contains("open"))speak(w.word);},350);
 }
 function completeStudy(){
-  if(!studyClock)return;
-  if(studyClock.read()<minimumMs){
-    extraPractice=true;
-    sessionIndex=0;
-    toast("本组词已练完，继续巩固至 10 分钟");
-    showStudyCard();
-    return;
-  }
-  const duration=Math.floor(studyClock.read());
+ if(!studyClock)return;
+ const duration=Math.floor(studyClock.read());
+ const locked=duration<minimumMs;
+ if(!locked){
   record(supabaseClient,"study_completed");
   data.sessions[crypto.randomUUID()]={day:todayKey(),ms:duration};
-  studyClock=null;
-  $("#switch-mode").disabled=true;
-  $("#session-timer").textContent="本次有效背词 "+timerText(duration);
   saveData();
-  $("#flashcard").classList.add("hidden");$("#study-actions").classList.add("hidden");$("#study-complete").classList.remove("hidden");$("#session-progress").style.width="100%";$("#session-count").textContent=`${sessionWords.length} / ${sessionWords.length}`;
-  $("#complete-copy").textContent=`你完成了 ${sessionWords.length} 个单词的练习。复习时间已自动安排。`;renderAll();
-  $("#finish-study").textContent=!$("#daily-test").disabled?"进入今日小测":"返回学习空间";
+ }
+ $("#switch-mode").disabled=true;
+ $("#session-timer").textContent=`本次有效学习 ${timerText(duration)}`;
+ $("#flashcard").classList.add("hidden");$("#study-actions").classList.add("hidden");
+ $("#study-complete").classList.remove("hidden");$("#session-progress").style.width="100%";$("#session-count").textContent=`${sessionWords.length} / ${sessionWords.length}`;
+ const quiz=data.quizzes?.[todayKey()];
+ const unlocked=quizReady()&&dailyPool().length===15;
+ const quizBtn=$("#study-quiz");
+ const finish=$("#finish-study");
+ const left=Math.max(0,minimumMs-duration);
+ if(quiz||unlocked){
+  if(quizBtn)quizBtn.classList.remove("hidden");
+  if(finish)finish.textContent="继续练习";
+  $("#complete-copy").textContent=`本次有效学习 ${Math.floor(duration/60000)} 分钟 · 今日新词 ${(data.daily[todayKey()]||[]).length}/${data.goal} · 小测已解锁`;
+ }else{
+  if(quizBtn)quizBtn.classList.add("hidden");
+  const needWords=Math.max(0,data.goal-(data.daily[todayKey()]||[]).length);
+  if(locked){
+   if(finish){finish.textContent=`继续练习（还差 ${Math.ceil(left/60000)} 分钟）`;finish.dataset.mode="continue";}
+   $("#complete-copy").textContent=`本组词练完了。有效学习 ${timerText(duration)}，还差 ${timerText(left)} 解锁小测。`;
+  }else{
+   if(finish){finish.textContent="继续背新词";finish.dataset.mode="new";}
+   $("#complete-copy").textContent=`本次有效学习 ${Math.floor(duration/60000)} 分钟。${needWords?`还差 ${needWords} 个新词`:"还需更多今日词汇"}才能组成 15 题小测。`;
+  }
+ }
+ renderAll();
+}
+function continuePractice(){
+ if(!studyClock)return;
+ extraPractice=true;sessionIndex=0;
+ $("#study-complete").classList.add("hidden");$("#flashcard").classList.remove("hidden");$("#study-actions").classList.remove("hidden");
+ showStudyCard();
 }
 function closeStudy(){if(studyClock){toast("已结束本次练习，单词进度已保存");studyClock=null;} studyGeneration++;$("#study-modal").classList.remove("open");$("#study-modal").setAttribute("aria-hidden","true");renderAll();}
 function nextWord(rating){
@@ -566,7 +646,7 @@ function showLaunchWordmark(){
   };
   window.addEventListener('pointerdown',dismiss,true);
   window.addEventListener('keydown',dismiss,true);
-  setTimeout(dismiss,800);
+  setTimeout(dismiss,450);
 }
 function toggleTheme(){document.body.classList.toggle("dark");try{localStorage.setItem("vocab-ielts-theme",document.body.classList.contains("dark")?"dark":"light");}catch{}}
 function openAccount(){$("#account-modal").classList.add("open");$("#account-modal").setAttribute("aria-hidden","false");if(supabaseClient||!hasCloudConfig())refreshAccountUI();else startCloud();}
@@ -944,7 +1024,8 @@ function timerText(ms){
 function trackFocus(){
   if(!studyClock)return;
   studyClock.active(!document.hidden && document.hasFocus());
-  $("#session-timer").textContent="本次背词 "+timerText(studyClock.read())+" / 至少 10:00";
+  const elapsed=studyClock.read(),left=Math.max(0,minimumMs-elapsed);
+ $("#session-timer").textContent=left>0?`有效学习 ${timerText(elapsed)} · 还差 ${timerText(left)} 解锁小测`:`有效学习 ${timerText(elapsed)} · 今日小测已解锁`;
 }
 function dailyPool(){
   const yesterday=new Date();
@@ -1348,7 +1429,8 @@ function init(){
   $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
   $$("[data-go]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.go)));
   $("#theme-toggle").addEventListener("click",toggleTheme);$("#top-theme").addEventListener("click",toggleTheme);
-  $("#start-learning").addEventListener("click",()=>{const fresh=WORDS.filter(w=>wordState(w).seen===0);openStudy(fresh.slice(0,10).length?fresh.slice(0,10):dueWords().slice(0,10));});
+  $("#start-learning").addEventListener("click",runHomeAction);
+  $("#study-quiz")?.addEventListener("click",()=>{closeStudy();openQuiz();});
   $("#start-review")?.addEventListener("click",startReview);
   $("#start-review-hero")?.addEventListener("click",startReview);
   $("#edit-goal").addEventListener("click",()=>{const n=prompt("设置每日学习目标（5–100 个单词）",data.goal);if(n===null)return;data.goal=Math.max(5,Math.min(100,parseInt(n,10)||data.goal));saveData();renderHome();toast("每日目标已更新");});
@@ -1390,7 +1472,11 @@ function init(){
     const speaker=e.target.closest("[data-speak]");if(speaker){speak(speaker.dataset.speak);return;}
     const wod=e.target.closest("button[data-word]");if(wod){showWordDetail(wod.dataset.word);}
   });
-  $("#close-study").addEventListener("click",closeStudy);$("#finish-study").addEventListener("click",()=>{closeStudy();if(!$("#daily-test").disabled)openQuiz();});
+  $("#close-study").addEventListener("click",closeStudy);$("#finish-study").addEventListener("click",()=>{
+  const mode=$("#finish-study").dataset.mode;
+  if(mode==="continue"){continuePractice();return;}
+  closeStudy();startDailyStudy();
+ });
   $("#study-modal").addEventListener("click",e=>{if(e.target.id==="study-modal")closeStudy();});
   $("#reveal-answer").addEventListener("click",reveal);$("#know-word").addEventListener("click",()=>nextWord("good"));$("#dont-know").addEventListener("click",()=>nextWord("again"));
   $("#switch-mode").addEventListener("click",()=>{const modes=["recognition","typing","listening"];studyMode=modes[(modes.indexOf(studyMode)+1)%modes.length];showStudyCard();});

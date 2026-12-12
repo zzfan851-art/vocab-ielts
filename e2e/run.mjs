@@ -81,7 +81,7 @@ async function main(){
   }else{
    if(!CHROME)throw new Error('未找到 Chrome/Chromium，且本机 9222 调试端口不可用');
    profile=await mkdtemp(path.join(tmpdir(),'vocab-ielts-e2e-'));
-   launched=spawn(CHROME,['--headless=new','--remote-debugging-port=9337',`--user-data-dir=${profile}`,'--no-first-run','--disable-gpu','--mute-audio','--window-size=1280,900'],{stdio:'ignore'});
+   launched=spawn(CHROME,['--headless=new','--no-sandbox','--disable-setuid-sandbox','--disable-dev-shm-usage','--remote-debugging-port=9337',`--user-data-dir=${profile}`,'--no-first-run','--disable-gpu','--mute-audio','--window-size=1280,900'],{stdio:'ignore'});
    await waitJson('http://127.0.0.1:9337/json/version',15000);
    const list=await waitJson('http://127.0.0.1:9337/json/list',8000);
    tab=list.find(t=>t.type==='page');
@@ -97,7 +97,7 @@ async function main(){
    if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')errors.push('console: '+m.params.args.map(a=>a.value||a.description||'').join(' '));
   });
   await send('Runtime.enable');await send('Page.enable');
-  if(!launched){await send('Page.navigate',{url:`http://127.0.0.1:${PORT}/`});}
+  await send('Page.navigate',{url:`http://127.0.0.1:${PORT}/`});
   const ev=async(expr)=>{const r=await send('Runtime.evaluate',{expression:expr,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw new Error((r.exceptionDetails.exception&&r.exceptionDetails.exception.description)||r.exceptionDetails.text);return r.result.value;};
   const waitFor=async(expr,timeout=20000,label=expr)=>{const end=Date.now()+timeout;while(Date.now()<end){try{if(await ev(expr))return true;}catch{}await sleep(200);}throw new Error('等待超时：'+label);};
   await sleep(1500);
@@ -106,6 +106,8 @@ async function main(){
    await waitFor(`document.querySelector('#view-home')?.classList.contains('active')`,15000);
    const title=await ev(`document.title`);
    assert(title.includes('Vocab IELTS'),'标题异常: '+title);
+   assert((await ev(`document.querySelector('.hero-copy h1')?.innerText||''`)).includes('Hi'),'首页问候语缺失');
+   assert((await ev(`document.querySelector('#home-next-hint')?.textContent||''`)).length>5,'首页下一步提示缺失');
    // 每次测试从干净状态开始（清掉上次的模考记录/本地数据）
    await ev(`localStorage.clear(); try{indexedDB.deleteDatabase('vocab-ielts-exams')}catch(e){} 'cleared'`);
    await send('Page.reload');
@@ -177,6 +179,14 @@ async function main(){
    await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`,5000,'方向选择弹窗');
    await ev(`document.querySelector('.service-option[data-service=ielts]').click()`);
    await waitFor(`document.querySelector('#view-home')?.classList.contains('active')`,5000,'回到雅思首页');
+  });
+  await step('练习中心：三入口与未完成模考续做',async()=>{
+   await ev(`document.querySelector('[data-view=practice-hub]').click()`);
+   await waitFor(`document.querySelector('#view-practice-hub')?.classList.contains('active')`,6000,'练习中心');
+   assert(await ev(`document.querySelectorAll('#view-practice-hub .practice-hub-card').length`)===3,'练习中心入口数量异常');
+   await ev(`document.querySelector('#view-practice-hub .practice-hub-card[data-go=practice]').click()`);
+   await waitFor(`document.querySelector('#view-practice')?.classList.contains('active')`,6000,'进入真题练习');
+   await ev(`document.querySelector('[data-view=home]').click()`);
   });
   await step('单词库加载与分类',async()=>{
    await ev(`document.querySelector('[data-view=library]').click()`);

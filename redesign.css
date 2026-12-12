@@ -507,8 +507,8 @@ body.dark .danger-text{color:#ff6b6b}
   .partner-chat-messages{max-height:46vh}
 }
 
-.launch-wordmark{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;background:var(--bg);color:var(--text);pointer-events:none;animation:vocab-launch-exit 240ms ease-out 510ms both}
-.launch-wordmark>span{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:clamp(38px,8vw,68px);letter-spacing:-.06em;font-weight:650;line-height:1.1;animation:vocab-launch-type 330ms ease-out both}
+.launch-wordmark{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;background:var(--bg);color:var(--text);pointer-events:none;animation:vocab-launch-exit 160ms ease-out 250ms both}
+.launch-wordmark>span{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:clamp(38px,8vw,68px);letter-spacing:-.06em;font-weight:650;line-height:1.1;animation:vocab-launch-type 170ms ease-out both}
 .launch-wordmark b{font-weight:350}
 @keyframes vocab-launch-type{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @keyframes vocab-launch-exit{from{opacity:1}to{opacity:0;visibility:hidden}}
@@ -833,7 +833,7 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
 }
 /* 列表渲染减负 */
 .word-card,.cet4-word,.partner-card,.cet4-pack-card,.archive-card{contain:layout style paint}
-.cet4-word,.recent-row{content-visibility:auto;contain-intrinsic-size:auto 88px}
+.cet4-word,.recent-row{content-visibility:visible}
 .cet4-lib-list,.word-grid,.archive-list{contain:layout style}
 .partner-avatar.online::after{content:"";position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:var(--green);border:2px solid var(--surface);box-shadow:0 0 0 2px rgba(76,208,138,.18)}
 .partner-avatar{position:relative}
@@ -857,3 +857,96 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
 @media (prefers-reduced-motion:reduce){
   ::view-transition-old(root),::view-transition-new(root){animation:none!important}
 }
+
+/* ============================================================
+   0.32.0：动线与交互反馈 + 流体玻璃（参考 MIT 开源实现）
+   参考：kevinbism/liquid-glass-effect（MIT）、kubai087/glasswork（MIT，rim light/bevel 思路）
+   ============================================================ */
+/* 首页单一主行动 */
+.home-next-hint{font-size:11px;color:var(--muted);line-height:1.7;margin-top:10px;max-width:440px}
+.home-grid{grid-template-columns:1fr 1fr}
+.home-grid .quiz-panel{display:none}
+.hero-actions .primary-button{padding:12px 22px;font-size:13px}
+
+/* 练习中心 */
+.practice-hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.practice-hub-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:22px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.65),rgba(255,255,255,.2)),var(--surface);color:var(--text);font:inherit;cursor:pointer;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 10px 30px rgba(20,30,50,.045);transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .3s var(--ease)}
+body.dark .practice-hub-card{background:linear-gradient(180deg,rgba(255,255,255,.05),transparent),var(--surface)}
+.practice-hub-card:hover{transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 16px 38px rgba(20,30,50,.09)}
+.practice-hub-icon{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue);font-size:17px;margin-bottom:6px}
+.practice-hub-card strong{font-size:15px;letter-spacing:-.02em}
+.practice-hub-card small{font-size:11px;color:var(--muted);line-height:1.65}
+.practice-hub-arrow{position:absolute;right:20px;top:24px;color:var(--muted-2)}
+.practice-resume-card{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;background:linear-gradient(120deg,var(--blue-soft),var(--surface));border:1px solid rgba(0,113,227,.18);border-radius:16px;padding:16px 20px;margin-bottom:4px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 24px rgba(0,80,180,.06)}
+.practice-resume-card strong{display:block;font-size:15px;margin:3px 0 2px}
+.practice-resume-card small{font-size:10.5px;color:var(--muted)}
+.practice-resume-card .primary-button{padding:10px 16px;font-size:12px}
+
+/* 背词完成：继续练习 / 小测 */
+.study-complete-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.study-complete-actions .primary-button,.study-complete-actions .secondary-button{min-width:140px}
+#study-quiz.hidden{display:none!important}
+.focus-time{position:sticky;top:0;z-index:2;background:linear-gradient(180deg,var(--surface) 70%,transparent);padding:4px 0 6px;margin:0 0 2px!important;font-variant-numeric:tabular-nums}
+
+/* 题目与作答集中 */
+.exam-answer-block{margin:14px 0 4px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2)}
+.exam-answer-block label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px}
+.exam-answer-block textarea{margin-top:0}
+#ex-questions{margin-top:12px}
+
+/* 内容区短淡入（替代整页缩放） */
+@keyframes contentFade{from{opacity:0}to{opacity:1}}
+.view.active{animation:contentFade .14s ease-out both!important}
+@supports (view-transition-name: root){
+  ::view-transition-old(root),::view-transition-new(root){animation:none!important}
+}
+
+/* 固定导航：手机端纯色，减少模糊重绘 */
+@media (max-width:840px){
+  .topbar{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+  body.dark .topbar{background:var(--bg)}
+  .mobile-nav{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 -1px 0 var(--line),0 -8px 24px rgba(0,0,0,.04)}
+  body.dark .mobile-nav{background:var(--surface)}
+  .home-grid{grid-template-columns:1fr 1fr}
+  .practice-hub-grid{grid-template-columns:1fr}
+  .practice-hub-card{flex-direction:row;align-items:center;gap:12px;padding:16px}
+  .practice-hub-icon{margin:0;flex:0 0 auto}
+  .practice-hub-card .practice-hub-arrow{display:none}
+  .practice-hub-card strong{font-size:14px}
+  .practice-hub-card small{font-size:10.5px}
+  .practice-resume-card{padding:14px 16px}
+  .study-complete-actions .primary-button,.study-complete-actions .secondary-button{flex:1;min-width:0}
+}
+
+/* ---------- 流体玻璃（rim light / 高光层，静态实现，避免 WebGL 开销） ---------- */
+.home-hero,.cet4-hero,.quick-card,.metric-card,.word-of-day,.review-banner,.whats-new-banner,.account-modal,.study-modal,.onboarding-card,.whats-new-modal,.cet4-pack-card,.partner-card,.archive-card,.exam-card,.breakdown-card,.ai-history-card,.tip-card,.practice-hub-card,.practice-resume-card,.word-card,.recent-list{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.72), inset 1px 0 0 rgba(255,255,255,.24), inset -1px 0 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.025), 0 10px 30px rgba(20,30,50,.05);
+}
+body.dark .home-hero,body.dark .cet4-hero,body.dark .quick-card,body.dark .metric-card,body.dark .word-of-day,body.dark .review-banner,body.dark .whats-new-banner,body.dark .account-modal,body.dark .study-modal,body.dark .onboarding-card,body.dark .whats-new-modal,body.dark .cet4-pack-card,body.dark .partner-card,body.dark .archive-card,body.dark .exam-card,body.dark .breakdown-card,body.dark .ai-history-card,body.dark .tip-card,body.dark .practice-hub-card,body.dark .practice-resume-card,body.dark .word-card,body.dark .recent-list{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08), inset 1px 0 0 rgba(255,255,255,.04), inset -1px 0 0 rgba(255,255,255,.03), inset 0 -1px 0 rgba(0,0,0,.25), 0 14px 36px rgba(0,0,0,.32);
+}
+.home-hero::after,.cet4-hero::after,.whats-new-banner::after,.account-modal::after,.study-modal::after,.onboarding-card::after,.whats-new-modal::after,.practice-hub-card::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;
+  background:
+    linear-gradient(112deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.12) 26%,rgba(255,255,255,0) 44%),
+    radial-gradient(120% 90% at 82% -8%,rgba(255,255,255,.38),transparent 58%);
+  opacity:.55;mix-blend-mode:screen;
+}
+body.dark .home-hero::after,body.dark .cet4-hero::after,body.dark .whats-new-banner::after,body.dark .account-modal::after,body.dark .study-modal::after,body.dark .onboarding-card::after,body.dark .whats-new-modal::after,body.dark .practice-hub-card::after{opacity:.12}
+.quick-card::before,.word-card::before,.cet4-pack-card::before,.partner-card::before,.archive-card::before,.practice-hub-card::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(130deg,rgba(255,255,255,.5),rgba(255,255,255,0) 34%);
+  opacity:.35;
+}
+body.dark .quick-card::before,body.dark .word-card::before,body.dark .cet4-pack-card::before,body.dark .partner-card::before,body.dark .archive-card::before,body.dark .practice-hub-card::before{opacity:.08}
+.quick-card,.word-card,.cet4-pack-card,.partner-card,.archive-card,.practice-hub-card{position:relative;overflow:hidden}
+.primary-button{position:relative;overflow:hidden}
+.primary-button::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 55%);opacity:.7}
+/* 桌面固定栏：轻玻璃 + 边缘高光 */
+.sidebar,.topbar{box-shadow:inset 0 1px 0 rgba(255,255,255,.72),inset -1px 0 0 rgba(0,0,0,.03)}
+body.dark .sidebar,body.dark .topbar{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset -1px 0 0 rgba(0,0,0,.2)}
+@media (prefers-reduced-motion:reduce){
+  .home-hero::after,.cet4-hero::after,.account-modal::after,.study-modal::after,.onboarding-card::after,.whats-new-banner::after,.whats-new-modal::after,.practice-hub-card::after{opacity:.25}
+}
+/* 答题反馈：进度条短过渡 */
+.progress-fill{transition:width .15s ease-out!important}
