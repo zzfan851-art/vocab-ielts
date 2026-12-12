@@ -57,7 +57,9 @@ function ensureWordPacks(){
   return wordPacksPromise;
 }
 let editingWordId = null;
-let currentView = "home", sessionWords = [], sessionIndex = 0, studyMode = "recognition", toastTimer, answerAttempts = 0, answerPending = false, answerCommitted = false;
+let currentView = "home", sessionWords = [], sessionIndex = 0, studyMode = "recognition", currentWordMode = 0, toastTimer, answerAttempts = 0, answerPending = false, answerCommitted = false;
+const STUDY_SEQUENCE=["recognition","listening","typing"];
+const STUDY_MODE_NAMES={recognition:"看词记忆",listening:"听发音拼词",typing:"看意思拼单词"};
 const APP_VERSION=typeof __APP_VERSION__!=="undefined"?__APP_VERSION__:"dev";
 let supabaseClient = null, currentUser = null, syncTimer = null, cloudInit = null, syncQueue = Promise.resolve();
 let recoveryMode=false, pendingProfilePrompt=false;
@@ -86,6 +88,43 @@ function wordState(w){return data.words[w.id]||EMPTY_WORD_STATE;}
 function updateWord(id,patch){
   const old=data.words[id]||{status:"new",saved:false,seen:0,repetitions:0,intervalDays:0,ease:2.5,dueAt:null};
   data.words[id]={...old,...patch,updatedAt:new Date().toISOString()};saveData();renderAll();
+}
+function wordModes(w){
+  const st=wordState(w);
+  if(st.modes)return {recognition:!!st.modes.recognition,listening:!!st.modes.listening,typing:!!st.modes.typing};
+  // 旧版本已掌握的单词默认视为三模式已通过，避免复习时降级。
+  return st.status==="mastered"?{recognition:true,listening:true,typing:true}:{recognition:false,listening:false,typing:false};
+}
+function touchWord(w){
+  const today=todayKey();
+  data.daily[today]=data.daily[today]||[];
+  if(!data.daily[today].includes(w.id))data.daily[today].push(w.id);
+  if(data.lastStudy!==today){
+    const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);
+    data.streak=data.lastStudy===localDateKey(yesterday)?(data.streak||0)+1:1;
+    data.lastStudy=today;
+  }
+  data.history=[w.id,...(data.history||[]).filter(x=>x!==w.id)].slice(0,10);
+}
+function markModePass(w,mode){
+  const old=wordState(w), modes={...wordModes(w),[mode]:true};
+  const complete=STUDY_SEQUENCE.every(key=>modes[key]);
+  const now=new Date();
+  if(complete){
+    const next=calculateNextReview({...old,modes},"good",now);
+    data.words[w.id]={...old,...next,modes,status:"mastered",masteredAt:now.toISOString()};
+  }else{
+    data.words[w.id]={...old,modes,status:"learning",updatedAt:now.toISOString()};
+  }
+  touchWord(w);
+  saveData();
+  renderAll();
+  return complete;
+}
+function autoSpeakWord(word){
+  if(!("speechSynthesis" in window))return;
+  // 自动发音不弹错误提示，避免每个词都打扰；用户主动点喇叭仍会提示。
+  try{speakText(word,.92,undefined,()=>{});}catch{/* 忽略 */}
 }
 function markStudy(w,rating){
   const old=wordState(w), now=new Date();
@@ -362,27 +401,43 @@ function startReview(){
 function openStudy(list,mode="recognition"){
   record(supabaseClient,"study_started");
   studyGeneration++; studyClock=createClock(); extraPractice=false; $("#switch-mode").disabled=false;
-  sessionWords=list.length?[...list]:[...WORDS];sessionIndex=0;studyMode=mode;$("#study-modal").classList.add("open");$("#study-modal").setAttribute("aria-hidden","false");showStudyCard(); trackFocus();
+  sessionWords=list.length?[...list]:[...WORDS];sessionIndex=0;currentWordMode=0;studyMode=STUDY_SEQUENCE[0];$("#study-modal").classList.add("open");$("#study-modal").setAttribute("aria-hidden","false");showStudyCard(); trackFocus();
 }
 function showStudyCard(){
   if(sessionIndex>=sessionWords.length){completeStudy();return;}
   answerAttempts=0;answerPending=false;answerCommitted=false;
-  const w=sessionWords[sessionIndex];$("#session-count").textContent=`${sessionIndex+1} / ${sessionWords.length}`;$("#session-progress").style.width=(sessionIndex/sessionWords.length*100)+"%";
-  $("#card-category").textContent=escapeHtml((CATEGORY[w.category]||"未分类").toUpperCase());$("#card-difficulty").textContent=difficultyText(w);$("#card-sound").dataset.speak=w.word;
+  studyMode=STUDY_SEQUENCE[currentWordMode]||"recognition";
+  const w=sessionWords[sessionIndex];
+  $("#session-count").textContent=`${sessionIndex+1} / ${sessionWords.length}`;
+  const wordProgress=currentWordMode/3;
+  $("#session-progress").style.width=((sessionIndex+wordProgress)/Math.max(1,sessionWords.length)*100)+"%";
+  $("#card-category").textContent=escapeHtml((CATEGORY[w.category]||"未分类").toUpperCase());
+  $("#card-difficulty").textContent=difficultyText(w);
+  $("#card-sound").dataset.speak=w.word;
+  $("#card-sound").style.display=studyMode==="typing"?"none":"";
   const isTyping=studyMode==="typing"||studyMode==="listening";
-  $("#card-answer").classList.add("hidden");$("#reveal-answer").classList.toggle("hidden",isTyping);$("#type-answer-wrap").classList.toggle("hidden",!isTyping);$("#study-actions").classList.toggle("hidden",isTyping);
+  const isRecognizing=studyMode==="recognition";
+  $("#card-answer").classList.add("hidden");
+  $("#reveal-answer").classList.toggle("hidden",!isRecognizing);
+  $("#type-answer-wrap").classList.toggle("hidden",!isTyping);
+  $("#study-actions").classList.toggle("hidden",!isRecognizing);
   $("#card-prompt").textContent=studyMode==="typing"?w.meaning:(studyMode==="listening"?"听发音，写出英文单词":w.word);
-  $("#card-phonetic").textContent=studyMode==="typing"?"根据中文释义，写出对应的英文单词":(studyMode==="listening"?"点击右上角喇叭可重新播放":w.phonetic);
+  $("#card-phonetic").textContent=studyMode==="typing"?"看意思拼单词 · 写出对应的英文单词":(studyMode==="listening"?"听发音拼词 · 点击右上角喇叭可重播":w.phonetic);
   $("#card-meaning").textContent=w.meaning;$("#card-example").textContent=w.example;
   const hasExtras=!!(w.synonyms||w.collocations);
   $("#card-extra").classList.toggle("hidden",!hasExtras);
   $("#card-synonyms").textContent=w.synonyms||"—";
   $("#card-collocations").textContent=w.collocations||"—";
-  $("#study-mode-label").textContent=studyMode==="recognition"?"看词记义 · RECOGNITION":studyMode==="typing"?"看义拼词 · ACTIVE RECALL":"听音拼词 · LISTENING";
-  $("#switch-mode").textContent=`切换模式 · ${["recognition","typing","listening"].indexOf(studyMode)+1}/3 ↔`;
+  $("#study-mode-label").textContent=`${currentWordMode+1}/3 · ${STUDY_MODE_NAMES[studyMode]}`;
+  $("#switch-mode").disabled=true;
+  $("#switch-mode").textContent=`本词进度 ${currentWordMode+1}/3 · ${STUDY_MODE_NAMES[studyMode]}`;
   $("#type-answer").value="";$("#answer-feedback").textContent="";$("#answer-feedback").className="answer-feedback";
-  $("#study-complete").classList.add("hidden");$("#flashcard").classList.remove("hidden");$("#study-actions").classList.toggle("hidden",isTyping);
-  if(studyMode==="listening")setTimeout(()=>{if($("#study-modal").classList.contains("open"))speak(w.word);},350);
+  $("#study-complete").classList.add("hidden");$("#flashcard").classList.remove("hidden");
+  if(isRecognizing)$("#study-actions").classList.remove("hidden");
+  // 每出现一个新词自动播放；听音拼词阶段也自动播放，看意思拼词阶段不提前泄露答案。
+  if(studyMode==="recognition"||studyMode==="listening"){
+   setTimeout(()=>{if($("#study-modal").classList.contains("open")&&sessionWords[sessionIndex]===w)autoSpeakWord(w.word);},320);
+  }
 }
 function completeStudy(){
  if(!studyClock)return;
@@ -405,7 +460,7 @@ function completeStudy(){
  if(quiz||unlocked){
   if(quizBtn)quizBtn.classList.remove("hidden");
   if(finish)finish.textContent="继续练习";
-  $("#complete-copy").textContent=`本次有效学习 ${Math.floor(duration/60000)} 分钟 · 今日新词 ${(data.daily[todayKey()]||[]).length}/${data.goal} · 小测已解锁`;
+  $("#complete-copy").textContent=`本次有效学习 ${Math.floor(duration/60000)} 分钟 · 今日新词 ${(data.daily[todayKey()]||[]).length}/${data.goal} · 三模式已完成 · 小测已解锁`;
  }else{
   if(quizBtn)quizBtn.classList.add("hidden");
   const needWords=Math.max(0,data.goal-(data.daily[todayKey()]||[]).length);
@@ -421,18 +476,36 @@ function completeStudy(){
 }
 function continuePractice(){
  if(!studyClock)return;
- extraPractice=true;sessionIndex=0;
+ extraPractice=true;sessionIndex=0;currentWordMode=0;
  $("#study-complete").classList.add("hidden");$("#flashcard").classList.remove("hidden");$("#study-actions").classList.remove("hidden");
  showStudyCard();
 }
 function closeStudy(){if(studyClock){toast("已结束本次练习，单词进度已保存");studyClock=null;} studyGeneration++;$("#study-modal").classList.remove("open");$("#study-modal").setAttribute("aria-hidden","true");renderAll();}
-function nextWord(rating){
+function passCurrentMode(){
   if(answerCommitted||sessionIndex>=sessionWords.length)return;
   answerCommitted=true;
-  const w=sessionWords[sessionIndex];if(!extraPractice)markStudy(w,rating);
-  sessionIndex++;
-  if(extraPractice && studyClock?.read()>=minimumMs)completeStudy();else showStudyCard();
+  const w=sessionWords[sessionIndex];
+  const complete=markModePass(w,studyMode);
+  answerPending=true;
+  if(complete){
+    autoSpeakWord(w.word);
+    $("#answer-feedback").textContent="三模式通过，这个单词记住啦！";
+    $("#answer-feedback").className="answer-feedback good";
+    setTimeout(()=>{
+      if(!$("#study-modal").classList.contains("open"))return;
+      sessionIndex++;currentWordMode=0;answerCommitted=false;answerPending=false;
+      if(extraPractice&&studyClock?.read()>=minimumMs)completeStudy();else showStudyCard();
+    },700);
+  }else{
+    $("#answer-feedback").textContent=`第 ${currentWordMode+1}/3 关通过，进入「${STUDY_MODE_NAMES[STUDY_SEQUENCE[currentWordMode+1]]}」`;
+    $("#answer-feedback").className="answer-feedback good";
+    setTimeout(()=>{
+      if(!$("#study-modal").classList.contains("open"))return;
+      currentWordMode++;answerCommitted=false;answerPending=false;showStudyCard();
+    },600);
+  }
 }
+
 function reveal(){$("#card-answer").classList.remove("hidden");$("#reveal-answer").classList.add("hidden");}
 const VOICE_STORAGE="vocab-ielts-voice";
 const VOICE_PRIORITY=["Samantha","Daniel","Kate","Serena","Karen","Moira","Alex","Ava","Tom","Fiona","Tessa","Rishi","Veena","Google UK English Female","Google UK English Male","Google US English"];
@@ -1500,7 +1573,7 @@ function setupServiceGate(){
 const ONBOARDING_KEY='vocab-ielts-onboarding-v1';
 const ONBOARDING=[
  {eyebrow:'WELCOME',title:'欢迎使用 Vocab IELTS',paragraphs:['这是一个把「背单词、听说读写真题、模考分析、AI 批改」放在一起的雅思学习工具，已经可以安装到手机/电脑桌面使用。','第一次打开只需要 1 分钟看完这 7 页，以后可以在侧边栏「新手指南」里重看。']},
- {eyebrow:'DAILY STUDY',title:'每天先完成「今日学习」',paragraphs:['首页的「开始今日学习」会从词库中安排新词，并根据你的记忆情况自动安排复习。'],bullets:['建议每天 15–20 个新词，少量多次比一次背很多有效','到期词汇会自动出现在「复习计划」，先复习再学新词','学习完成后可以切换「看义拼词 / 听音拼词」模式']},
+ {eyebrow:'DAILY STUDY',title:'每天先完成「今日学习」',paragraphs:['首页的「开始今日学习」会从词库中安排新词，并根据你的记忆情况自动安排复习。'],bullets:['建议每天 15–20 个新词，少量多次比一次背很多有效','到期词汇会自动出现在「复习计划」，先复习再学新词','每个单词都要依次通过「看词记忆 → 听发音拼词 → 看意思拼单词」三个模式']},
  {eyebrow:'WORD LIBRARY',title:'单词库：7795 个词',paragraphs:['「单词库」里包含雅思 6 个主题词、雅思基础/核心/进阶三档（4417 词）和高中核心/认知/基础（3206 词）。'],bullets:['支持中英文搜索、按主题/难度/状态筛选','单词卡片可以收藏、查看例句/搭配、切换朗读音色','支持 CSV 导入/导出和本机备份']},
  {eyebrow:'PRACTICE TESTS',title:'听说读写：433 套实考真题',paragraphs:['「听说读写」里收录了实考真题：阅读 221 篇、听力 51 套、写作 80 套、口语 81 套，按科目切换查看。'],bullets:['写作题点「随机换一题」可以换一套；听力和口语可以直接播放/录音','实考真题需要先点一次「导入内置实考真题」，导入后保存在本机']},
  {eyebrow:'MOCK EXAM',title:'模考 + 错题分析',paragraphs:['「学术类单科模考」会从真题库随机组卷，交卷后给出 Band、分篇/题型正确率、逐题错因和原文定位。'],bullets:['最近 3 次模考可以回看完整分析','听力/阅读错题会标出「原文定位」，点「查看原文」直接高亮答案句','写作模考交卷后可做 AI 批改']},
@@ -1618,22 +1691,22 @@ function init(){
   closeStudy();startDailyStudy();
  });
   $("#study-modal").addEventListener("click",e=>{if(e.target.id==="study-modal")closeStudy();});
-  $("#reveal-answer").addEventListener("click",reveal);$("#know-word").addEventListener("click",()=>nextWord("good"));$("#dont-know").addEventListener("click",()=>nextWord("again"));
-  $("#switch-mode").addEventListener("click",()=>{const modes=["recognition","typing","listening"];studyMode=modes[(modes.indexOf(studyMode)+1)%modes.length];showStudyCard();});
+  $("#reveal-answer").addEventListener("click",reveal);$("#know-word").addEventListener("click",()=>passCurrentMode());
+ $("#dont-know").addEventListener("click",()=>{reveal();$("#answer-feedback").textContent="先看一遍释义，再点「认识这个词」进入下一关。";$("#answer-feedback").className="answer-feedback";});
+  $("#switch-mode").addEventListener("click",()=>{toast("每个单词需要依次通过三个模式：看词记忆 → 听发音拼词 → 看意思拼单词");});
   $("#check-answer").addEventListener("click",()=>{
     if(answerPending||answerCommitted)return;
     const generation=studyGeneration; const w=sessionWords[sessionIndex],answer=$("#type-answer").value;
     if(isAnswerCorrect(w.word,answer)){
+      $("#answer-feedback").textContent="回答正确，进入下一步…";$("#answer-feedback").className="answer-feedback good";
       answerPending=true;
-      $("#answer-feedback").textContent="回答正确，很棒！";$("#answer-feedback").className="answer-feedback good";
-      setTimeout(()=>{if(generation===studyGeneration && $("#study-modal").classList.contains("open"))nextWord("good");},650);
+      setTimeout(()=>{if(generation===studyGeneration && $("#study-modal").classList.contains("open"))passCurrentMode();},500);
     }else{
       answerAttempts++;
       if(answerAttempts>=3){
-        answerPending=true;
-        $("#answer-feedback").textContent=`正确答案：${w.word}。这次先记为需要复习。`;
+        answerAttempts=0;
+        $("#answer-feedback").textContent=`正确答案：${w.word}。请照着输入一次，通过这一关。`;
         $("#answer-feedback").className="answer-feedback bad";
-        setTimeout(()=>{if(generation===studyGeneration && $("#study-modal").classList.contains("open"))nextWord("again");},1100);
       }else{
         $("#answer-feedback").textContent=`还差一点，再试一次（剩余 ${3-answerAttempts} 次机会）`;
         $("#answer-feedback").className="answer-feedback bad";
@@ -1705,6 +1778,7 @@ function init(){
    catch{window.prompt("复制以下诊断信息发给开发者：",text);}
   });
   window.__vocabSpeak=speak;
+  window.__vocabAutoSpeak=autoSpeakWord;
   window.__vocabSpeechError=reportSpeechError;
   window.__vocabCreateAudio=createAudioElement;
   window.__vocabPlayAudio=playAudioElement;

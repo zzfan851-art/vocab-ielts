@@ -143,6 +143,8 @@ async function runDevice(device, tab) {
     await ev(`window.__speakCalls=0; window.__speechMode='noop'; if(!window.__nativeSpeak) window.__nativeSpeak=speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak=(u)=>{window.__speakCalls++; if(window.__speechMode==='throw') throw new Error('forced speech failure'); if(window.__speechMode==='native') return window.__nativeSpeak(u);}; 'ok'`);
     await ev(`document.querySelector('#start-learning').click()`);
     await waitFor(`document.querySelector('#study-modal')?.classList.contains('open')`, 8000, '背词弹窗');
+    await sleep(700); // 等自动发音结束后再单独计数
+    await ev(`window.__speakCalls=0`);
     const before = await ev(`window.__speakCalls`);
     await ev(`document.querySelector('#card-sound').click()`);
     await sleep(500);
@@ -182,6 +184,8 @@ async function runDevice(device, tab) {
     await waitFor(`document.querySelector('#view-cet4')?.classList.contains('active')`, 8000, '四级首页');
     await ev(`document.querySelector('#cet4-start').click()`);
     await waitFor(`document.querySelector('#cet4-study-modal')?.classList.contains('open')`, 10000, '四级背词弹窗');
+    await sleep(700);
+    await ev(`window.__speakCalls=0`);
     const beforeStudy = await ev(`window.__speakCalls`);
     await ev(`document.querySelector('#cet4-study-body .sound-button').click()`);
     await sleep(400);

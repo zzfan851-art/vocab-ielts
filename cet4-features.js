@@ -1,6 +1,7 @@
 // CET-4 功能：词汇学习/复习、原创听力/阅读/写作/翻译练习、统计
 import { loadCet4Library } from './cet4-lib.js';
 import { analyzeWriting } from './grading.js';
+import { isAnswerCorrect } from './learning-engine.js';
 import { createListenAudio, listenRate, listenRateSelect } from './listening-audio.js';
 
 const GOAL = 20;
@@ -9,6 +10,8 @@ let practicePack = null;
 let practiceTab = 'listening';
 let activePractice = null;
 let session = null;
+const CET4_MODES = ['recognition', 'listening', 'typing'];
+const CET4_MODE_LABELS = { recognition: '看词记忆', listening: '听发音拼词', typing: '看意思拼单词' };
 let bound = false;
 
 const $ = id => document.getElementById(String(id).replace(/^#/, ''));
@@ -78,10 +81,10 @@ function openPracticeView() {
 
 async function loadPracticePacks() {
   if (!practicePack) {
-    practicePack = fetch(new URL('./cet4/practice.json', document.baseURI).href).then(res => {
-      if (!res.ok) throw new Error('找不到四级练习内容');
+    practicePack = fetch(new URL('./cet4/practice.json', document.baseURI).href, { cache: 'no-cache' }).then(res => {
+      if (!res.ok) throw new Error('找不到四级练习内容（HTTP ' + res.status + '）');
       return res.json();
-    });
+    }).catch(error => { practicePack = null; throw error; });
   }
   return practicePack;
 }
@@ -97,7 +100,7 @@ async function startStudy() {
   const fresh = lib.words.filter(w => !words[w.word] && w.word.length > 2 && (!w.frq || w.frq > 100)).sort((a, b) => a.word.localeCompare(b.word, 'en'));
   const items = [...due.slice(0, 12), ...fresh.slice(0, Math.max(0, GOAL - Math.min(due.length, 12)))];
   if (!items.length) { deps.toast?.('今天的四级词都学完了，去练一组听力或阅读吧'); return; }
-  session = { items, index: 0, revealed: false, known: 0, wrong: 0 };
+  session = { items, index: 0, mode: 0, revealed: false, attempts: 0, known: 0, wrong: 0, spoken: '' };
   $('#cet4-study-modal').classList.add('open');
   $('#cet4-study-modal').setAttribute('aria-hidden', 'false');
   renderStudyCard();
@@ -116,52 +119,127 @@ function renderStudyCard() {
   body.replaceChildren();
   if (session.index >= session.items.length) return renderStudyDone(body);
   const item = session.items[session.index];
+  const mode = CET4_MODES[session.mode] || 'recognition';
   const top = node('div', 'cet4-study-top');
-  top.append(node('span', 'eyebrow', `CET-4 词汇 · ${session.index + 1}/${session.items.length}`));
-  top.append(node('span', 'cet4-study-count', `认识 ${session.known} · 待加强 ${session.wrong}`));
+  top.append(node('span', 'eyebrow', `CET-4 词汇 · ${session.index + 1}/${session.items.length} · 模式 ${session.mode + 1}/3`));
+  top.append(node('span', 'cet4-study-count', `通过 ${session.known} · 待加强 ${session.wrong}`));
   body.append(top);
   const card = node('div', 'flashcard cet4-flashcard');
-  const prompt = node('div', 'card-prompt', item.word);
-  const phonetic = node('div', 'card-phonetic', item.phonetic ? `/${item.phonetic}/` : '');
-  const speak = node('button', 'sound-button', '🔊');
-  speak.type = 'button';
-  speak.setAttribute('aria-label', '播放发音');
-  speak.addEventListener('click', () => window.__vocabSpeak(item.word));
-  const wordLine = node('div', 'cet4-word-line');
-  wordLine.append(prompt, speak);
-  card.append(wordLine, phonetic);
-  if (session.revealed) {
-    const answer = node('div', 'card-answer');
-    answer.append(node('strong', undefined, item.translation));
-    if (item.pos) answer.append(node('span', undefined, item.pos));
-    if (item.stars) answer.append(node('span', 'cet4-study-stars', '★'.repeat(item.stars)));
-    card.append(answer);
+  const sound = () => {
+    const b = node('button', 'sound-button', '🔊');
+    b.type = 'button'; b.setAttribute('aria-label', '播放发音');
+    b.addEventListener('click', () => window.__vocabSpeak?.(item.word));
+    return b;
+  };
+  if (mode === 'recognition') {
+    const wordLine = node('div', 'cet4-word-line');
+    wordLine.append(node('div', 'card-prompt', item.word), sound());
+    card.append(wordLine, node('div', 'card-phonetic', item.phonetic ? `/${item.phonetic}/` : ''));
+    if (session.revealed) {
+      const answer = node('div', 'card-answer');
+      answer.append(node('strong', undefined, item.translation));
+      if (item.pos) answer.append(node('span', undefined, item.pos));
+      if (item.stars) answer.append(node('span', 'cet4-study-stars', '★'.repeat(item.stars)));
+      card.append(answer);
+    } else {
+      const reveal = node('button', 'reveal-button', '显示释义 ↓');
+      reveal.type = 'button'; reveal.addEventListener('click', () => { session.revealed = true; renderStudyCard(); });
+      card.append(reveal);
+    }
+  } else if (mode === 'listening') {
+    card.append(node('div', 'card-prompt', '听发音，写出英文单词'));
+    card.append(node('div', 'card-phonetic', '点击喇叭可重播，拼写正确后进入下一模式'));
+    card.append(sound());
   } else {
-    const reveal = node('button', 'reveal-button', '显示释义 ↓');
-    reveal.type = 'button';
-    reveal.addEventListener('click', () => { session.revealed = true; renderStudyCard(); });
-    card.append(reveal);
+    card.append(node('div', 'card-prompt', item.translation));
+    card.append(node('div', 'card-phonetic', '看意思，拼出对应的英文单词'));
   }
   body.append(card);
-  const actions = node('div', 'study-actions');
-  if (!session.revealed) {
-    const show = node('button', 'primary-button', '显示释义');
-    show.type = 'button';
-    show.addEventListener('click', () => { session.revealed = true; renderStudyCard(); });
-    actions.append(show);
+  if (mode === 'recognition') {
+    const actions = node('div', 'study-actions');
+    if (!session.revealed) {
+      const show = node('button', 'primary-button', '显示释义');
+      show.type = 'button'; show.addEventListener('click', () => { session.revealed = true; renderStudyCard(); });
+      actions.append(show);
+    } else {
+      const no = node('button', 'secondary-button', '还不熟');
+      no.type = 'button'; no.addEventListener('click', () => { session.revealed = true; session.wrong += 1; updateCet4Home(); renderStudyCard(); });
+      const yes = node('button', 'primary-button', '认识这个词');
+      yes.type = 'button'; yes.addEventListener('click', () => advanceCet4(item, 'recognition'));
+      actions.append(no, yes);
+    }
+    body.append(actions);
   } else {
-    const no = node('button', 'secondary-button', '还不熟');
-    no.type = 'button';
-    no.addEventListener('click', () => answerStudy(item, false));
-    const yes = node('button', 'primary-button', '认识这个词');
-    yes.type = 'button';
-    yes.addEventListener('click', () => answerStudy(item, true));
-    actions.append(no, yes);
+    const form = node('form', 'cet4-study-form');
+    const input = document.createElement('input');
+    input.type = 'text'; input.placeholder = '输入英文单词…'; input.autocapitalize = 'off'; input.autocomplete = 'off'; input.spellcheck = false;
+    const submit = node('button', 'primary-button', '检查答案');
+    submit.type = 'submit';
+    const feedback = node('p', 'cet4-study-feedback');
+    form.append(input, submit);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!session) return;
+      if (isAnswerCorrect(item.word, input.value)) {
+        feedback.textContent = '正确！进入下一步…'; feedback.className = 'cet4-study-feedback good';
+        input.disabled = true; submit.disabled = true;
+        setTimeout(() => { if ($('#cet4-study-modal')?.classList.contains('open')) advanceCet4(item, mode); }, 450);
+      } else {
+        session.attempts += 1; session.wrong += 1; updateCet4Home();
+        if (session.attempts >= 3) {
+          session.attempts = 0;
+          feedback.textContent = `正确答案：${item.word}。请照着输入一次，通过这一关。`;
+        } else {
+          feedback.textContent = `还差一点，再试一次（剩余 ${3 - session.attempts} 次机会）`;
+        }
+        feedback.className = 'cet4-study-feedback bad';
+        input.value = ''; input.focus();
+      }
+    });
+    body.append(form, feedback);
   }
-  body.append(actions);
   const hint = node('p', 'cet4-study-hint');
-  hint.textContent = session.revealed ? '选「还不熟」会更快再出现；选「认识」会进入掌握流程。' : '先回想意思，再显示释义。';
+  hint.textContent = mode === 'recognition' ? '先回想意思，再显示释义；认识后进入听音拼词。'
+    : mode === 'listening' ? '根据发音拼写单词；三次错误会显示答案，照写一次即可通过。'
+    : '根据中文意思拼写单词；通过后这个单词才算背过。';
   body.append(hint);
+  if ((mode === 'recognition' || mode === 'listening') && session.spoken !== `${session.index}:${session.mode}`) {
+    session.spoken = `${session.index}:${session.mode}`;
+    const index = session.index, currentMode = session.mode;
+    setTimeout(() => {
+      if ($('#cet4-study-modal')?.classList.contains('open') && session?.index === index && session?.mode === currentMode) {
+        window.__vocabAutoSpeak?.(item.word);
+      }
+    }, 280);
+  }
+}
+
+function advanceCet4(item, mode) {
+  const s = state();
+  const prev = s.words[item.word] || { seen: 0, known: 0, wrong: 0 };
+  const modes = { ...(prev.modes || {}), [mode]: true };
+  const complete = CET4_MODES.every(key => modes[key]);
+  const now = Date.now();
+  const next = {
+    ...prev, modes, seen: (prev.seen || 0) + 1, lastAt: new Date(now).toISOString(),
+    nextAt: complete ? now + ((prev.known || 0) >= 1 ? 3 * 86400000 : 86400000) : now + 10 * 60000,
+    status: complete ? 'mastered' : 'learning'
+  };
+  if (complete) next.known = (prev.known || 0) + 1;
+  s.words[item.word] = next;
+  s.daily ??= {};
+  const today = todayKey();
+  s.daily[today] = [...new Set([...(s.daily[today] || []), item.word])];
+  updateStreak();
+  save();
+  updateCet4Home();
+  if (complete) {
+    session.known += 1;
+    session.index += 1; session.mode = 0; session.revealed = false; session.attempts = 0;
+  } else {
+    session.mode += 1; session.revealed = false; session.attempts = 0;
+  }
+  renderStudyCard();
 }
 
 function speakText(text, onDone, rate = 0.92) {
@@ -174,37 +252,10 @@ function speakText(text, onDone, rate = 0.92) {
   }
 }
 
-function answerStudy(item, known) {
-  if (!session) return;
-  const s = state();
-  const word = item.word;
-  const prev = s.words[word] || { seen: 0, known: 0, wrong: 0 };
-  const next = {
-    ...prev,
-    seen: (prev.seen || 0) + 1,
-    known: (prev.known || 0) + (known ? 1 : 0),
-    wrong: (prev.wrong || 0) + (known ? 0 : 1),
-    lastAt: new Date().toISOString(),
-    nextAt: Date.now() + (known ? (prev.known >= 1 ? 3 * 86400000 : 86400000) : 10 * 60000)
-  };
-  next.status = known && (prev.known || 0) >= 1 ? 'mastered' : 'learning';
-  s.words[word] = next;
-  s.daily ??= {};
-  const today = todayKey();
-  s.daily[today] = [...new Set([...(s.daily[today] || []), word])];
-  updateStreak();
-  save();
-  if (known) session.known += 1; else session.wrong += 1;
-  session.index += 1;
-  session.revealed = false;
-  updateCet4Home();
-  renderStudyCard();
-}
-
 function renderStudyDone(body) {
   body.append(node('div', 'eyebrow', 'SESSION COMPLETE'));
   body.append(node('h2', undefined, '今天的一组四级词完成了'));
-  const summary = node('p', 'cet4-study-summary', `认识 ${session.known} 个 · 需要加强 ${session.wrong} 个 · 今日已学 ${todayLearned()} / ${GOAL} 词`);
+  const summary = node('p', 'cet4-study-summary', `三模式通过 ${session.known} 个 · 今日已学 ${todayLearned()} / ${GOAL} 词`);
   body.append(summary);
   const hint = node('p', 'cet4-study-hint', '明天会自动安排复习；也可以现在去练一组听力或阅读。');
   body.append(hint);
@@ -244,7 +295,7 @@ export function updateCet4Home() {
     const practiceCount = Object.keys(s.practice || {}).length;
     stats.replaceChildren(
       statMini('已学四级词', learned, '开始学习后累计'),
-      statMini('已掌握', mastered, '连续两次认识'),
+      statMini('已掌握', mastered, '三模式通过'),
       statMini('待复习', dueCount(), '到期的词'),
       statMini('练习记录', practiceCount, '听力/阅读完成数')
     );
@@ -273,6 +324,9 @@ export async function renderCet4Practice() {
   let pack;
   try { pack = await loadPracticePacks(); } catch (err) {
     body.replaceChildren(node('p', 'empty-state', '练习内容加载失败：' + (err.message || '请稍后重试')));
+    const retry = node('button', 'secondary-button', '重新加载');
+    retry.type = 'button'; retry.addEventListener('click', renderCet4Practice);
+    body.append(retry);
     return;
   }
   if (practiceTab === 'writing') return renderWritingTranslation(body, pack);

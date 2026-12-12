@@ -14,10 +14,10 @@ function node(tag, cls, text) {
 
 export function loadCet4Manifest() {
   if (!manifestPromise) {
-    manifestPromise = fetch(new URL('./cet4/manifest.json', document.baseURI).href).then(res => {
-      if (!res.ok) throw new Error('找不到四级资料库清单');
+    manifestPromise = fetch(new URL('./cet4/manifest.json', document.baseURI).href, { cache: 'no-cache' }).then(res => {
+      if (!res.ok) throw new Error('找不到四级资料库清单（HTTP ' + res.status + '）');
       return res.json();
-    });
+    }).catch(error => { manifestPromise = null; throw error; });
   }
   return manifestPromise;
 }
@@ -26,17 +26,20 @@ export function loadCet4Library() {
   if (!libraryPromise) {
     libraryPromise = Promise.all([
       loadCet4Manifest(),
-      fetch(new URL('./cet4/words.json', document.baseURI).href).then(res => {
-        if (!res.ok) throw new Error('找不到四级词汇数据');
+      fetch(new URL('./cet4/words.json', document.baseURI).href, { cache: 'no-cache' }).then(res => {
+        if (!res.ok) throw new Error('找不到四级词汇数据（HTTP ' + res.status + '）');
         return res.json();
       })
-    ]).then(([manifest, rows]) => ({
+    ]).then(([manifest, rows]) => {
+      if (!Array.isArray(rows) || rows.length < 100) throw new Error('四级词汇数据不完整');
+      return {
       manifest,
       words: rows.map(row => ({
         word: row[0], phonetic: row[1], translation: row[2], pos: row[3],
         stars: Number(row[4]) || 0, bnc: Number(row[5]) || 0, frq: Number(row[6]) || 0, source: row[7] || ''
       }))
-    }));
+      };
+    }).catch(error => { libraryPromise = null; throw error; });
   }
   return libraryPromise;
 }
@@ -210,5 +213,9 @@ export async function renderCet4Vocab() {
     if (next) next.disabled = state.page >= totalPages - 1;
   } catch (error) {
     list.replaceChildren(node('p', 'empty-state', '四级资料库加载失败：' + (error.message || '请检查网络后重试')));
+    const retry = node('button', 'secondary-button', '重新加载');
+    retry.type = 'button';
+    retry.addEventListener('click', () => { manifestPromise = null; libraryPromise = null; renderCet4Vocab(); });
+    list.append(retry);
   }
 }
