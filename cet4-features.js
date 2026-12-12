@@ -163,15 +163,33 @@ function renderStudyCard() {
   body.append(hint);
 }
 
+function stopSpeech() {
+  try { window.__vocabStopSpeech?.(); } catch { /* 忽略 */ }
+  try { window.speechSynthesis?.cancel(); } catch { /* 忽略 */ }
+}
 function speakWord(word) {
+  stopSpeech();
+  if (typeof window.__vocabSpeak === 'function') { try { window.__vocabSpeak(word); return; } catch { /* 回退 */ } }
   if (!('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(word);
-    utter.lang = 'en-US';
-    utter.rate = 0.9;
-    window.speechSynthesis.speak(utter);
-  } catch { /* 忽略 */ }
+  const utter = new SpeechSynthesisUtterance(word);
+  utter.lang = 'en-US';
+  utter.rate = 0.9;
+  window.speechSynthesis.speak(utter);
+}
+function speakText(text, onDone) {
+  stopSpeech();
+  if (typeof window.__vocabSpeakLong === 'function') {
+    try {
+      window.__vocabSpeakLong(text, 0.92, null, onDone, onDone);
+      return;
+    } catch { /* 回退 */ }
+  }
+  if (!('speechSynthesis' in window)) return;
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'en-US';
+  utter.rate = 0.92;
+  utter.onend = () => onDone?.();
+  window.speechSynthesis.speak(utter);
 }
 
 function answerStudy(item, known) {
@@ -308,25 +326,18 @@ function renderMcqPractice(body, item, kind) {
     const controls = node('div', 'cet4-listen-controls');
     const play = node('button', 'primary-button', '播放听力材料');
     play.type = 'button';
-    let speaking = false;
     const stop = node('button', 'secondary-button', '停止');
     stop.type = 'button';
     stop.hidden = true;
-    const speaker = () => {
-      if (!('speechSynthesis' in window)) { deps.toast?.('当前浏览器不支持语音合成'); return; }
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(item.script);
-      utter.lang = 'en-US';
-      utter.rate = 0.92;
-      utter.onend = () => { speaking = false; play.hidden = false; stop.hidden = true; };
-      speaking = true; play.hidden = true; stop.hidden = false;
-      window.speechSynthesis.speak(utter);
-    };
-    play.addEventListener('click', speaker);
-    stop.addEventListener('click', () => { window.speechSynthesis.cancel(); speaking = false; play.hidden = false; stop.hidden = true; });
+    const reset = () => { play.hidden = false; stop.hidden = true; };
+    play.addEventListener('click', () => {
+      play.hidden = true; stop.hidden = false;
+      speakText(item.script, reset);
+    });
+    stop.addEventListener('click', () => { stopSpeech(); reset(); });
     controls.append(play, stop);
     body.append(controls);
-    body.append(node('p', 'cet4-practice-note', '听力材料为浏览器语音合成朗读；建议先听一遍再作答。'));
+    body.append(node('p', 'cet4-practice-note', '听力材料使用与雅思模块相同的朗读音色（可在单词库切换音色）；建议先听一遍再作答。'));
   } else {
     const passage = node('article', 'cet4-passage');
     passage.textContent = item.text;
@@ -334,8 +345,18 @@ function renderMcqPractice(body, item, kind) {
   }
   const form = node('form', 'cet4-quiz-form');
   item.questions.forEach((q, qi) => {
-    const field = node('fieldset', 'cet4-question');
-    field.append(node('legend', undefined, `${qi + 1}. ${q.q}`));
+    const field = node('div', 'cet4-question');
+    const titleRow = node('div', 'cet4-question-head');
+    const title = node('p', 'cet4-question-title', `${qi + 1}. ${q.q}`);
+    const read = node('button', 'cet4-read-button', '🔊 朗读题目');
+    read.type = 'button';
+    read.setAttribute('aria-label', `朗读第 ${qi + 1} 题`);
+    read.addEventListener('click', () => {
+      const options = q.options.map((opt, oi) => `${String.fromCharCode(65 + oi)}. ${opt}`).join('. ');
+      speakText(`Question ${qi + 1}. ${q.q}. ${options}`, null);
+    });
+    titleRow.append(title, read);
+    field.append(titleRow);
     q.options.forEach((opt, oi) => {
       const label = node('label', 'cet4-option');
       const input = document.createElement('input');

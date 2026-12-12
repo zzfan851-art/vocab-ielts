@@ -125,6 +125,10 @@ async function main(){
    assert((await ev(`document.querySelector('#onboarding-title')?.textContent||''`))!=='', '教程翻页失败');
    await ev(`document.querySelector('#onboarding-skip').click()`);
    await waitFor(`!document.querySelector('#onboarding-modal')?.classList.contains('open')`,5000,'教程关闭');
+   // 首页更新公告应推送一次
+   await waitFor(`!document.querySelector('#whats-new-banner')?.classList.contains('hidden')`,8000,'更新公告');
+   await ev(`document.querySelector('#whats-new-dismiss')?.click()`);
+   await waitFor(`document.querySelector('#whats-new-banner')?.classList.contains('hidden')`,5000,'关闭更新公告');
   });
   await step('考试方向切换：四级分区骨架',async()=>{
    await ev(`document.querySelector('#switch-service').click()`);
@@ -134,6 +138,7 @@ async function main(){
    assert(await ev(`!document.querySelector('#nav-cet4')?.classList.contains('hidden')`),'四级导航未显示');
    assert(await ev(`document.querySelector('#nav-ielts')?.classList.contains('hidden')`),'雅思导航未隐藏');
    assert((await ev(`document.querySelector('#view-cet4')?.innerText||''`)).includes('425'),'四级骨架内容缺失');
+   assert(await ev(`!!document.querySelector('#nav-cet4 [data-view=partners]')`),'四级模式缺少学习伙伴入口');
    // 四级词汇资料库
    await ev(`document.querySelector('[data-view=cet4-vocab]').click()`);
    await waitFor(`document.querySelectorAll('#cet4-lib-list .cet4-word').length>=20`,15000,'四级词表加载');
@@ -159,6 +164,7 @@ async function main(){
    await waitFor(`document.querySelectorAll('#cet4-practice-body .cet4-pack-card').length>=1`,8000,'四级阅读练习列表');
    await ev(`document.querySelector('#cet4-practice-body .cet4-pack-card .primary-button').click()`);
    await waitFor(`document.querySelectorAll('#cet4-practice-body .cet4-question').length>=1`,8000,'四级阅读题');
+   assert(await ev(`document.querySelectorAll('#cet4-practice-body .cet4-read-button').length`)>=1,'四级题目缺少朗读按钮');
    await ev(`[...document.querySelectorAll('#cet4-practice-body .cet4-question')].forEach(q=>{const i=q.querySelector('input');if(i){i.checked=true;i.dispatchEvent(new Event('change',{bubbles:true}));}})`);
    await ev(`document.querySelector('#cet4-practice-body .cet4-quiz-form>.primary-button').click()`);
    await waitFor(`/本次得分/.test(document.querySelector('#cet4-practice-body .cet4-practice-result')?.innerText||'')`,8000,'四级阅读得分');

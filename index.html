@@ -41,7 +41,7 @@
         </nav>
         <div class="side-label side-label-gap">社区</div>
         <nav class="side-nav" aria-label="社区">
-          <button class="nav-item" data-view="partners"><span class="nav-icon">☺</span> 学习伙伴 <span class="nav-count" id="partner-unread">0</span></button>
+          <button class="nav-item" data-view="partners"><span class="nav-icon">☺</span> 学习伙伴 <span class="nav-count partner-unread" id="partner-unread">0</span></button>
         </nav>
       </div>
       <div id="nav-cet4" class="hidden">
@@ -51,6 +51,7 @@
           <button class="nav-item" data-view="cet4-vocab"><span class="nav-icon">▤</span> 四级词汇 <span class="nav-count" id="cet4-vocab-count">建设中</span></button>
           <button class="nav-item" data-view="cet4-practice"><span class="nav-icon">▧</span> 四级练习</button>
           <button class="nav-item" data-view="cet4-stats"><span class="nav-icon">▥</span> 四级统计</button>
+          <button class="nav-item" data-view="partners"><span class="nav-icon">☺</span> 学习伙伴 <span class="nav-count partner-unread" id="partner-unread-cet4">0</span></button>
         </nav>
         <div class="cet4-side-note">四级学习功能已可用<br><small>4,926 词 · 原创练习</small></div>
       </div>
@@ -112,6 +113,11 @@
           <button type="button" class="quick-card" data-go="mock"><span class="quick-icon">◫</span><span class="quick-text"><strong>单科模考</strong><small>随机组卷 · 限时作答</small></span><span class="quick-arrow">→</span></button>
           <button type="button" class="quick-card" data-go="stats"><span class="quick-icon">▥</span><span class="quick-text"><strong>学习统计</strong><small>进度与 AI 记录</small></span><span class="quick-arrow">→</span></button>
         </div>
+
+        <article class="whats-new-banner hidden" id="whats-new-banner">
+          <div class="whats-new-copy"><div class="eyebrow">WHAT'S NEW</div><strong id="whats-new-title"></strong><p id="whats-new-summary"></p></div>
+          <div class="whats-new-actions"><button type="button" class="text-button" id="whats-new-open">查看更新内容</button><button type="button" class="text-button whats-new-dismiss" id="whats-new-dismiss">知道了</button></div>
+        </article>
 
         <div class="home-grid">
           <article class="metric-card insight-card">
@@ -391,6 +397,7 @@
       <button class="mobile-nav-item" data-view="cet4-vocab"><span>▤</span><small>词汇</small></button>
       <button class="mobile-nav-item" data-view="cet4-practice"><span>▧</span><small>练习</small></button>
       <button class="mobile-nav-item" data-view="cet4-stats"><span>▥</span><small>统计</small></button>
+      <button class="mobile-nav-item" data-view="partners"><span>☺</span><small>伙伴</small></button>
     </div>
   </nav>
 
@@ -546,6 +553,12 @@
     <section class="study-modal cet4-study-modal" role="dialog" aria-modal="true" aria-labelledby="cet4-study-title">
       <div class="study-top"><div class="eyebrow">CET-4 VOCAB</div><button class="close-button" id="cet4-study-close" aria-label="关闭">×</button></div>
       <div id="cet4-study-body"></div>
+    </section>
+  </div>
+  <div class="modal-backdrop" id="whats-new-modal" aria-hidden="true">
+    <section class="whats-new-modal" role="dialog" aria-modal="true" aria-labelledby="whats-new-modal-title">
+      <div class="whats-new-modal-head"><div><div class="eyebrow">WHAT'S NEW</div><h2 id="whats-new-modal-title">更新内容</h2></div><button class="close-button" id="whats-new-close" aria-label="关闭">×</button></div>
+      <div id="whats-new-content" class="whats-new-content"></div>
     </section>
   </div>
   <div class="modal-backdrop onboarding-backdrop" id="onboarding-modal" aria-hidden="true">

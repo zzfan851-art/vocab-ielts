@@ -11,8 +11,12 @@ let loading = false;
 let channel = null;
 let channelClient = null;
 let channelFor = null;
+let presenceChannel = null;
+let presenceClient = null;
+let presenceUser = null;
+let lastSeenTimer = null;
 let search = '';
-const state = { me: null, profiles: [], requests: [], friendships: [], messages: [], blocks: [], error: '' };
+const state = { me: null, profiles: [], requests: [], friendships: [], messages: [], blocks: [], error: '', onlineIds: new Set() };
 
 function client() { return deps.getClient?.() || null; }
 function me() { return deps.getUser?.() || null; }
@@ -37,18 +41,20 @@ export function refreshPartners() {
     state.me = null; state.profiles = []; state.requests = []; state.friendships = []; state.messages = []; state.blocks = [];
     chatWith = null;
     if (channel) { try { channel.unsubscribe(); } catch {} channel = null; channelClient = null; channelFor = null; }
+    disconnectPresence();
+    state.onlineIds = new Set();
     if (document.getElementById('view-partners')?.classList.contains('active')) renderPartners();
     updateBadges();
     return;
   }
   if (document.getElementById('view-partners')?.classList.contains('active')) renderPartners();
-  else updateBadges();
+  else { load().catch(() => {}); updateBadges(); }
 }
 
 function updateBadges() {
   const myId = me()?.id || null;
   const unread = myId ? state.messages.filter(m => m.recipient === myId && !m.read_at).length : 0;
-  setNum('partner-unread', unread || '');
+  document.querySelectorAll('.partner-unread').forEach(el => { el.textContent = unread || ''; });
   setNum('partner-msg-count', unread || '');
   setNum('partner-friend-count', state.friendships.length || '');
   deps.onUnread?.(unread);
@@ -79,6 +85,7 @@ function rulesCard() {
 
 function avatarNode(profile, sizeClass = '') {
   const holder = node('div', 'partner-avatar ' + sizeClass);
+  if (state.onlineIds.has(profile.user_id)) holder.classList.add('online');
   const name = profile.display_name || '雅思考生';
   paintAvatar(holder, { ...normalizeProfile(profile.avatar || {}), name }, name);
   return holder;
@@ -111,6 +118,13 @@ function partnerCard(profile, options = {}) {
   nameBox.append(node('strong', undefined, profile.display_name || '雅思考生'));
   const meta = tag(profile);
   if (meta) nameBox.append(meta);
+  if (options.kind === 'friend') {
+    if (state.onlineIds.has(profile.user_id)) nameBox.append(node('small', 'partner-online-text', '● 在线'));
+    else {
+      const seen = relativeTime(profile.last_seen_at);
+      if (seen) nameBox.append(node('small', 'partner-online-text offline', seen));
+    }
+  }
   head.append(nameBox);
   card.append(head);
   if (profile.bio) card.append(node('p', 'partner-bio', profile.bio));
@@ -190,6 +204,8 @@ async function load() {
   state.messages = (messages.data || []).reverse();
   state.blocks = blocks.data || [];
   connectRealtime();
+  connectPresence();
+  touchLastSeen();
   if (chatWith && !friendRows().some(f => f.user_id === chatWith)) chatWith = null;
 }
 
@@ -255,8 +271,9 @@ function renderFriends(container) {
     wrap.append(node('h3', 'partner-subtitle', '我发出的申请'));
     outgoing.forEach(req => { const p = profileOf(req.to_user); const row = node('div', 'partner-outgoing'); row.append(node('span', undefined, `${p.display_name || '雅思考生'}`), node('small', undefined, '等待对方接受')); wrap.append(row); });
   }
-  wrap.append(node('h2', 'partner-section-title', '我的好友'));
   const friends = friendRows();
+  const onlineCount = friends.filter(f => state.onlineIds.has(f.user_id)).length;
+  wrap.append(node('h2', 'partner-section-title', onlineCount ? `我的好友 · ${onlineCount} 人在线` : '我的好友'));
   if (!friends.length) wrap.append(node('p', 'partner-empty-line', '还没有好友，去「发现伙伴」发出第一个好友申请吧。'));
   else {
     const grid = node('div', 'partner-grid');
@@ -290,6 +307,8 @@ function renderMessages(container) {
       const copy = node('div', 'partner-name');
       copy.append(node('strong', undefined, p.display_name || '雅思考生'));
       copy.append(node('small', undefined, last ? (last.sender === me().id ? '我：' : '') + last.body : '开始聊天'));
+      if (state.onlineIds.has(f.user_id)) copy.append(node('small', 'partner-online-text', '● 在线'));
+      else { const seen = relativeTime(p.last_seen_at); if (seen) copy.append(node('small', 'partner-online-text offline', seen)); }
       row.append(copy);
       if (unread) row.append(node('span', 'partner-badge', String(unread)));
       row.addEventListener('click', () => { chatWith = f.user_id; markRead(f.user_id); renderPartners(); });
@@ -362,6 +381,7 @@ function renderProfile(container) {
   const avatar = avatarNode({ ...own, display_name: own.display_name || appProfile.name || displayName(appProfile, me().email), avatar: appProfile }, 'large');
   card.append(avatar);
   card.append(node('p', 'partner-empty-line', '头像与「账号资料」共用，可在右上角账号面板修改。'));
+  card.append(node('p', 'partner-online-self', '在线状态：已开启，好友可以看到你是否在线。'));
   const form = node('form', 'partner-form');
   const nameLabel = node('label', undefined, '昵称');
   const nameInput = document.createElement('input'); nameInput.maxLength = 20; nameInput.value = own.display_name || appProfile.name || ''; nameInput.placeholder = '例如：雅思冲 7 的小王';
@@ -467,6 +487,64 @@ function openReport(profile) {
   overlay.append(modal);
   overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
   document.body.append(overlay);
+}
+
+function disconnectPresence() {
+  if (presenceChannel) { try { presenceChannel.unsubscribe(); } catch { /* 忽略 */ } }
+  presenceChannel = null; presenceClient = null; presenceUser = null;
+  if (lastSeenTimer) { clearInterval(lastSeenTimer); lastSeenTimer = null; }
+  state.onlineIds = new Set();
+}
+
+function touchLastSeen() {
+  const c = client(); const myId = me()?.id;
+  if (!c || !myId) return;
+  const now = new Date().toISOString();
+  try {
+    c.from('partner_profiles').update({ last_seen_at: now }).eq('user_id', myId).then(() => {}, () => {});
+  } catch { /* 忽略 */ }
+  state.profiles = state.profiles.map(p => (p.user_id === myId ? { ...p, last_seen_at: now } : p));
+  if (!lastSeenTimer) lastSeenTimer = setInterval(touchLastSeen, 60000);
+}
+
+function connectPresence() {
+  const c = client(); const myId = me()?.id;
+  if (!c || !myId) return;
+  if (presenceChannel && presenceClient === c && presenceUser === myId) return;
+  disconnectPresence();
+  presenceClient = c; presenceUser = myId;
+  try {
+    presenceChannel = c.channel('online-partners', { config: { presence: { key: myId } } });
+    const updateOnline = () => {
+      try {
+        state.onlineIds = new Set(Object.keys(presenceChannel.presenceState() || {}));
+      } catch { state.onlineIds = new Set(); }
+      if (document.getElementById('view-partners')?.classList.contains('active')) renderPartners();
+    };
+    presenceChannel.on('presence', { event: 'sync' }, updateOnline);
+    presenceChannel.on('presence', { event: 'join' }, updateOnline);
+    presenceChannel.on('presence', { event: 'leave' }, updateOnline);
+    presenceChannel.subscribe(status => {
+      if (status === 'SUBSCRIBED') {
+        try { presenceChannel.track({ user_id: myId, online_at: Date.now() }); } catch { /* 忽略 */ }
+        const myIdNow = myId;
+        const now = new Date().toISOString();
+        try { c.from('partner_profiles').update({ last_seen_at: now }).eq('user_id', myIdNow).then(() => {}, () => {}); } catch { /* 忽略 */ }
+      }
+    });
+  } catch { /* Realtime 不可用时静默降级 */ }
+}
+
+function relativeTime(iso) {
+  if (!iso) return '';
+  const diff = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(diff) || diff < 0) return '';
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 2) return '刚刚在线';
+  if (minutes < 60) return `${minutes} 分钟前在线`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} 小时前在线`;
+  return `${Math.floor(hours / 24)} 天前在线`;
 }
 
 function connectRealtime() {

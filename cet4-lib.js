@@ -83,6 +83,15 @@ function renderWord(item) {
   const main = node('div', 'cet4-word-main');
   main.append(node('strong', 'cet4-word-name', item.word));
   if (item.phonetic) main.append(node('small', 'cet4-word-phonetic', `/${item.phonetic}/`));
+  const speak = node('button', 'cet4-word-speak', '🔊');
+  speak.type = 'button';
+  speak.setAttribute('aria-label', `朗读 ${item.word}`);
+  speak.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    try { window.__vocabSpeak?.(item.word); } catch { /* 忽略 */ }
+  });
+  main.append(speak);
   if (item.pos) main.append(node('span', 'cet4-word-pos', item.pos));
   main.append(node('p', 'cet4-word-translation', item.translation));
   summary.append(main);

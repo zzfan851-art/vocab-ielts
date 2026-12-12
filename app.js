@@ -1154,6 +1154,42 @@ function setupStorageSettings(){
   catch{toast("清理失败，请稍后重试");}
  });
 }
+const RELEASE_SEEN_KEY="vocab-ielts-seen-release";
+let releaseNotes=null;
+function markReleaseSeen(version){try{localStorage.setItem(RELEASE_SEEN_KEY,version||APP_VERSION);}catch{}}
+function renderReleaseModal(){
+ const box=$("#whats-new-content");if(!box||!releaseNotes)return;
+ box.replaceChildren();
+ for(const note of releaseNotes.notes||[]){
+  const h=document.createElement("h3");h.textContent=`v${note.version} · ${note.title||"更新"}`;box.append(h);
+  if(note.date){const time=document.createElement("time");time.textContent=note.date;box.append(time);}
+  if(note.summary){const p=document.createElement("p");p.textContent=note.summary;box.append(p);}
+  if(Array.isArray(note.items)&&note.items.length){const ul=document.createElement("ul");note.items.forEach(item=>{const li=document.createElement("li");li.textContent=item;ul.append(li);});box.append(ul);}
+ }
+}
+async function setupReleaseNotes(){
+ try{
+  const res=await fetch(new URL("./release-notes.json",document.baseURI).href,{cache:"no-cache"});
+  if(!res.ok)return;
+  releaseNotes=await res.json();
+ }catch{return;}
+ const latest=(releaseNotes.notes||[])[0];
+ const note=(releaseNotes.notes||[]).find(n=>n.version===APP_VERSION)||latest;
+ if(!note)return;
+ let seen="";try{seen=localStorage.getItem(RELEASE_SEEN_KEY)||"";}catch{}
+ if(seen===note.version)return;
+ const banner=$("#whats-new-banner");
+ if(!banner)return;
+ const title=$("#whats-new-title"),summary=$("#whats-new-summary");
+ if(title)title.textContent=`v${note.version} · ${note.title||"本次更新"}`;
+ if(summary)summary.textContent=note.summary||"";
+ banner.classList.remove("hidden");
+ const open=()=>{renderReleaseModal();const modal=$("#whats-new-modal");modal?.classList.add("open");modal?.setAttribute("aria-hidden","false");markReleaseSeen(note.version);banner.classList.add("hidden");};
+ $("#whats-new-open")?.addEventListener("click",open);
+ $("#whats-new-dismiss")?.addEventListener("click",()=>{markReleaseSeen(note.version);banner.classList.add("hidden");});
+ $("#whats-new-close")?.addEventListener("click",()=>{const modal=$("#whats-new-modal");modal?.classList.remove("open");modal?.setAttribute("aria-hidden","true");});
+ $("#whats-new-modal")?.addEventListener("click",e=>{if(e.target.id==="whats-new-modal"){e.currentTarget.classList.remove("open");e.currentTarget.setAttribute("aria-hidden","true");}});
+}
 function setupUpdateBanner(registration){
  const banner=$("#update-banner");
  if(!banner||!registration)return;
@@ -1413,6 +1449,7 @@ function init(){
   try{if(localStorage.getItem("vocab-ielts-theme")==="dark")document.body.classList.add("dark");}catch{}
   showLaunchWordmark();
   renderCurrentView();
+  setupReleaseNotes();
   if(!hasCloudConfig())refreshAccountUI();
   else{
     const start=()=>startCloud().then(()=>flush(supabaseClient));
