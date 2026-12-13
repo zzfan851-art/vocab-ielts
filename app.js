@@ -6,7 +6,7 @@ import {renderCet4Vocab, updateCet4HomeMeta} from "./cet4-lib.js";
 import {setupCet4, renderCet4Practice, leaveCet4Practice, renderCet4Review, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
 import {randomId} from "./compat.js";
-import {normalizeSavedData, normalizeCet4} from "./data-compat.js";
+import {normalizeSavedData, normalizeCet4, mergeWordRecord, mergeCet4WordRecord} from "./data-compat.js";
 import {analyzeWriting, analyzeSpeaking} from "./grading.js";
 import {clearStore} from "./exam-library.js";
 import {record, flush, showOperations} from "./operations.js";
@@ -97,7 +97,9 @@ const EMPTY_WORD_STATE = Object.freeze({status:"new",saved:false,seen:0,repetiti
 function wordState(w){return data.words[w.id]||EMPTY_WORD_STATE;}
 function updateWord(id,patch){
   const old=data.words[id]||{status:"new",saved:false,seen:0,repetitions:0,intervalDays:0,ease:2.5,dueAt:null};
-  data.words[id]={...old,...patch,updatedAt:new Date().toISOString()};saveData();renderAll();
+  const learningKeys=["status","seen","repetitions","intervalDays","ease","dueAt","lastSeen","modes"];
+  const learning=Object.keys(patch||{}).some(key=>learningKeys.includes(key));
+  data.words[id]={...old,...patch,updatedAt:new Date().toISOString(),...(learning?{progressAt:new Date().toISOString()}:{})};saveData();renderAll();
 }
 function wordModes(w){
   const st=wordState(w);
@@ -122,9 +124,9 @@ function markModePass(w,mode){
   const now=new Date();
   if(complete){
     const next=calculateNextReview({...old,modes},"good",now);
-    data.words[w.id]={...old,...next,modes,status:"mastered",masteredAt:now.toISOString()};
+    data.words[w.id]={...old,...next,modes,status:"mastered",masteredAt:now.toISOString(),progressAt:now.toISOString()};
   }else{
-    data.words[w.id]={...old,modes,status:"learning",updatedAt:now.toISOString()};
+    data.words[w.id]={...old,modes,status:"learning",updatedAt:now.toISOString(),progressAt:now.toISOString()};
   }
   touchWord(w);
   saveData();
@@ -972,8 +974,7 @@ function mergeCloudData(local,remote){
   const merged={...local,words:{...local.words},daily:{...local.daily},history:[...(local.history||[])],
     deletedCustomWords:Object.fromEntries(Object.entries({...local.deletedCustomWords,...remote.deletedCustomWords}).map(([id])=>[id,[local.deletedCustomWords?.[id],remote.deletedCustomWords?.[id]].filter(Boolean).sort().pop()]))};
   for(const [id,r] of Object.entries(remote.words||{})){
-    const l=merged.words[id];
-    if(!l||new Date(r.updatedAt||0)>new Date(l.updatedAt||0))merged.words[id]=r;
+    merged.words[id]=mergeWordRecord(merged.words[id],r);
   }
   for(const [day,ids] of Object.entries(remote.daily||{}))merged.daily[day]=[...new Set([...(merged.daily[day]||[]),...(ids||[])])];
   merged.customWords=mergeTimestampedItems(local.customWords||[],remote.customWords||[],merged.deletedCustomWords);
@@ -1001,7 +1002,7 @@ function mergeCloudData(local,remote){
   const lc=normalizeCet4(local.cet4), rc=normalizeCet4(remote.cet4);
   const mergeByAt=(a,b)=>{const out={...(a||{})};for(const [id,item] of Object.entries(b||{})){if(!out[id]||Number(item?.at||0)>Number(out[id]?.at||0))out[id]=item;}return out;};
   merged.cet4={
-   words:(()=>{const w={...(rc.words||{})};for(const [k,v] of Object.entries(lc.words||{})){if(!w[k]||String(v?.lastAt||'')>String(w[k]?.lastAt||''))w[k]=v;}return w;})(),
+   words:(()=>{const w={...(rc.words||{})};for(const [k,v] of Object.entries(lc.words||{}))w[k]=mergeCet4WordRecord(w[k],v);return w;})(),
    daily:(()=>{const d={...(rc.daily||{})};for(const [day,arr] of Object.entries(lc.daily||{}))d[day]=[...new Set([...(d[day]||[]),...(arr||[])])];return d;})(),
    practice:mergeByAt(rc.practice,lc.practice),
    writing:mergeByAt(rc.writing,lc.writing),
@@ -1037,9 +1038,21 @@ function scheduleCloudSync(){
 async function syncToCloud(){
   if(!supabaseClient||!currentUser)return;
   if(!navigator.onLine){setSyncStatus("当前离线 · 学习记录已保存在本机","muted");return;}
-  setSyncStatus("正在上传学习记录…","muted");
+  const user=currentUser;
+  setSyncStatus("正在同步学习记录…","muted");
+  // 先合并云端：避免另一台设备刚写入的进度被本机整包覆盖。
+  const {data:row,error:readError}=await supabaseClient.from("user_state").select("payload").eq("user_id",user.id).maybeSingle();
+  if(readError){record(supabaseClient,"sync_failed",readError);console.error(readError);setSyncStatus("同步失败 · 本机数据仍已保存","bad");return;}
+  if(row?.payload){
+    data=mergeCloudData(data,row.payload);
+    WORDS=[...BUILTIN_WORDS,...data.customWords];
+    try{refreshExamArchive();}catch{}
+    saveData(false);
+    renderAll();
+  }
+  if(currentUser?.id!==user.id)return;
   const snapshot=JSON.parse(JSON.stringify(data));
-  const {error}=await supabaseClient.from("user_state").upsert({user_id:currentUser.id,payload:snapshot,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+  const {error}=await supabaseClient.from("user_state").upsert({user_id:user.id,payload:snapshot,updated_at:new Date().toISOString()},{onConflict:"user_id"});
   if(error){record(supabaseClient,"sync_failed",error);console.error(error);setSyncStatus("同步失败 · 本机数据仍已保存","bad");}
   else setSyncStatus("已同步 · 学习记录已保存到云端","good");
 }

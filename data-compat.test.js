@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeSavedData, normalizeCet4 } from './data-compat.js';
+import { normalizeSavedData, normalizeCet4, mergeWordRecord, mergeCet4WordRecord } from './data-compat.js';
 
 test('0.8.0 结构的本地数据可继续读取', () => {
   const legacy = {
@@ -69,4 +69,45 @@ test('normalizeCet4 校验冲刺复盘数据', () => {
   assert.equal(value.mistakes.length, 1);
   assert.equal(value.plan.length, 1);
   assert.equal(value.examDate, '2026-12-20');
+});
+
+test('收藏变动不能覆盖另一设备的已掌握学习状态', () => {
+  const learned = {
+    status: 'mastered', seen: 1, repetitions: 1, intervalDays: 1, dueAt: '2026-12-14T00:00:00.000Z',
+    saved: false, updatedAt: '2026-12-13T11:15:16.000Z', progressAt: '2026-12-13T11:15:16.000Z',
+    modes: { recognition: true, listening: true, typing: true }
+  };
+  const favoriteOnly = {
+    status: 'new', seen: 0, repetitions: 0, intervalDays: 0, dueAt: null,
+    saved: true, updatedAt: '2026-12-13T11:15:24.000Z'
+  };
+  const merged = mergeWordRecord(learned, favoriteOnly);
+  assert.equal(merged.saved, true);
+  assert.equal(merged.status, 'mastered');
+  assert.equal(merged.modes.typing, true);
+});
+
+test('两端都有学习进度时按 progressAt 取更新的一条，但保留收藏状态', () => {
+  const older = { status: 'learning', seen: 1, saved: true, updatedAt: '2026-12-13T10:00:00.000Z', progressAt: '2026-12-13T10:00:00.000Z', modes: { recognition: true } };
+  const newer = { status: 'mastered', seen: 2, saved: false, updatedAt: '2026-12-13T11:00:00.000Z', progressAt: '2026-12-13T11:00:00.000Z', modes: { recog: true, listening: true, typing: true } };
+  const merged = mergeWordRecord(older, newer);
+  assert.equal(merged.status, 'mastered');
+  assert.equal(merged.saved, true);
+});
+
+test('模式合并不被 false 覆盖', () => {
+  const a = { status: 'mastered', saved: false, modes: { recognition: true, listening: true, typing: true }, updatedAt: '2026-12-13T10:00:00.000Z', progressAt: '2026-12-13T10:00:00.000Z' };
+  const b = { status: 'learning', saved: false, modes: { recognition: true, listening: true, typing: false }, updatedAt: '2026-12-13T11:00:00.000Z', progressAt: '2026-12-13T11:00:00.000Z' };
+  const merged = mergeWordRecord(a, b);
+  assert.deepEqual(merged.modes, { recognition: true, listening: true, typing: true });
+});
+
+test('四级单词多端进度合并不丢失模式与掌握状态', () => {
+  const a = { seen: 3, known: 1, wrong: 0, status: 'mastered', lastAt: '2026-12-13T10:00:00.000Z', modes: { recognition: true, listening: true, typing: true } };
+  const b = { seen: 1, known: 0, wrong: 0, status: 'learning', lastAt: '2026-12-13T11:00:00.000Z', modes: { recognition: true } };
+  const merged = mergeCet4WordRecord(a, b);
+  assert.equal(merged.known, 1);
+  assert.equal(merged.status, 'mastered');
+  assert.equal(merged.seen, 3);
+  assert.deepEqual(merged.modes, { recognition: true, listening: true, typing: true });
 });

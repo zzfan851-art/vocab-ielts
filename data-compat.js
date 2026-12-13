@@ -69,6 +69,66 @@ export function normalizeCet4(raw) {
   return out;
 }
 
+
+function wordScore(state) {
+  if (!isObject(state)) return -1;
+  let score = Number(state.seen) || 0;
+  if (state.status === 'mastered') score += 100;
+  else if (state.status === 'learning') score += 10;
+  const modes = isObject(state.modes) ? state.modes : {};
+  score += Object.values(modes).filter(Boolean).length * 5;
+  return score;
+}
+function stamp(value) {
+  return Number(new Date(value || 0)) || 0;
+}
+
+// 同一账号多设备同步：收藏等非学习改动不能覆盖另一台设备的学习进度。
+export function mergeWordRecord(local, remote) {
+  if (!isObject(local)) return remote;
+  if (!isObject(remote)) return local;
+  const localProgress = stamp(local.progressAt);
+  const remoteProgress = stamp(remote.progressAt);
+  const localScore = wordScore(local);
+  const remoteScore = wordScore(remote);
+  let base;
+  if (localProgress || remoteProgress) {
+    base = remoteProgress > localProgress ? remote : local;
+  } else if (remoteScore > localScore) base = remote;
+  else if (localScore > remoteScore) base = local;
+  else base = stamp(remote.updatedAt) > stamp(local.updatedAt) ? remote : local;
+  const localModes = isObject(local.modes) ? local.modes : {};
+  const remoteModes = isObject(remote.modes) ? remote.modes : {};
+  const modes = {};
+  for (const key of ['recognition', 'listening', 'typing']) modes[key] = !!(localModes[key] || remoteModes[key]);
+  return {
+    ...base,
+    saved: !!(local.saved || remote.saved),
+    modes,
+    updatedAt: stamp(remote.updatedAt) > stamp(local.updatedAt) ? remote.updatedAt : local.updatedAt,
+    progressAt: stamp(remote.progressAt) > stamp(local.progressAt) ? remote.progressAt : local.progressAt
+  };
+}
+
+export function mergeCet4WordRecord(local, remote) {
+  if (!isObject(local)) return remote;
+  if (!isObject(remote)) return local;
+  const base = stamp(remote.lastAt) > stamp(local.lastAt) ? remote : local;
+  const localModes = isObject(local.modes) ? local.modes : {};
+  const remoteModes = isObject(remote.modes) ? remote.modes : {};
+  const modes = {};
+  for (const key of ['recognition', 'listening', 'typing']) modes[key] = !!(localModes[key] || remoteModes[key]);
+  return {
+    ...base,
+    modes,
+    seen: Math.max(Number(local.seen) || 0, Number(remote.seen) || 0),
+    known: Math.max(Number(local.known) || 0, Number(remote.known) || 0),
+    wrong: Math.max(Number(local.wrong) || 0, Number(remote.wrong) || 0),
+    status: local.status === 'mastered' || remote.status === 'mastered' ? 'mastered' : base.status,
+    lastAt: stamp(remote.lastAt) > stamp(local.lastAt) ? remote.lastAt : local.lastAt
+  };
+}
+
 export function normalizeSavedData(raw) {
   if (!isObject(raw)) return {};
   const out = { ...raw };
