@@ -1,3 +1,4 @@
+import { trackVisits, sendActivity } from "./app-visits.js";
 import { setupPushSettings } from "./notification-settings.js";
 import {setupExams, setupArchive, renderExam, renderArchive, leaveExam, refreshExamArchive} from "./exam-view.js";
 import {renderMock, stopMock, openMockSubject} from "./mock-view.js";
@@ -967,6 +968,16 @@ async function initCloud(){
     if(changed)refreshPartners();
     if(changed&&currentUser)setTimeout(syncFromCloud,0);
   });
+  trackVisits(supabaseClient,()=>currentUser);
+  if(new URLSearchParams(location.search).get("activity")==="1"){
+    const share=async()=>{
+      if(!currentUser){openAccount();return;}
+      try{await sendActivity(supabaseClient);toast("已生成运营汇总，可返回工作台查看");}
+      catch{toast("请检查运营权限与统计服务配置");}
+    };
+    supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_IN")setTimeout(share,0);});
+    void share();
+  }
   if(initialId)setTimeout(syncFromCloud,0);
 }
 function mergeCloudData(local,remote){
@@ -1294,7 +1305,7 @@ const LEGAL = {
   title: '隐私政策',
   body: `<h3>我们保存什么</h3>
    <p>本应用默认把学习记录（单词进度、收藏、模考记录、批注）保存在你的浏览器本地。只有你主动登录并开启云端同步时，这些数据才会同步到云端。</p>
-   <h3>云端与第三方</h3>
+   <p>为统计每日访问次数与活跃用户，正式站会记录访问时间、随机浏览器标识和登录账号标识。运营工作台只读取按日汇总的数字。</p><h3>云端与第三方</h3>
    <ul><li>登录与数据同步：Supabase（服务器位于新加坡），仅在登录后使用</li><li>邮件服务：Resend，用于注册验证与找回密码</li><li>听力原声：来自 ieltsactualtests.com 的 CDN，播放时会产生该站点的网络请求</li><li>错误诊断：页面异常会以匿名设备 ID 上报到我们自己的 Supabase 表，仅含错误类型、页面、浏览器信息，不含学习内容</li></ul>
    <h3>你的控制权</h3>
    <p>你可以在账号面板「删除云端学习数据」；可以在浏览器设置中清除本地数据；如需彻底注销账号请联系开发者。我们不向第三方出售或共享你的个人信息。</p>
@@ -1718,6 +1729,10 @@ function init(){
   consumeRecoveryLink();
   setupPartners({getClient:()=>supabaseClient,getUser:()=>currentUser,getProfile:()=>data.profile,getService:()=>serviceMode,toast,openAccount});
   setupStudyTracking();
+  $("#ops-export").onclick=async()=>{
+    try{await sendActivity(supabaseClient,true);}
+    catch{$("#operations p").textContent="导出失败，请核对运营权限和统计服务。";}
+  };
   $("#ops-open").classList.toggle("hidden",new URLSearchParams(location.search).get("ops")!=="1");
   for(const id of ["ops-open","ops-refresh"])$("#"+id).onclick=()=>showOperations(supabaseClient);
   const date=new Date();$("#today-date").textContent=date.toLocaleDateString("zh-CN",{month:"long",day:"numeric",weekday:"long"});
