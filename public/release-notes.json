@@ -1,6 +1,20 @@
 {
-  "latest": "0.43.0",
+  "latest": "0.44.0",
   "notes": [
+    {
+      "version": "0.44.0",
+      "date": "2026-12-14",
+      "title": "站点 SEO 与安全响应头修复",
+      "summary": "补齐 robots.txt、sitemap.xml，并在 EdgeOne 配置中增加 X-Content-Type-Options、X-Frame-Options、Referrer-Policy、Permissions-Policy 安全响应头。",
+      "items": [
+        "新增 robots.txt，允许搜索引擎抓取并提供 sitemap 地址",
+        "新增 sitemap.xml，声明正式域名首页",
+        "新增 EdgeOne 站点级安全响应头：nosniff、SAMEORIGIN、严格来源 Referrer 策略",
+        "Permissions-Policy 关闭摄像头与定位，但保留本站麦克风权限（口语录音需要）",
+        "页面 head 增加 referrer meta 作为兜底",
+        "新增 SEO/安全头配置测试，防止后续被误删"
+      ]
+    },
     {
       "version": "0.43.0",
       "date": "2026-12-13",

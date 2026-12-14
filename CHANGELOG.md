@@ -1,3 +1,9 @@
+# Vocab IELTS · 0.44.0
+
+- 修复巡检缺陷：补 robots.txt/sitemap.xml；EdgeOne 增加 nosniff/SAMEORIGIN/Referrer-Policy/Permissions-Policy 安全响应头（保留麦克风）；新增 SEO 安全测试
+
+---
+
 # Vocab IELTS · 0.43.0
 
 - 修复多设备同步整包覆盖：上传前合并云端；单词学习/收藏/模式字段级合并；补多设备回归测试
