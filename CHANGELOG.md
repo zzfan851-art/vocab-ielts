@@ -1,3 +1,9 @@
+# Vocab IELTS · 0.45.0
+
+- 增加每日访问频次、活跃用户统计与工作台汇总
+
+---
+
 # Vocab IELTS · 0.44.0
 
 - 修复巡检缺陷：补 robots.txt/sitemap.xml；EdgeOne 增加 nosniff/SAMEORIGIN/Referrer-Policy/Permissions-Policy 安全响应头（保留麦克风）；新增 SEO 安全测试
