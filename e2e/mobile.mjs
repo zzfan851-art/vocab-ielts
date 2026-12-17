@@ -135,6 +135,15 @@ async function runDevice(device, tab) {
     await ev(`document.querySelector('#whats-new-dismiss')?.click()`);
     await waitFor(`document.querySelector('#mobile-service-switch')`, 6000, '手机模式切换');
     const switchVisible = await ev(`getComputedStyle(document.querySelector('#mobile-service-switch')).display !== 'none'`);
+    assert(await ev(`document.querySelector('#install-app-button').offsetWidth > 0`), '安装入口不可见');
+    await ev(`const installEvent=new Event('beforeinstallprompt',{cancelable:true}); installEvent.prompt=()=>Promise.reject(new Error('unavailable')); dispatchEvent(installEvent); document.querySelector('#install-app-button').click(); 'ok'`);
+    await waitFor(`!!document.querySelector('#install-guide[open]')`, 3000, '安装指引');
+    assert(await ev(`document.querySelector('#install-guide input').value==='https://ielts.games/'`), '安装网址错误');
+    await ev(`document.querySelector('#install-guide button').click()`);
+    await waitFor(`!document.querySelector('#install-guide')`, 3000, '关闭安装指引');
+    await ev(`document.querySelector('#install-app-button').click()`);
+    assert(await ev(`!!document.querySelector('#install-guide[open]')`),'无原生提示时未显示指引');
+    await ev(`document.querySelector('#install-guide button').click()`);
     assert(switchVisible, '手机端切换模式按钮不可见');
     assert(await ev(`document.documentElement.scrollWidth <= window.innerWidth + 1`), '首页存在横向溢出');
   });
@@ -158,6 +167,7 @@ async function runDevice(device, tab) {
     await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`, 5000, '切换方向弹窗');
     await ev(`document.querySelector('.service-option[data-service=cet4]').click()`);
     await waitFor(`document.querySelector('#view-cet4')?.classList.contains('active')`, 6000, '四级首页');
+    assert(await ev(`document.querySelector('#install-app-button').offsetWidth>0 && document.querySelector('#top-theme').getBoundingClientRect().right<=innerWidth+1`),'四级安装或顶栏布局异常');
     await ev(`document.querySelector('[data-view=cet4-vocab]').click()`);
     await waitFor(`document.querySelectorAll('#cet4-lib-list .cet4-word').length >= 20`, 15000, '四级词表');
     const before = await ev(`window.__speakCalls`);

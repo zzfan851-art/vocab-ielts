@@ -189,3 +189,21 @@ body { text-wrap:pretty; }
 dialog:not([open]){display:none}
 #quiz-dialog.dialog-fallback{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:45;margin:0;display:block}
 body.dialog-fallback-open::after{content:"";position:fixed;inset:0;background:rgba(20,24,32,.48);z-index:44}
+
+#install-guide{box-sizing:border-box;width:min(390px,92vw);margin:auto;border:1px solid var(--line);border-radius:24px;padding:24px;background:var(--surface);color:var(--text);box-shadow:0 18px 60px #0002}
+#install-guide::backdrop{background:#11182766}
+#install-guide h2{font-size:21px;margin:0}
+#install-guide p{margin:16px 0;font-size:15px;line-height:1.7}
+#install-guide input{box-sizing:border-box;width:100%;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;padding:12px;font-size:16px}
+#install-guide small{display:block;margin:10px 0 20px;opacity:.8}
+#install-guide div{display:flex;gap:10px}
+#install-guide button{flex:1;min-height:44px;border-radius:24px;background:transparent;border:1px solid var(--line);color:inherit}
+#install-guide button:last-child{color:white;background:#0067cc;border:none}
+@media(max-width:600px){
+  #install-app-button span{display:none}
+  #install-app-button{flex:none;min-width:44px}
+  .top-actions #account-label{max-width:clamp(42px,calc(100vw - 314px),94px)}
+  .topbar .mobile-brand{min-width:0;overflow:hidden}
+  .mobile-brand strong{overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:360px){.mobile-brand strong{display:none}}
