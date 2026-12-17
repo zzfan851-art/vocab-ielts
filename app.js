@@ -1178,29 +1178,8 @@ async function signOut(){
   if(error){setSyncStatus("退出登录失败","bad");return;}currentUser=null;refreshAccountUI();renderProfileHeader();toast("已退出登录");
 }
 
-let deferredInstallPrompt=null;
-function setupInstallPrompt(){
-  const button=$("#install-app-button");
-  if(isTemporaryPreview()){button.classList.add("hidden");return;}
-  const isAppleMobile=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-  const isIOS=isAppleMobile&&!navigator.standalone&&!window.matchMedia("(display-mode: standalone)").matches;
-  if(isIOS)button.classList.remove("hidden");
-  window.addEventListener("beforeinstallprompt",event=>{
-    event.preventDefault();deferredInstallPrompt=event;button.classList.remove("hidden");
-  });
-  button.addEventListener("click",async()=>{
-    if(deferredInstallPrompt){
-      deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt=null;button.classList.add("hidden");
-    }else if(isIOS){
-      alert("在 Safari 中点击「分享」图标，再选择「添加到主屏幕」。");
-    }else{
-      toast("请使用浏览器菜单中的「安装应用」或「添加到主屏幕」。");
-    }
-  });
-  window.addEventListener("appinstalled",()=>{button.classList.add("hidden");toast("Vocab IELTS 已安装");});
-}
+import { setupInstallPrompt } from "./install-guide.js";
+setupInstallPrompt();
 
 function timerText(ms){
   const seconds=Math.floor(ms/1000);
@@ -1671,7 +1650,7 @@ const ONBOARDING=[
  {eyebrow:'PRACTICE TESTS',title:'听说读写：433 套实考真题',paragraphs:['「听说读写」里收录了实考真题：阅读 221 篇、听力 51 套、写作 80 套、口语 81 套，按科目切换查看。'],bullets:['写作题点「随机换一题」可以换一套；听力和口语可以直接播放/录音','实考真题需要先点一次「导入内置实考真题」，导入后保存在本机']},
  {eyebrow:'MOCK EXAM',title:'模考 + 错题分析',paragraphs:['「学术类单科模考」会从真题库随机组卷，交卷后给出 Band、分篇/题型正确率、逐题错因和原文定位。'],bullets:['最近 3 次模考可以回看完整分析','听力/阅读错题会标出「原文定位」，点「查看原文」直接高亮答案句','写作模考交卷后可做 AI 批改']},
  {eyebrow:'AI FEEDBACK',title:'AI 批改（登录后可用）',paragraphs:['登录账号后，写作练习/模考可以点「AI 批改」，获得四项评分、逐句纠错和改写建议；口语有语音转写后也可以批改。'],bullets:['每天 20 次，结果会记入「学习统计 → AI 批改记录」','未登录也可以使用其他全部功能']},
- {eyebrow:'SYNC & INSTALL',title:'同步、安装和安全',paragraphs:['登录后，单词进度、收藏、模考记录会同步到云端，手机和电脑可以接着学。'],bullets:['可以点右上角「安装 App」把网站安装到桌面，已加载过的内容支持离线使用','侧边栏「关于与条款」可查看隐私政策、用户协议；「支持开发」是自愿打赏','遇到问题可在账号面板「复制诊断信息」反馈']},
+ {eyebrow:'SYNC & INSTALL',title:'同步、安装和安全',paragraphs:['登录后，单词进度、收藏、模考记录会同步到云端，手机和电脑可以接着学。'],bullets:['点右上角「安装」查看此设备的安装方式，已加载过的内容支持离线使用','侧边栏「关于与条款」可查看隐私政策、用户协议；「支持开发」是自愿打赏','遇到问题可在账号面板「复制诊断信息」反馈']},
  {eyebrow:'READY',title:'开始吧',paragraphs:['建议节奏：每天 15–20 个新词，每周 1 次单科模考 + 1 篇写作 AI 批改。'],bullets:['先完成首页「开始今日学习」','再去「单词库」挑一个主题拓展词汇','最后用「听说读写」做一次真题练习']}
 ];
 let onboardingIndex=0,onboardingAutoTimer=null;
@@ -1872,7 +1851,6 @@ function init(){
   }
   window.addEventListener("online",()=>{flush(supabaseClient);if(!supabaseClient&&hasCloudConfig())startCloud();else if(currentUser)syncFromCloud();});
   window.addEventListener("offline",()=>{if(currentUser)setSyncStatus("当前离线 · 学习记录已保存在本机","muted");});
-  setupInstallPrompt();
   const copyDiag=$("#copy-diagnostics");
   if(copyDiag)copyDiag.addEventListener("click",async()=>{
    const text=diagnosticsText();

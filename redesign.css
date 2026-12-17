@@ -849,7 +849,7 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
   .home-hero::after,.cet4-hero::after{opacity:.4}
 }
 @media (max-width:430px){
-  #install-app-button{display:none!important}
+  #install-app-button{padding:6px;font-size:12px}
   .account-button{padding:6px 9px}
   .topbar .icon-button{width:30px;height:30px}
   .mobile-service-switch{padding:5px 9px;font-size:10.5px}
