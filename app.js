@@ -6,7 +6,7 @@ import {setupPartners, refreshPartners, renderPartners, refreshPresenceMode, ope
 import {renderCet4Vocab, updateCet4HomeMeta} from "./cet4-lib.js";
 import {setupCet4, renderCet4Practice, leaveCet4Practice, renderCet4Review, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
 import {setupCet4Mock, renderCet4Mock, leaveCet4Mock} from "./cet4-mock.js";
-import {renderCet6} from "./cet6.js";
+import {renderCet6,mountJourney} from "./cet6.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
 import {randomId} from "./compat.js";
 import {normalizeSavedData, normalizeCet4, mergeWordRecord, mergeCet4WordRecord, mergeCet4Exams, mergeCet4Draft} from "./data-compat.js";
@@ -1015,6 +1015,7 @@ function mergeCloudData(local,remote){
   merged.examArchive=[...archiveMap.values()].sort((a,b)=>String(b.completedAt||'').localeCompare(String(a.completedAt||''))).slice(0,600);
   const lc=normalizeCet4(local.cet4), rc=normalizeCet4(remote.cet4);
   const mergeByAt=(a,b)=>{const out={...(a||{})};for(const [id,item] of Object.entries(b||{})){if(!out[id]||Number(item?.at||0)>Number(out[id]?.at||0))out[id]=item;}return out;};
+  merged.journey=mergeByAt(remote.journey,local.journey);
   merged.cet4={
    words:(()=>{const w={...(rc.words||{})};for(const [k,v] of Object.entries(lc.words||{}))w[k]=mergeCet4WordRecord(w[k],v);return w;})(),
    daily:(()=>{const d={...(rc.daily||{})};for(const [day,arr] of Object.entries(lc.daily||{}))d[day]=[...new Set([...(d[day]||[]),...(arr||[])])];return d;})(),
@@ -1552,7 +1553,7 @@ async function setupReleaseNotes(){
 }
 let autoUpdatePending=false, autoUpdateReloading=false;
 function autoUpdateBusy(){
- return !!document.querySelector(".modal-backdrop.open")||!!document.querySelector("#service-gate.open")||["practice","mock","cet4-practice","cet4-mock"].includes(currentView);
+ return !!document.querySelector("#journey[open],.modal-backdrop.open")||!!document.querySelector("#service-gate.open")||["practice","mock","cet4-practice","cet4-mock"].includes(currentView);
 }
 function applyPendingAutoUpdate(){
  if(!autoUpdatePending||autoUpdateReloading)return;
@@ -1632,7 +1633,7 @@ function chooseService(mode){
  const gate=document.getElementById("service-gate");
  if(gate){gate.dataset.required="0";gate.classList.remove("open");gate.setAttribute("aria-hidden","true");}
  if(mode==="cet4"){setView("cet4");updateCet4HomeMeta();updateCet4Home();toast("已进入大学英语四级分区");}
- else if(mode==="cet6"){setView("cet6");toast("大学英语六级分区骨架，功能分阶段开放");}
+ else if(mode==="cet6"){setView("cet6");toast("已切换到六级");}
  else{setView("home");toast("已切换到雅思分区");}
  if(mode==="ielts"&&!onboardingSeen())setTimeout(()=>openOnboarding(),700);
 }
@@ -1699,7 +1700,7 @@ function setupOnboarding(){
  document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&$("#onboarding-modal")?.classList.contains("open"))closeOnboarding();
  });
- if(!onboardingSeen()&&!isTemporaryPreview()&&serviceMode){
+ if(!onboardingSeen()&&!isTemporaryPreview()&&serviceMode==="ielts"){
   onboardingAutoTimer=setTimeout(()=>{if(!$("#onboarding-modal")?.classList.contains("open")&&!$("#service-gate")?.classList.contains("open"))openOnboarding();},1600);
  }
 }
@@ -1825,6 +1826,7 @@ function init(){
    }
    renderSupport(amount);
   }));
+  mountJourney({data:()=>data,save:()=>saveData(),switch:()=>openServiceGate(false),setView,aiGrade,toast});
   setupReminder();setupPushPrompt();setupStorageSettings();setupOnboarding();setupServiceGate();
   setupCet4({getState:()=>data.cet4,save:()=>saveData(),toast});
   setupCet4Mock({getState:()=>data.cet4,save:()=>saveData(),toast,onSubmit:()=>updateCet4Home()});

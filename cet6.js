@@ -1,59 +1,72 @@
-// 大学英语六级大区骨架：当前只展示规划模块，不承载任何学习数据与功能。
-export const CET6_PLAN = [
-  { key: 'vocab', icon: '▤', title: '六级词汇', desc: '核心词表、三模式背词与间隔复习', phase: '第一阶段' },
-  { key: 'listening', icon: '◉', title: '听力专项', desc: '长对话、听力篇章与讲座', phase: '第二阶段' },
-  { key: 'reading', icon: '▤', title: '阅读专项', desc: '选词填空、长篇匹配与仔细阅读', phase: '第二阶段' },
-  { key: 'writing', icon: '✎', title: '写作与翻译', desc: '写作批改、汉译英与表达积累', phase: '第二阶段' },
-  { key: 'mock', icon: '◫', title: '全真模考', desc: '125 分钟流程与 710 分制参考估分', phase: '第三阶段' },
-  { key: 'review', icon: '◎', title: '冲刺复盘', desc: '错题本、薄弱项与考前计划', phase: '第三阶段' },
-  { key: 'stats', icon: '▥', title: '六级统计', desc: '词汇、专项与模考进度', phase: '第三阶段' },
-  { key: 'partners', icon: '☺', title: '学习伙伴', desc: '六级考友与学习名片', phase: '后续规划' }
-];
-const ROADMAP = [
-  ['01', '骨架搭建', '分区入口、导航结构与规划页面', '已完成'],
-  ['02', '内容与专项', '词汇、听力、阅读、写作翻译', '待开始'],
-  ['03', '模考与复盘', '全真模考、错题本、冲刺计划', '待开始']
-];
-
-function node(tag, cls, text) {
-  const el = document.createElement(tag);
-  if (cls) el.className = cls;
-  if (text !== undefined) el.textContent = text;
-  return el;
+import {sets,skills,assess,split} from './cet6-diagnostic.js'
+import './journey.css'
+const names={ielts:'雅思',cet4:'四级',cet6:'六级'}
+let api,modal,mode,actions=[],cleanup
+const modules={}
+export function register(key,label,fn){modules[key]={label,fn}}
+export const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+export function get(k,m=mode){return api.data().journey?.[m+'-'+k]?.value}
+export function put(k,value,m=mode){(api.data().journey??={})[m+'-'+k]={value,at:Date.now()};api.save()}
+export function btn(label,action,primary=false){
+ return `<button type="button" data-j="${actions.push(action)-1}" class="${primary?'accent':''}">${esc(label)}</button>`
 }
-
-export function renderCet6(root = document.getElementById('cet6-body')) {
-  if (!root) return;
-  root.replaceChildren();
-  const heading = node('div', 'section-heading');
-  const headingInner = node('div');
-  headingInner.append(node('div', 'eyebrow', 'PLANNED MODULES'), node('h2', undefined, '规划模块'));
-  heading.append(headingInner);
-  root.append(heading);
-  const grid = node('div', 'cet6-plan-grid');
-  CET6_PLAN.forEach(item => {
-    const card = node('article', 'cet6-plan-card');
-    const top = node('div', 'cet6-plan-top');
-    top.append(node('span', 'cet6-plan-icon', item.icon), node('span', 'cet6-plan-phase', item.phase));
-    card.append(top, node('h3', undefined, item.title), node('p', undefined, item.desc));
-    const status = node('em', 'cet6-plan-status', '功能规划中');
-    card.append(status);
-    grid.append(card);
-  });
-  root.append(grid);
-  const roadmapHeading = node('div', 'section-heading cet6-section-heading');
-  const roadmapInner = node('div');
-  roadmapInner.append(node('div', 'eyebrow', 'ROADMAP'), node('h2', undefined, '建设路线'));
-  roadmapHeading.append(roadmapInner);
-  root.append(roadmapHeading);
-  const roadmap = node('div', 'cet6-roadmap');
-  ROADMAP.forEach(([no, title, desc, status]) => {
-    const row = node('article', 'cet6-roadmap-row');
-    row.append(node('span', 'cet6-roadmap-no', no));
-    const copy = node('div');
-    copy.append(node('strong', undefined, title), node('small', undefined, desc));
-    row.append(copy, node('em', 'cet6-roadmap-status' + (status === '已完成' ? ' done' : ''), status));
-    roadmap.append(row);
-  });
-  root.append(roadmap);
+export function page(title,content,onExit){
+ if(!modal.open)modal.showModal()
+ cleanup?.();cleanup=onExit
+ modal.innerHTML=`<header><b>${names[mode]} · ${esc(title)}</b><button aria-label="关闭" data-close>×</button></header>${content}`
+ modal.scrollTop=0
 }
+export function go(k){modules[k]?.fn()}
+export const field=id=>modal.querySelector('#'+id)
+export function mountJourney(opts){
+ api=opts;modal=document.createElement('dialog');modal.id='journey';modal.className='journey modal-backdrop-fix';document.body.append(modal)
+ modal.onclick=e=>{const b=e.target.closest('button');if(b?.hasAttribute('data-close'))modal.close();else if(b)actions[b.dataset.j]?.()}
+ modal.onclose=()=>{cleanup?.();cleanup=null;actions=[];draw()}
+ for(const [m,id] of Object.entries({ielts:'home',cet4:'cet4',cet6:'cet6'})){
+  const box=document.createElement('div');box.className='journey launch';box.id='launch-'+m
+  document.getElementById('view-'+id).prepend(box)
+  box.onclick=e=>{const k=e.target.closest('button')?.dataset.start;if(!k)return;mode=m;if(k==='switch')api.switch();else if(k==='plan')plan();else if(k==='test')quiz();else go(k)}
+ }
+ draw()
+}
+export function renderCet6(){if(api)draw()}
+function draw(){
+ for(const m of Object.keys(names)){
+ const p=get('plan',m),r=get('result',m),box=document.getElementById('launch-'+m)
+ const days=p?.date?Math.ceil((new Date(p.date+'T00:00:00')-new Date().setHours(0,0,0,0))/86400000):null
+ const focus=p?.weak||r?.focus
+ const info=p?`目标 ${esc(p.goal)} · 每日 ${p.minutes} 分钟${days>=0&&days!==null?' · 倒计时 '+days+' 天':''}`:'先了解自己的词义、语境和阅读能力'
+ const start=(k,label,hi=false)=>`<button class="${hi?'accent':''}" data-start="${k}">${label}</button>`
+ box.innerHTML=`<div><small>${names[m]} · STUDY PLAN</small><h2>${p?'今天先练'+esc(focus):'从哪里开始？'}</h2><p>${info}</p>
+ ${p?'<p>'+split(p.minutes).map((n,i)=>[esc(focus),'专项练习','复盘'][i]+' '+n+' 分钟').join(' · ')+'</p>':''}</div>
+ <div>${start('test',r?'重新测评':'能力测试 · 9 题',!r)}${start('plan',p?'调整计划':'直接定计划',!!r&&!p)}</div>
+ ${m==='cet6'?'<section>'+Object.entries(modules).map(([k,v])=>start(k,v.label,k==='words')).join('')+start('switch','切换考试')+'</section>':''}`
+ }
+}
+function plan(){
+ const p=get('plan')||{},ios=mode==='ielts'
+ const select=(id,items,value)=>`<select id="${id}">${items.map(x=>`<option ${x==value?'selected':''}>${x}</option>`).join('')}</select>`
+ page('我的计划',`<label>目标分<input id="goal" type="number" min="1" max="${ios?9:710}" step="${ios?0.5:1}" value="${esc(p.goal||(ios?6.5:500))}"></label>
+ <label>考试日（可选）<input id="date" type="date" value="${esc(p.date)}"></label>
+ <label>每日分钟${select('minutes',[15,30,60,90],p.minutes||30)}</label>
+ <label>想加强${select('weak',[...skills,'听力','写作',ios?'口语':'翻译'],p.weak||get('result')?.focus)}</label>
+ ${mode==='cet6'?'<label>四级成绩'+select('base',['未填','425 以下','425–499','500–549','550 以上'],p.base)+'</label><label><input type="checkbox" id="bridge" '+(p.bridge?'checked':'')+'> 抽查四级熟词，保留原进度</label>':''}
+ ${btn('保存计划',()=>{
+ if(!field('goal').value||!field('goal').reportValidity())return
+ put('plan',{goal:+field('goal').value,date:field('date').value,minutes:+field('minutes').value,weak:field('weak').value,base:field('base')?.value||'',bridge:!!field('bridge')?.checked})
+ modal.close()
+ },true)}`)
+}
+function quiz(){
+ const questions=sets[mode],answers=[]
+ function next(){
+ const i=answers.length,q=questions[i]
+ if(!q){
+ const result=assess(mode,answers);put('result',{...result,at:Date.now()})
+ page('测评报告',`<h2>${Math.min(...result.scores)===3?'全部答对':'建议先练'+result.focus}</h2><p>${skills.map((s,j)=>s+' '+result.scores[j]+'/3').join(' · ')}</p><p>仅反映本组表现，不预测考试分数。重测使用相同题目。</p>${btn('制定计划',plan,true)}${questions.map((v,j)=>answers[j]===v[1]?'':`<p>${v[0]}<br>你的答案：${answers[j]} · 正解：${v[1]}</p>`).join('')}`);return
+ }
+ page('能力测试 · '+(i+1)+'/9',`<small>${skills[Math.floor(i/3)]} · 约 5–10 分钟</small><h2>${q[0]}</h2><section>${[...q.slice(1).sort(()=>Math.random()-.5),'不确定'].map(a=>btn(a,()=>{answers.push(a);next()})).join('')}</section>`)
+ }
+ next()
+}
+export const context=()=>api

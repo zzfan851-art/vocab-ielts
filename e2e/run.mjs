@@ -227,9 +227,7 @@ async function main(){
    await waitFor(`document.querySelector('#view-cet6')?.classList.contains('active')`,6000,'六级首页骨架');
    assert(await ev(`!document.querySelector('#nav-cet6')?.classList.contains('hidden')`),'六级导航未显示');
    assert(await ev(`document.querySelector('#nav-cet4')?.classList.contains('hidden')`),'四级导航未隐藏');
-   assert(await ev(`document.querySelectorAll('#view-cet6 .cet6-plan-card').length`)>=8,'六级规划模块缺失');
-   assert(await ev(`document.querySelectorAll('#nav-cet6 [data-view]').length`)===1,'六级不应开放子功能入口');
-   assert((await ev(`document.querySelector('#view-cet6')?.innerText||''`)).includes('暂未开放'),'六级骨架缺少未开放说明');
+   assert(await ev(`!!document.querySelector('#launch-cet6 [data-start=test]')`),'六级能力测试入口缺失');
    await ev(`document.querySelector('#switch-service').click()`);
    await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`,5000,'方向选择弹窗');
    await ev(`document.querySelector('.service-option[data-service=ielts]').click()`);
