@@ -76,6 +76,7 @@ export function createCet4MockDraft(pack, serial = 0, id = '') {
     writingText: '',
     translationText: '',
     answers: {},
+    flags: {},
     section: 0
   };
 }
@@ -92,8 +93,9 @@ export function buildCet4MockRecord({ draft, pack, completedAt = Date.now(), id 
   const translation = { ...translationItem, ...estimateCet4Translation(translationText, translationItem.reference), text: translationText.slice(0, 4000) };
   const totalScore = Math.round((writing.score + translation.score + listening.scaled + reading.scaled) * 10) / 10;
   const elapsedSec = Math.max(0, CET4_MOCK_DURATION - Math.max(0, Number(draft.remainingSec) || 0));
+  const recordId = id || draft.id || `cet4-mock-${completedAt}`;
   return {
-    id: id || draft.id || `cet4-mock-${completedAt}`,
+    id: recordId,
     startedAt: draft.startedAt || completedAt,
     completedAt,
     elapsedSec,
@@ -102,7 +104,8 @@ export function buildCet4MockRecord({ draft, pack, completedAt = Date.now(), id 
     listening: { score: listening.score, total: listening.total, scaled: listening.scaled },
     reading: { score: reading.score, total: reading.total, scaled: reading.scaled },
     answers: { ...(draft.answers || {}) },
-    wrong: [...listening.wrong, ...reading.wrong],
+    flags: { ...(draft.flags || {}) },
+    wrong: [...listening.wrong, ...reading.wrong].map(item => ({ ...item, source: 'mock', mockId: recordId })),
     totalScore,
     maxScore: CET4_MOCK_MAX,
     passed: totalScore >= CET4_MOCK_PASS

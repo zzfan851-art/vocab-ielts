@@ -195,12 +195,26 @@ async function main(){
    await waitFor(`document.querySelectorAll('#cet4-mock-panel .cet4-question').length===30`,8000,'四级模考听力题目');
    assert(await ev(`!!document.querySelector('#cet4-mock-panel audio')`),'四级模考缺少听力音频');
    await ev(`document.querySelector('#cet4-mock-panel input[type=radio]').click()`);
+   await ev(`document.querySelector('#cet4-mock-sheet-open').click()`);
+   await waitFor(`!!document.querySelector('.cet4-mock-sheet')`,5000,'四级模考答题卡');
+   const sheetText = await ev(`document.querySelector('.cet4-mock-sheet')?.innerText||''`);
+   assert(sheetText.includes('答题卡') && sheetText.includes('客观题已答 1/50'),'四级模考答题卡状态异常');
+   await ev(`document.querySelector('.cet4-mock-sheet .close-button').click()`);
    await ev(`document.querySelector('[data-section=translation]').click()`);
    await waitFor(`!!document.querySelector('#cet4-mock-panel textarea')`,5000,'四级模考翻译');
    await ev(`window.confirm=()=>true;document.querySelector('#cet4-mock-submit').click()`);
    await waitFor(`/参考估分/.test(document.querySelector('#cet4-mock-body')?.innerText||'')`,8000,'四级模考成绩');
    assert((await ev(`document.querySelector('#cet4-mock-body')?.innerText||''`)).includes('425'),'四级模考成绩缺少 425 参考线');
+   assert((await ev(`document.querySelector('#cet4-mock-body')?.innerText||''`)).includes('去冲刺复盘'),'四级模考成绩缺少复盘入口');
    assert(await ev(`JSON.parse(localStorage.getItem('vocab-ielts-data-v2')||'{}').cet4?.exams?.length`)===1,'四级模考成绩未归档');
+   // 模考错题同步到冲刺复盘，并可从错题本开启速练
+   await ev(`[...document.querySelectorAll('#cet4-mock-body button')].find(b=>/去冲刺复盘/.test(b.textContent)).click()`);
+   await waitFor(`document.querySelector('#view-cet4-review')?.classList.contains('active')`,6000,'模考错题同步到复盘');
+   const reviewAfterMock=await ev(`document.querySelector('#cet4-review-body')?.innerText||''`);
+   assert(reviewAfterMock.includes('模考同步') && reviewAfterMock.includes('错题速练'),'模考错题未同步到错题本');
+   await ev(`document.querySelector('#cet4-review-practice').click()`);
+   await waitFor(`document.querySelectorAll('.cet4-wrong-practice input[type=radio]').length>0`,5000,'错题速练弹窗');
+   await ev(`document.querySelector('.cet4-wrong-practice .close-button').click()`);
    await ev(`document.querySelector('#switch-service').click()`);
    await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`,5000,'方向选择弹窗');
    await ev(`document.querySelector('.service-option[data-service=ielts]').click()`);

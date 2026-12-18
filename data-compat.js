@@ -70,7 +70,7 @@ export function normalizeCet4(raw) {
     ? raw.exams.filter(item => isObject(item) && typeof item.id === 'string' && Number.isFinite(Number(item.totalScore))).slice(0, 30)
     : [];
   out.mockDraft = isObject(raw.mockDraft) && typeof raw.mockDraft.id === 'string' && Number.isFinite(Number(raw.mockDraft.remainingSec))
-    ? { ...raw.mockDraft, answers: isObject(raw.mockDraft.answers) ? raw.mockDraft.answers : {}, writingText: typeof raw.mockDraft.writingText === 'string' ? raw.mockDraft.writingText : '', translationText: typeof raw.mockDraft.translationText === 'string' ? raw.mockDraft.translationText : '' }
+    ? { ...raw.mockDraft, answers: isObject(raw.mockDraft.answers) ? raw.mockDraft.answers : {}, flags: isObject(raw.mockDraft.flags) ? raw.mockDraft.flags : {}, writingText: typeof raw.mockDraft.writingText === 'string' ? raw.mockDraft.writingText : '', translationText: typeof raw.mockDraft.translationText === 'string' ? raw.mockDraft.translationText : '' }
     : null;
   return out;
 }

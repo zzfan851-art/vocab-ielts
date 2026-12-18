@@ -38,6 +38,8 @@ test('四级模考客观题估分、错题与总分计算', () => {
   assert.equal(record.reading.scaled, 248.5);
   assert.equal(record.wrong.length, 1);
   assert.equal(record.wrong[0].id, 'l1:1');
+  assert.equal(record.wrong[0].source, 'mock');
+  assert.equal(record.flags && typeof record.flags, 'object');
   assert.equal(record.totalScore, record.listening.scaled + record.reading.scaled + record.writing.score + record.translation.score);
   assert.equal(record.maxScore, 710);
   assert.equal(record.elapsedSec, 0);
@@ -65,4 +67,5 @@ test('新模考草稿默认 125 分钟并分配写译题目', () => {
   assert.equal(draft.writingId, 'w1');
   assert.equal(draft.translationId, 't1');
   assert.deepEqual(draft.answers, {});
+  assert.deepEqual(draft.flags, {});
 });

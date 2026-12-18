@@ -3,6 +3,7 @@ import { loadCet4Library } from './cet4-lib.js';
 import { analyzeWriting } from './grading.js';
 import { isAnswerCorrect } from './learning-engine.js';
 import { createListenAudio, listenRate, listenRateSelect } from './listening-audio.js';
+import { openCet4WrongPractice } from './cet4-wrong-practice.js';
 
 const GOAL = 20;
 let deps = {};
@@ -10,6 +11,7 @@ let practicePack = null;
 let practicePackData = null;
 let practiceTab = 'listening';
 let activePractice = null;
+let reviewFilter = 'all';
 let session = null;
 const CET4_MODES = ['recognition', 'listening', 'typing'];
 const CET4_MODE_LABELS = { recognition: '看词记忆', listening: '听发音拼词', typing: '看意思拼单词' };
@@ -45,6 +47,8 @@ function updateStreak() {
   s.streak = s.lastStudy === yKey ? (Number(s.streak) || 0) + 1 : 1;
   s.lastStudy = today;
 }
+
+export function setCet4ReviewFilter(filter='all'){ if(['all','listening','reading','mock','practice'].includes(filter))reviewFilter=filter; }
 
 export function setupCet4(options) {
   deps = options || {};
@@ -455,7 +459,7 @@ function renderMcqPractice(body, item, kind) {
         s.mistakes = s.mistakes.filter(m => m.id !== id);
         return;
       }
-      const entry = { id, packId: item.id, packTitle: item.title, kind, q: q.q, options: q.options, answer: q.answer, picked: answers[qi], explain: q.explain || '', at: Date.now() };
+      const entry = { id, packId: item.id, packTitle: item.title, kind, q: q.q, options: q.options, answer: q.answer, picked: answers[qi], explain: q.explain || '', at: Date.now(), source: 'practice' };
       s.mistakes = [entry, ...s.mistakes.filter(m => m.id !== id)].slice(0, 200);
     });
     save(); updateCet4Home();
@@ -714,13 +718,50 @@ export function renderCet4Review() {
   const mistakeHead = node('div', 'cet4-review-card-head');
   mistakeHead.append(node('h2', undefined, '错题本'), node('span', 'cet4-chip', String(stats.mistakes.length)));
   mistakesCard.append(mistakeHead);
+  const filterOptions = [
+    ['all', '全部', stats.mistakes.length],
+    ['listening', '听力', stats.mistakes.filter(m => m.kind === 'listening').length],
+    ['reading', '阅读', stats.mistakes.filter(m => m.kind === 'reading').length],
+    ['mock', '模考同步', stats.mistakes.filter(m => m.source === 'mock').length],
+    ['practice', '练习', stats.mistakes.filter(m => m.source !== 'mock').length]
+  ];
+  const filters = node('div', 'cet4-review-filters');
+  filterOptions.forEach(([id, label, count]) => {
+    const btn = node('button', 'cet4-filter' + (reviewFilter === id ? ' active' : ''), `${label}${count ? ` ${count}` : ''}`);
+    btn.type = 'button';
+    btn.addEventListener('click', () => { reviewFilter = id; renderCet4Review(); });
+    filters.append(btn);
+  });
+  mistakesCard.append(filters);
+  const visibleMistakes = stats.mistakes.filter(item => {
+    if (reviewFilter === 'all') return true;
+    if (reviewFilter === 'mock') return item.source === 'mock';
+    if (reviewFilter === 'practice') return item.source !== 'mock';
+    return item.kind === reviewFilter;
+  });
+  const practiceQueue = visibleMistakes.filter(item => item && Array.isArray(item.options) && Number.isInteger(item.answer) && ['listening', 'reading'].includes(item.kind));
+  if (practiceQueue.length) {
+    const practiceBar = node('div', 'cet4-review-practice-bar');
+    const startPractice = node('button', 'primary-button', `错题速练（${practiceQueue.length}）`);
+    startPractice.type = 'button'; startPractice.id = 'cet4-review-practice';
+    startPractice.addEventListener('click', () => openCet4WrongPractice({
+      mistakes: practiceQueue,
+      onCorrect: item => { s.mistakes = (s.mistakes || []).filter(m => m.id !== item.id); save(); },
+      onWrong: item => { item.tries = (Number(item.tries) || 0) + 1; item.lastTriedAt = Date.now(); save(); },
+      onClose: () => { renderCet4Review(); updateCet4Home(); }
+    }));
+    practiceBar.append(startPractice, node('small', 'cet4-practice-note', '答对立即移出错题本，答错保留并记录复习次数'));
+    mistakesCard.append(practiceBar);
+  }
   if (!stats.mistakes.length) {
     mistakesCard.append(node('p', 'cet4-practice-note', '还没有错题。做完一组听力/阅读后，答错的题会自动收进这里。'));
+  } else if (!visibleMistakes.length) {
+    mistakesCard.append(node('p', 'cet4-practice-note', '当前筛选下没有错题。'));
   } else {
-    stats.mistakes.slice(0, 8).forEach(item => {
+    visibleMistakes.slice(0, 8).forEach(item => {
       const details = node('details', 'cet4-mistake');
       const summary = node('summary');
-      summary.append(node('strong', undefined, item.q), node('small', undefined, `${item.packTitle} · 第 ${Number(item.id.split(':')[1]) + 1} 题`));
+      summary.append(node('strong', undefined, item.q), node('small', undefined, `${item.packTitle} · 第 ${Number(item.id.split(':')[1]) + 1} 题 · ${item.source === 'mock' ? '模考同步' : '练习'}${item.tries ? ` · 已复习 ${item.tries} 次` : ''}`));
       details.append(summary);
       const options = node('div', 'cet4-mistake-options');
       item.options.forEach((opt, oi) => {

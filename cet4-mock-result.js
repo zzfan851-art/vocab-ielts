@@ -69,6 +69,7 @@ export function renderCet4MockResult(body, record, actions = {}) {
   const reviewHead = node('div', 'section-heading');
   reviewHead.append(node('div', undefined, ''));
   reviewHead.firstChild.append(node('div', 'eyebrow', 'OBJECTIVE REVIEW'), node('h2', undefined, '客观题错题'));
+  if (record.wrong?.length) body.append(node('p', 'cet4-mock-note', `本次 ${record.wrong.length} 道错题已自动同步到冲刺复盘错题本，答对后会移出。`));
   body.append(reviewHead);
   if (!record.wrong?.length) {
     body.append(node('p', 'empty-state', '听力与阅读客观题全部正确。'));
@@ -92,7 +93,7 @@ export function renderCet4MockResult(body, record, actions = {}) {
     body.append(list);
   }
   const finish = node('div', 'cet4-mock-result-actions');
-  const review = node('button', 'secondary-button', '去冲刺复盘');
+  const review = node('button', 'secondary-button', `去冲刺复盘复习${record.wrong?.length ? ` ${record.wrong.length} 题` : ''}`);
   review.type = 'button';
   review.addEventListener('click', () => actions.onReview?.());
   const overview = node('button', 'primary-button', '返回模考首页');
