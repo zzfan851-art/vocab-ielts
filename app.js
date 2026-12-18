@@ -6,6 +6,7 @@ import {setupPartners, refreshPartners, renderPartners, refreshPresenceMode, ope
 import {renderCet4Vocab, updateCet4HomeMeta} from "./cet4-lib.js";
 import {setupCet4, renderCet4Practice, leaveCet4Practice, renderCet4Review, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
 import {setupCet4Mock, renderCet4Mock, leaveCet4Mock} from "./cet4-mock.js";
+import {renderCet6} from "./cet6.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
 import {randomId} from "./compat.js";
 import {normalizeSavedData, normalizeCet4, mergeWordRecord, mergeCet4WordRecord, mergeCet4Exams, mergeCet4Draft} from "./data-compat.js";
@@ -259,11 +260,11 @@ function setViewNow(view){
   if(!wordPacksLoaded && (view==="library" || view==="review")) ensureWordPacks().then(()=>{ if(currentView===view) renderCurrentView(); });
   currentView=view;$$(".view").forEach(el=>el.classList.toggle("active",el.id===`view-${view}`));
   $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
-  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",practice:"真题练习","practice-hub":"练习",mock:"单科模考",archive:"过往真题",partners:"学习伙伴",cet4:"四级首页","cet4-vocab":"四级词汇","cet4-practice":"四级练习","cet4-mock":"全真模考","cet4-review":"冲刺复盘","cet4-stats":"四级统计"};$("#crumb-current").textContent=names[view];
+  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",practice:"真题练习","practice-hub":"练习",mock:"单科模考",archive:"过往真题",partners:"学习伙伴",cet4:"四级首页","cet4-vocab":"四级词汇","cet4-practice":"四级练习","cet4-mock":"全真模考","cet4-review":"冲刺复盘","cet4-stats":"四级统计","cet6":"六级首页"};$("#crumb-current").textContent=names[view];
   renderCurrentView(); window.scrollTo(0,0);
   setTimeout(applyPendingAutoUpdate,50);
 }
-const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,practice:renderExam,"practice-hub":renderPracticeHub,mock:renderMock,archive:renderArchive,partners:renderPartners,cet4:renderCet4,"cet4-vocab":renderCet4Vocab,"cet4-practice":renderCet4Practice,"cet4-mock":renderCet4Mock,"cet4-review":renderCet4Review,"cet4-stats":renderCet4Stats};
+const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,practice:renderExam,"practice-hub":renderPracticeHub,mock:renderMock,archive:renderArchive,partners:renderPartners,cet4:renderCet4,"cet4-vocab":renderCet4Vocab,"cet4-practice":renderCet4Practice,"cet4-mock":renderCet4Mock,"cet4-review":renderCet4Review,"cet4-stats":renderCet4Stats,cet6:renderCet6};
 function renderCurrentView(){
   renderers[currentView]?.();
   if(currentView!=="home"&&currentView!=="review") updateReviewBadge();
@@ -1601,13 +1602,13 @@ async function aiGrade(payload){
 }
 const SERVICE_KEY="vocab-ielts-service-mode";
 let serviceMode=(()=>{try{return localStorage.getItem(SERVICE_KEY)||""}catch{return ""}})();
-function serviceName(mode){return mode==="cet4"?"四级":"雅思"}
+function serviceName(mode){return mode==="cet4"?"四级":mode==="cet6"?"六级":"雅思"}
 function renderCet4(){/* 四级分区为静态骨架，暂无动态数据 */}
 function applyServiceMode(mode,save){
  serviceMode=mode;
  if(save){try{localStorage.setItem(SERVICE_KEY,mode)}catch{}}
  document.body.dataset.service=mode||"";
- for(const [id,show] of [["nav-ielts",mode!=="cet4"],["nav-cet4",mode==="cet4"],["mobile-nav-ielts",mode!=="cet4"],["mobile-nav-cet4",mode==="cet4"]]){
+ for(const [id,show] of [["nav-ielts",mode!=="cet4"&&mode!=="cet6"],["nav-cet4",mode==="cet4"],["nav-cet6",mode==="cet6"],["mobile-nav-ielts",mode!=="cet4"&&mode!=="cet6"],["mobile-nav-cet4",mode==="cet4"],["mobile-nav-cet6",mode==="cet6"]]){
   const node=document.getElementById(id);if(node)node.classList.toggle("hidden",!show);
  }
  const label=document.getElementById("side-service-label");if(label)label.textContent=serviceName(mode);
@@ -1631,6 +1632,7 @@ function chooseService(mode){
  const gate=document.getElementById("service-gate");
  if(gate){gate.dataset.required="0";gate.classList.remove("open");gate.setAttribute("aria-hidden","true");}
  if(mode==="cet4"){setView("cet4");updateCet4HomeMeta();updateCet4Home();toast("已进入大学英语四级分区");}
+ else if(mode==="cet6"){setView("cet6");toast("大学英语六级分区骨架，功能分阶段开放");}
  else{setView("home");toast("已切换到雅思分区");}
  if(mode==="ielts"&&!onboardingSeen())setTimeout(()=>openOnboarding(),700);
 }
@@ -1644,6 +1646,7 @@ function setupServiceGate(){
  const mode=serviceMode;
  applyServiceMode(mode,false);
  if(mode==="cet4")setView("cet4");
+ else if(mode==="cet6")setView("cet6");
  if(!mode)setTimeout(()=>openServiceGate(true),300);
 }
 const ONBOARDING_KEY='vocab-ielts-onboarding-v1';

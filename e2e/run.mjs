@@ -114,7 +114,7 @@ async function main(){
    await sleep(800);
    // 首次打开先选择考试方向
    await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`,10000,'考试方向选择');
-   assert(await ev(`document.querySelectorAll('.service-option').length`)===2,'考试方向选项数量异常');
+   assert(await ev(`document.querySelectorAll('.service-option').length`)===3,'考试方向选项数量异常');
    await ev(`document.querySelector('.service-option[data-service=ielts]').click()`);
    await waitFor(`!document.querySelector('#service-gate')?.classList.contains('open')`,5000,'关闭考试方向选择');
    await waitFor(`document.querySelector('#view-home')?.classList.contains('active')`,15000);
@@ -215,6 +215,21 @@ async function main(){
    await ev(`document.querySelector('#cet4-review-practice').click()`);
    await waitFor(`document.querySelectorAll('.cet4-wrong-practice input[type=radio]').length>0`,5000,'错题速练弹窗');
    await ev(`document.querySelector('.cet4-wrong-practice .close-button').click()`);
+   await ev(`document.querySelector('#switch-service').click()`);
+   await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`,5000,'方向选择弹窗');
+   await ev(`document.querySelector('.service-option[data-service=ielts]').click()`);
+   await waitFor(`document.querySelector('#view-home')?.classList.contains('active')`,5000,'回到雅思首页');
+  });
+  await step('大学英语六级分区骨架（功能未开放）',async()=>{
+   await ev(`document.querySelector('#switch-service').click()`);
+   await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`,5000,'方向选择弹窗');
+   await ev(`document.querySelector('.service-option[data-service=cet6]').click()`);
+   await waitFor(`document.querySelector('#view-cet6')?.classList.contains('active')`,6000,'六级首页骨架');
+   assert(await ev(`!document.querySelector('#nav-cet6')?.classList.contains('hidden')`),'六级导航未显示');
+   assert(await ev(`document.querySelector('#nav-cet4')?.classList.contains('hidden')`),'四级导航未隐藏');
+   assert(await ev(`document.querySelectorAll('#view-cet6 .cet6-plan-card').length`)>=8,'六级规划模块缺失');
+   assert(await ev(`document.querySelectorAll('#nav-cet6 [data-view]').length`)===1,'六级不应开放子功能入口');
+   assert((await ev(`document.querySelector('#view-cet6')?.innerText||''`)).includes('暂未开放'),'六级骨架缺少未开放说明');
    await ev(`document.querySelector('#switch-service').click()`);
    await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`,5000,'方向选择弹窗');
    await ev(`document.querySelector('.service-option[data-service=ielts]').click()`);
