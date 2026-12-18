@@ -168,7 +168,11 @@ async function runDevice(device, tab) {
     await ev(`document.querySelector('.service-option[data-service=cet4]').click()`);
     await waitFor(`document.querySelector('#view-cet4')?.classList.contains('active')`, 6000, '四级首页');
     assert(await ev(`document.querySelector('#install-app-button').offsetWidth>0 && document.querySelector('#top-theme').getBoundingClientRect().right<=innerWidth+1`),'四级安装或顶栏布局异常');
-    await ev(`document.querySelector('[data-view=cet4-vocab]').click()`);
+    assert(await ev(`!!document.querySelector('.mobile-nav [data-view=cet4-mock]')`),'四级移动端缺少全真模考入口');
+    await ev(`document.querySelector('.mobile-nav [data-view=cet4-mock]').click()`);
+    await waitFor(`document.querySelector('#view-cet4-mock')?.classList.contains('active')`, 6000, '四级移动端模考页');
+    assert((await ev(`document.querySelector('#cet4-mock-body')?.innerText||''`)).includes('开始全真模考'),'四级移动端模考内容缺失');
+    await ev(`document.querySelector('.mobile-nav [data-view=cet4-vocab]').click()`);
     await waitFor(`document.querySelectorAll('#cet4-lib-list .cet4-word').length >= 20`, 15000, '四级词表');
     const before = await ev(`window.__speakCalls`);
     await ev(`document.querySelector('#cet4-lib-list .cet4-word-speak').click()`);

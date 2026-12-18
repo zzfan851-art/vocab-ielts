@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeSavedData, normalizeCet4, mergeWordRecord, mergeCet4WordRecord } from './data-compat.js';
+import { normalizeSavedData, normalizeCet4, mergeWordRecord, mergeCet4WordRecord, mergeCet4Exams, mergeCet4Draft } from './data-compat.js';
 
 test('0.8.0 结构的本地数据可继续读取', () => {
   const legacy = {
@@ -110,4 +110,32 @@ test('四级单词多端进度合并不丢失模式与掌握状态', () => {
   assert.equal(merged.status, 'mastered');
   assert.equal(merged.seen, 3);
   assert.deepEqual(merged.modes, { recognition: true, listening: true, typing: true });
+});
+
+test('四级模考记录与未交卷草稿能被旧数据归一化保留', () => {
+  const normalized = normalizeCet4({
+    exams: [
+      { id: 'e1', totalScore: 500, completedAt: 1700000000000 },
+      { id: 'bad', totalScore: 'not-a-number' }
+    ],
+    mockDraft: { id: 'd1', remainingSec: 7200, answers: { 'l1:0': 1 }, writingText: 'hello' }
+  });
+  assert.equal(normalized.exams.length, 1);
+  assert.equal(normalized.exams[0].id, 'e1');
+  assert.equal(normalized.mockDraft.remainingSec, 7200);
+  assert.equal(normalized.mockDraft.answers['l1:0'], 1);
+  const broken = normalizeCet4({ mockDraft: { id: 'd2', remainingSec: 'x' } });
+  assert.equal(broken.mockDraft, null);
+});
+
+test('四级模考跨端合并按 id 取最新，草稿取较新的一台', () => {
+  const merged = mergeCet4Exams(
+    [{ id: 'a', totalScore: 400, completedAt: 100 }, { id: 'b', totalScore: 520, completedAt: 300 }],
+    [{ id: 'a', totalScore: 450, completedAt: 200 }, { id: 'c', totalScore: 600, completedAt: 250 }]
+  );
+  assert.deepEqual(merged.map(item => item.id), ['b', 'c', 'a']);
+  assert.equal(merged.find(item => item.id === 'a').totalScore, 450);
+  const draft = mergeCet4Draft({ id: 'local', updatedAt: 10 }, { id: 'remote', updatedAt: 20 });
+  assert.equal(draft.id, 'remote');
+  assert.equal(mergeCet4Draft({ id: 'local', updatedAt: 30 }, { id: 'remote', updatedAt: 20 }).id, 'local');
 });

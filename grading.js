@@ -4,7 +4,7 @@ const STOP = new Set(['the','a','an','and','or','but','of','to','in','on','at','
 function tokenize(text) {
   return String(text || '').toLowerCase().match(/[a-z']+/g) || [];
 }
-export function analyzeWriting(text, task = 2) {
+export function analyzeWriting(text, task = 2, options = {}) {
   const source = String(text || '').trim();
   const words = source ? source.split(/\s+/).filter(Boolean).length : 0;
   const sentences = source.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 3);
@@ -14,7 +14,7 @@ export function analyzeWriting(text, task = 2) {
   const linkers = LINKERS.filter(l => source.toLowerCase().includes(l));
   const avgSentence = sentences.length ? Math.round(words / sentences.length * 10) / 10 : 0;
   const lexicalDiversity = content.length ? Math.round(unique.size / content.length * 100) : 0;
-  const min = task === 1 ? 150 : 250;
+  const min = Number(options?.minWords) > 0 ? Number(options.minWords) : (task === 1 ? 150 : 250);
   const lengthOk = words >= min;
   let band = 4;
   if (words >= min * 0.8) band = 5;
@@ -23,7 +23,7 @@ export function analyzeWriting(text, task = 2) {
   if (words >= min * 1.2 && unique.size >= 90 && linkers.length >= 5 && avgSentence >= 10) band = 6.5;
   if (words >= min * 1.3 && unique.size >= 110 && linkers.length >= 7 && lexicalDiversity >= 45) band = 7;
   const tips = [];
-  if (!lengthOk) tips.push(`字数不足（${words}/${min}）：Task ${task} 少于最低字数会直接扣分，先保证写满再优化表达。`);
+  if (!lengthOk) tips.push(`字数不足（${words}/${min}）：少于最低字数会直接扣分，先保证写满再优化表达。`);
   if (sentences.length < 6) tips.push('句子数量偏少：尝试把观点拆成「主题句 + 解释 + 例子」三层。');
   if (linkers.length < 3) tips.push('连接词偏少（however / for example / as a result 等）：逻辑衔接是 6 分以上的关键。');
   if (unique.size < 70) tips.push('词汇重复度高：适当使用同义替换，避免反复用同一个动词/名词。');

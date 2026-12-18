@@ -80,7 +80,7 @@ function openPracticeView() {
   document.querySelector('[data-view=cet4-practice]')?.click();
 }
 
-async function loadPracticePacks() {
+export async function loadCet4PracticePacks() {
   if (!practicePack) {
     practicePack = fetch(new URL('./cet4/practice.json', document.baseURI).href, { cache: 'no-cache' }).then(res => {
       if (!res.ok) throw new Error('找不到四级练习内容（HTTP ' + res.status + '）');
@@ -295,12 +295,16 @@ export function updateCet4Home() {
     const learned = words.filter(w => w && w.seen > 0).length;
     const mastered = words.filter(w => w.status === 'mastered').length;
     const practiceCount = Object.keys(s.practice || {}).length;
+    const exams = Array.isArray(s.exams) ? s.exams : [];
+    const bestExam = exams.reduce((max, item) => Math.max(max, Number(item.totalScore) || 0), 0);
     stats.replaceChildren(
       statMini('已学四级词', learned, '开始学习后累计'),
       statMini('已掌握', mastered, '三模式通过'),
       statMini('待复习', dueCount(), '到期的词'),
-      statMini('练习记录', practiceCount, '听力/阅读完成数')
+      statMini('练习记录', practiceCount, '听力/阅读完成数'),
+      statMini('模考记录', exams.length, exams.length ? `最高 ${bestExam} 分` : '尚无全真模考')
     );
+    setText('cet4-mock-count', exams.length ? String(exams.length) : '新');
   }
 }
 
@@ -324,7 +328,7 @@ export async function renderCet4Practice() {
   leaveCet4Practice();
   body.replaceChildren(node('p', 'partner-loading', '正在加载四级练习…'));
   let pack;
-  try { pack = await loadPracticePacks(); } catch (err) {
+  try { pack = await loadCet4PracticePacks(); } catch (err) {
     body.replaceChildren(node('p', 'empty-state', '练习内容加载失败：' + (err.message || '请稍后重试')));
     const retry = node('button', 'secondary-button', '重新加载');
     retry.type = 'button'; retry.addEventListener('click', renderCet4Practice);
@@ -556,7 +560,7 @@ function openWriting(body, item) {
   analyze.addEventListener('click', () => {
     const text = textarea.value.trim();
     if (text.split(/\s+/).filter(Boolean).length < 30) { deps.toast?.('先写至少 30 个词再做分析'); return; }
-    const result = analyzeWriting(text, 2);
+    const result = analyzeWriting(text, 2, { minWords: Number(item.words) || 120 });
     output.replaceChildren();
     output.append(node('h3', undefined, `本地分析：估分约 Band ${result.band.toFixed(1)}`));
     output.append(node('p', undefined, `${result.words} 词 · ${result.sentences} 句 · 不同实词 ${result.uniqueWords} · 连接词 ${result.linkers}`));
@@ -767,6 +771,26 @@ export function renderCet4Review() {
   weakCard.append(advice);
   grid.append(weakCard);
 
+  // 最近一次全真模考
+  const mockCard = node('article', 'cet4-review-card');
+  mockCard.append(node('h2', undefined, '全真模考'));
+  const exams = Array.isArray(s.exams) ? s.exams : [];
+  if (!exams.length) {
+    mockCard.append(node('p', 'cet4-practice-note', '还没有模考记录。完成一次 125 分钟全真模考后，这里会显示估分与薄弱部分。'));
+  } else {
+    const latest = exams[0];
+    const scoreRow = node('div', 'cet4-review-stat');
+    scoreRow.append(node('span', undefined, '最近'), node('div', 'progress-track'));
+    const fill = node('div', 'progress-fill'); fill.style.width = `${Math.min(100, (Number(latest.totalScore) || 0) / 710 * 100)}%`; scoreRow.children[1].append(fill);
+    scoreRow.append(node('small', undefined, `${latest.totalScore || 0}/710 · ${latest.passed ? '已达 425' : '未到 425'}`));
+    mockCard.append(scoreRow);
+    mockCard.append(node('p', 'cet4-practice-note', `听力 ${latest.listening?.scaled || 0} / 阅读 ${latest.reading?.scaled || 0} / 写作 ${latest.writing?.score || 0} / 翻译 ${latest.translation?.score || 0}`));
+  }
+  const mockGo = node('button', 'secondary-button', '查看模考成绩');
+  mockGo.type = 'button'; mockGo.addEventListener('click', () => document.querySelector('[data-view=cet4-mock]')?.click());
+  mockCard.append(mockGo);
+  grid.append(mockCard);
+
   // 7 天计划
   const planListCard = node('article', 'cet4-review-card cet4-review-plan');
   planListCard.append(node('h2', undefined, '7 天考前计划'));
@@ -809,12 +833,16 @@ export async function renderCet4Stats() {
     statBig('连续学习', Number(s.streak) || 0, '天')
   );
   body.append(grid);
+  const exams = Array.isArray(s.exams) ? s.exams : [];
+  const bestExam = exams.reduce((max, item) => Math.max(max, Number(item.totalScore) || 0), 0);
   const practiceStats = node('div', 'cet4-practice-stats');
   practiceStats.append(
     statMini('练习完成', practiceDone, '听力/阅读'),
     statMini('平均正确率', accuracy + '%', '已完成练习'),
     statMini('写作练习', writing, '保存过的作文'),
-    statMini('翻译练习', translation, '保存过的翻译')
+    statMini('翻译练习', translation, '保存过的翻译'),
+    statMini('全真模考', exams.length, '710 分制'),
+    statMini('模考最高', exams.length ? bestExam : '—', '参考估分')
   );
   body.append(node('div', 'section-heading', ''), practiceStats);
   const heading = node('div', 'section-heading');
@@ -825,7 +853,8 @@ export async function renderCet4Stats() {
   const records = [
     ...practice.map(([id, r]) => ({ at: r.at, text: `听力/阅读练习 · ${r.score}/${r.total} 题`, id })),
     ...Object.entries(s.writing || {}).map(([id, r]) => ({ at: r.at, text: `写作练习${r.band ? ` · Band ${Number(r.band).toFixed(1)}` : ''} · ${r.words || 0} 词`, id })),
-    ...Object.entries(s.translation || {}).map(([id, r]) => ({ at: r.at, text: '翻译练习 · 已保存', id }))
+    ...Object.entries(s.translation || {}).map(([id, r]) => ({ at: r.at, text: '翻译练习 · 已保存', id })),
+    ...(exams || []).map(item => ({ at: item.completedAt, text: `全真模考 · ${item.totalScore || 0}/710`, id: item.id }))
   ].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 8);
   if (!records.length) list.append(node('p', 'empty-state', '还没有四级练习记录，去「四级练习」做一组吧。'));
   records.forEach(r => {

@@ -183,6 +183,24 @@ async function main(){
    await waitFor(`!!document.querySelector('#cet4-stats-body .cet4-recent-list')`,8000,'四级统计');
    const statsText=await ev(`document.querySelector('#cet4-stats-body')?.innerText||''`);
    assert(statsText.includes('已学四级词') && statsText.includes('练习完成'),'四级统计内容缺失');
+   // 四级全真模考：开始、填写、交卷、成绩归档
+   await ev(`document.querySelector('[data-view=cet4-mock]').click()`);
+   await waitFor(`document.querySelector('#view-cet4-mock')?.classList.contains('active')`,8000,'四级全真模考');
+   assert((await ev(`document.querySelector('#cet4-mock-body')?.innerText||''`)).includes('开始全真模考'),'四级模考首页内容缺失');
+   await ev(`document.querySelector('#cet4-mock-start').click()`);
+   await waitFor(`!!document.querySelector('#cet4-mock-shell')`,12000,'四级模考试卷');
+   assert(/^0[12]:\d{2}:\d{2}$/.test(await ev(`document.querySelector('#cet4-mock-timer')?.textContent||''`)),'四级模考计时器异常');
+   await ev(`(()=>{const a=document.querySelector('#cet4-mock-panel textarea');a.value='Time management helps students plan their study and keep a balanced life. '.repeat(20);a.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+   await ev(`document.querySelector('[data-section=listening]').click()`);
+   await waitFor(`document.querySelectorAll('#cet4-mock-panel .cet4-question').length===30`,8000,'四级模考听力题目');
+   assert(await ev(`!!document.querySelector('#cet4-mock-panel audio')`),'四级模考缺少听力音频');
+   await ev(`document.querySelector('#cet4-mock-panel input[type=radio]').click()`);
+   await ev(`document.querySelector('[data-section=translation]').click()`);
+   await waitFor(`!!document.querySelector('#cet4-mock-panel textarea')`,5000,'四级模考翻译');
+   await ev(`window.confirm=()=>true;document.querySelector('#cet4-mock-submit').click()`);
+   await waitFor(`/参考估分/.test(document.querySelector('#cet4-mock-body')?.innerText||'')`,8000,'四级模考成绩');
+   assert((await ev(`document.querySelector('#cet4-mock-body')?.innerText||''`)).includes('425'),'四级模考成绩缺少 425 参考线');
+   assert(await ev(`JSON.parse(localStorage.getItem('vocab-ielts-data-v2')||'{}').cet4?.exams?.length`)===1,'四级模考成绩未归档');
    await ev(`document.querySelector('#switch-service').click()`);
    await waitFor(`document.querySelector('#service-gate')?.classList.contains('open')`,5000,'方向选择弹窗');
    await ev(`document.querySelector('.service-option[data-service=ielts]').click()`);

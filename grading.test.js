@@ -29,3 +29,12 @@ test('analyzeSpeaking 计算语速并支持自评', () => {
   assert.ok(result.wpm > 0);
   assert.equal(result.band, 6);
 });
+
+test('analyzeWriting 支持自定义最低字数（四级 120 词）', () => {
+  const text = Array(130).fill('Students should manage their time and plan their study carefully.').join(' ');
+  const cet4 = analyzeWriting(text, 2, { minWords: 120 });
+  assert.equal(cet4.min, 120);
+  assert.equal(cet4.lengthOk, true);
+  const ielts = analyzeWriting(text, 2);
+  assert.equal(ielts.min, 250);
+});

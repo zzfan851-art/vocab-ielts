@@ -66,6 +66,12 @@ export function normalizeCet4(raw) {
   out.examDate = typeof raw.examDate === 'string' ? raw.examDate : '';
   out.streak = Number.isFinite(Number(raw.streak)) ? Math.max(0, Math.round(Number(raw.streak))) : 0;
   out.lastStudy = typeof raw.lastStudy === 'string' ? raw.lastStudy : '';
+  out.exams = Array.isArray(raw.exams)
+    ? raw.exams.filter(item => isObject(item) && typeof item.id === 'string' && Number.isFinite(Number(item.totalScore))).slice(0, 30)
+    : [];
+  out.mockDraft = isObject(raw.mockDraft) && typeof raw.mockDraft.id === 'string' && Number.isFinite(Number(raw.mockDraft.remainingSec))
+    ? { ...raw.mockDraft, answers: isObject(raw.mockDraft.answers) ? raw.mockDraft.answers : {}, writingText: typeof raw.mockDraft.writingText === 'string' ? raw.mockDraft.writingText : '', translationText: typeof raw.mockDraft.translationText === 'string' ? raw.mockDraft.translationText : '' }
+    : null;
   return out;
 }
 
@@ -84,6 +90,22 @@ function stamp(value) {
 }
 
 // 同一账号多设备同步：收藏等非学习改动不能覆盖另一台设备的学习进度。
+
+export function mergeCet4Exams(local = [], remote = []) {
+  const map = new Map();
+  for (const item of [...(remote || []), ...(local || [])]) {
+    if (!isObject(item) || !item.id) continue;
+    const prev = map.get(item.id);
+    if (!prev || Number(item.completedAt || 0) >= Number(prev.completedAt || 0)) map.set(item.id, item);
+  }
+  return [...map.values()].sort((a, b) => Number(b.completedAt || 0) - Number(a.completedAt || 0)).slice(0, 30);
+}
+export function mergeCet4Draft(local, remote) {
+  if (!isObject(local)) return isObject(remote) ? remote : null;
+  if (!isObject(remote)) return local;
+  return Number(remote.updatedAt || 0) > Number(local.updatedAt || 0) ? remote : local;
+}
+
 export function mergeWordRecord(local, remote) {
   if (!isObject(local)) return remote;
   if (!isObject(remote)) return local;
