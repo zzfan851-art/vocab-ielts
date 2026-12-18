@@ -63,6 +63,13 @@ function scoreObjective(items, answers, kind, completedAt) {
   return { score, total, scaled: total ? Math.round((score / total) * 248.5 * 10) / 10 : 0, wrong };
 }
 
+// Old drafts have no deadline. Adopt their saved balance on first resume.
+export function remainingSeconds(draft, now=Date.now()) {
+  const balance=Math.max(0,Math.min(CET4_MOCK_DURATION,Number(draft.remainingSec)||0));
+  if(!Number.isFinite(draft.deadline))return balance;
+  return Math.max(0,Math.min(balance,Math.ceil((draft.deadline-now)/1000)));
+}
+
 export function createCet4MockDraft(pack, serial = 0, id = '') {
   const writing = Array.isArray(pack?.writing) ? pack.writing : [];
   const translation = Array.isArray(pack?.translation) ? pack.translation : [];
@@ -71,6 +78,7 @@ export function createCet4MockDraft(pack, serial = 0, id = '') {
     startedAt: Date.now(),
     updatedAt: Date.now(),
     remainingSec: CET4_MOCK_DURATION,
+    deadline: Date.now()+CET4_MOCK_DURATION*1000,
     writingId: writing.length ? writing[serial % writing.length].id : '',
     translationId: translation.length ? translation[serial % translation.length].id : '',
     writingText: '',
@@ -89,8 +97,8 @@ export function buildCet4MockRecord({ draft, pack, completedAt = Date.now(), id 
   const reading = scoreObjective(pack.reading || [], draft.answers, 'reading', completedAt);
   const writingText = String(draft.writingText || '');
   const translationText = String(draft.translationText || '');
-  const writing = { ...writingItem, ...estimateCet4Writing(writingText, Number(writingItem.words) || 120), text: writingText.slice(0, 4000) };
-  const translation = { ...translationItem, ...estimateCet4Translation(translationText, translationItem.reference), text: translationText.slice(0, 4000) };
+  const writing = { ...writingItem, ...estimateCet4Writing(writingText, Number(writingItem.words) || 120), text: writingText.slice(0, 6000) };
+  const translation = { ...translationItem, ...estimateCet4Translation(translationText, translationItem.reference), text: translationText.slice(0, 6000) };
   const totalScore = Math.round((writing.score + translation.score + listening.scaled + reading.scaled) * 10) / 10;
   const elapsedSec = Math.max(0, CET4_MOCK_DURATION - Math.max(0, Number(draft.remainingSec) || 0));
   const recordId = id || draft.id || `cet4-mock-${completedAt}`;

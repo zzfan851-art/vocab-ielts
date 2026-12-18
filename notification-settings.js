@@ -27,6 +27,39 @@ export function setupPushSettings({ getClient, getUser, getConfig, getTime }) {
   let changing = false;
   const owner = () => { try { return localStorage.getItem(SUBSCRIPTION_KEY); } catch { return null; } };
 
+  let pending = Promise.resolve();
+  let signingOut = false;
+  let generation = 0;
+
+  // The subscription belongs to the browser origin, not to one tab.
+  const revisionKey = SUBSCRIPTION_KEY + ':revision';
+  const revision = () => localStorage.getItem(revisionKey);
+  function invalidate() {
+    localStorage.setItem(revisionKey, String(Number(revision() || 0) + 1));
+  }
+
+  function capture() {
+    const id = getUser()?.id;
+    const client = getClient();
+    const originalOwner = owner();
+    const startedAt = revision();
+    if (!id || !client) throw new Error('请先登录');
+    function check() {
+      if (getUser()?.id !== id || getClient() !== client || owner() !== originalOwner || revision() !== startedAt)
+        throw new Error('账号或订阅归属已切换，请重新尝试');
+    }
+    return { id, client, check };
+  }
+
+  // Keep requests ordered, including updates started before sign-out.
+  function enqueue(work) {
+    const result = pending.then(() => navigator.locks?.request
+      ? navigator.locks.request(SUBSCRIPTION_KEY, work)
+      : work());
+    pending = result.catch(() => {});
+    return result;
+  }
+
   function isEnabled() {
     return !!getUser() && owner() === getUser().id && supported() && Notification.permission === 'granted';
   }
@@ -46,42 +79,61 @@ export function setupPushSettings({ getClient, getUser, getConfig, getTime }) {
     if (error) throw new Error('推送设置同步失败，请稍后重试');
   }
 
-  async function disable(client) {
+  async function disable(context, localOnly = false) {
+    const { client, check } = context;
+    check();
     const subscription = await (await activeRegistration()).pushManager.getSubscription();
+    check();
     if (subscription) {
-      const { error } = await client.rpc('vocab_delete_push_reminder', { push_endpoint: subscription.endpoint });
-      if (error) throw new Error('未能关闭云端推送，请稍后重试');
+      if (!localOnly) {
+        const { error } = await client.rpc('vocab_delete_push_reminder', { push_endpoint: subscription.endpoint });
+        check();
+        if (error) throw new Error('未能关闭云端推送，请稍后重试');
+      }
       await subscription.unsubscribe();
+      check();
     }
-    try { localStorage.removeItem(SUBSCRIPTION_KEY); } catch { /* 忽略 */ }
+    localStorage.removeItem(SUBSCRIPTION_KEY);
+    invalidate();
     refresh();
   }
 
   async function enable() {
-    const user = getUser();
-    const client = getClient();
-    if (!client || !user) throw new Error('登录后可开启手机推送');
+    if (signingOut) throw new Error('正在退出登录');
+    const { id, client, check } = capture();
+    const started = generation;
+    function checkEnable() {
+      check();
+      if (started !== generation) throw new Error('推送操作已取消');
+    }
     if (!supported()) throw new Error('iPhone / iPad 请先添加到主屏幕，再从图标打开。其他设备请使用支持推送的系统浏览器。');
     if (Notification.permission !== 'granted') {
       const permission = await requestPermission();
       if (permission !== 'granted') throw new Error('请在系统或浏览器设置中允许通知');
     }
+    checkEnable();
     const config = getConfig();
     const response = await fetch(new URL('/functions/v1/vocab-push', config.url));
     if (!response.ok) throw new Error('云端推送暂不可用');
     const { publicKey } = await response.json();
     if (!publicKey) throw new Error('云端推送尚未配置');
-    const registration = await activeRegistration();
-    const existing = await registration.pushManager.getSubscription();
-    const subscription = existing || await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
+    return enqueue(async () => {
+      checkEnable();
+      const registration = await activeRegistration();
+      const existing = await registration.pushManager.getSubscription();
+      checkEnable();
+      const subscription = existing || await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
+      });
+      checkEnable();
+      await save(client, subscription, getTime());
+      check();
+      localStorage.setItem(SUBSCRIPTION_KEY, id);
+      invalidate();
+      refresh();
+      return true;
     });
-    if (getUser()?.id !== user.id) throw new Error('账号已切换，请重新尝试');
-    await save(client, subscription, getTime());
-    try { localStorage.setItem(SUBSCRIPTION_KEY, user.id); } catch { /* 忽略 */ }
-    refresh();
-    return true;
   }
 
   button?.addEventListener('click', async () => {
@@ -92,11 +144,13 @@ export function setupPushSettings({ getClient, getUser, getConfig, getTime }) {
       status.textContent = 'iPhone / iPad 请先添加到主屏幕，再从图标打开。其他设备请使用支持推送的系统浏览器。';
       return;
     }
-    if (changing) return;
+    if (changing || signingOut) return;
     changing = button.disabled = true;
     try {
       if (refresh()) {
-        await disable(client);
+        generation++;
+        const context = capture();
+        await enqueue(() => disable(context));
         status.textContent = '本机手机推送已关闭。';
         return;
       }
@@ -117,24 +171,42 @@ export function setupPushSettings({ getClient, getUser, getConfig, getTime }) {
     isSupported: supported,
     enable,
     async updateTime() {
-      if (!refresh()) return;
-      const subscription = await (await activeRegistration()).pushManager.getSubscription();
-      if (!subscription) {
-        try { localStorage.removeItem(SUBSCRIPTION_KEY); } catch { /* 忽略 */ }
-        refresh();
-        throw new Error('推送订阅已失效，请重新开启手机推送');
-      }
-      await save(getClient(), subscription, getTime());
-      status.textContent = '手机推送时间已更新。';
+      if (signingOut || !refresh()) return;
+      const { client, check } = capture();
+      const time = getTime();
+      return enqueue(async () => {
+        check();
+        const subscription = await (await activeRegistration()).pushManager.getSubscription();
+        check();
+        if (!subscription) {
+          localStorage.removeItem(SUBSCRIPTION_KEY);
+          invalidate();
+          refresh();
+          throw new Error('推送订阅已失效，请重新开启手机推送');
+        }
+        await save(client, subscription, time);
+        check();
+        if (status) status.textContent = '手机推送时间已更新。';
+      });
     },
     async stopForSignOut() {
-      if (!getUser() || owner() !== getUser().id) return;
-      try { await disable(getClient()); }
-      catch (error) {
-        const subscription = await (await activeRegistration()).pushManager.getSubscription();
-        if (subscription) await subscription.unsubscribe();
-        try { localStorage.removeItem(SUBSCRIPTION_KEY); } catch { /* 忽略 */ }
-        refresh();
+      if (!getUser() || signingOut) return;
+      const id = getUser().id;
+      const client = getClient();
+      signingOut = true;
+      generation++;
+      try {
+        await enqueue(async () => {
+          if (getUser()?.id !== id || getClient() !== client) return;
+          // Also cancel an enable still waiting on permission in another tab.
+          invalidate();
+          if (owner() !== id) return;
+          const context = capture();
+          try { await disable(context); }
+          catch { await disable(context, true); }
+        });
+      } finally {
+        signingOut = false;
       }
     }
   };

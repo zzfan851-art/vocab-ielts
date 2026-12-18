@@ -2,7 +2,7 @@
 import { randomId } from './compat.js';
 import { createListenAudio, listenRateSelect } from './listening-audio.js';
 import { loadCet4PracticePacks, setCet4ReviewFilter } from './cet4-features.js';
-import { CET4_MOCK_MAX, CET4_MOCK_PASS, createCet4MockDraft, buildCet4MockRecord } from './cet4-mock-score.js';
+import { remainingSeconds, CET4_MOCK_MAX, CET4_MOCK_PASS, createCet4MockDraft, buildCet4MockRecord } from './cet4-mock-score.js';
 import { renderCet4MockResult } from './cet4-mock-result.js';
 import { openCet4MockSheet } from './cet4-mock-sheet.js';
 import { renderCet4MockOverview } from './cet4-mock-overview.js';
@@ -50,7 +50,7 @@ function flushDraft() {
   clearTimeout(saveTimer);
   saveTimer = null;
   const d = draft();
-  if (d && screen === 'test') { d.updatedAt = Date.now(); save(); }
+  if (d && screen === 'test') { d.remainingSec=remainingSeconds(d); d.updatedAt = Date.now(); save(); }
 }
 function scheduleDraftSave() {
   const d = draft();
@@ -64,6 +64,11 @@ function clearTimer() { if (timer) { clearInterval(timer); timer = null; } }
 export function setupCet4Mock(options) {
   deps = options || {};
   $('#cet4-start-mock')?.addEventListener('click', () => document.querySelector('[data-view=cet4-mock]')?.click());
+  document.addEventListener('visibilitychange',()=>{
+    if(screen!=='test'||!draft())return;
+    if(document.hidden)flushDraft();
+    else if(mockActive()&&remainingSeconds(draft())===0)submitMock(true);
+  });
   window.addEventListener('pagehide', () => { if (screen === 'test') flushDraft(); });
 }
 
@@ -92,7 +97,7 @@ function renderOverview() {
   screen = 'overview';
   renderCet4MockOverview(body, {
     exams: exams(),
-    draft: draft(),
+    draft: draft()?{...draft(),remainingSec:remainingSeconds(draft())}:null,
     best: exams().reduce((max, item) => Math.max(max, Number(item.totalScore) || 0), 0),
     onStart: () => startNewMock(),
     onResume: () => resumeMock(),
@@ -133,10 +138,16 @@ async function resumeMock() {
   let data;
   try { data = await ensurePack(); }
   catch (err) { toast('模考内容加载失败：' + (err.message || '请稍后再试')); return; }
-  screen = 'test';
-  if (!data || Number(d.remainingSec) > 0) { renderTest(); return; }
+  if(!data||!mockActive()||draft()?.id!==d.id)return;
+  const current=draft();
+  screen='test';
+  current.remainingSec=remainingSeconds(current);
+  if(!Number.isFinite(current.deadline)){
+    current.deadline=Date.now()+current.remainingSec*1000;
+    flushDraft();
+  }
+  if(!current.remainingSec)return submitMock(true);
   renderTest();
-  setTimeout(() => submitMock(true), 0);
 }
 
 function renderTest() {
@@ -147,6 +158,12 @@ function renderTest() {
   const shell = node('div', 'cet4-mock-shell');
   shell.id = 'cet4-mock-shell';
 
+  const guardDeadline=event=>{
+    if(screen!=='test'||draft()?.id!==d.id||remainingSeconds(d)>0)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    submitMock(true);
+  };
+  for(const event of ['beforeinput','input','click','change'])shell.addEventListener(event,guardDeadline,true);
   const bar = node('div', 'cet4-mock-bar');
   const barTitle = node('div', 'cet4-mock-bar-title');
   barTitle.append(node('span', 'eyebrow', 'CET-4 MOCK EXAM'), node('strong', undefined, '全真模考'));
@@ -357,7 +374,7 @@ function renderTest() {
       if (document.visibilityState !== 'visible' || !mockActive() || screen !== 'test') return;
       const current = draft();
       if (!current) return;
-      current.remainingSec = Math.max(0, Number(current.remainingSec) - 1);
+      current.remainingSec = remainingSeconds(current);
       const el = $('#cet4-mock-timer');
       if (el) {
         el.textContent = fmtTime(current.remainingSec);

@@ -34,3 +34,14 @@ export function split(minutes){
  const first=Math.round(minutes*.5),second=Math.round(minutes*.3)
  return [first,second,minutes-first-second]
 }
+
+// Use only the learner's mastered entries as prompts. Revisit misses first.
+export function bridgeItems(words,records,previous=[],limit=5){
+  const missed=new Set(Array.isArray(previous)?previous:[]);
+  const pool=words.filter(item=>item.translation&&records?.[item.word]?.status==="mastered");
+  for(let i=pool.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [pool[i],pool[j]]=[pool[j],pool[i]];
+  }
+  return pool.sort((a,b)=>Number(missed.has(b.word))-Number(missed.has(a.word))).slice(0,limit);
+}

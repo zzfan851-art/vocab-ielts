@@ -206,7 +206,7 @@ async function main(){
    await waitFor(`/参考估分/.test(document.querySelector('#cet4-mock-body')?.innerText||'')`,8000,'四级模考成绩');
    assert((await ev(`document.querySelector('#cet4-mock-body')?.innerText||''`)).includes('425'),'四级模考成绩缺少 425 参考线');
    assert((await ev(`document.querySelector('#cet4-mock-body')?.innerText||''`)).includes('去冲刺复盘'),'四级模考成绩缺少复盘入口');
-   assert(await ev(`JSON.parse(localStorage.getItem('vocab-ielts-data-v2')||'{}').cet4?.exams?.length`)===1,'四级模考成绩未归档');
+   assert(await ev(`JSON.parse(localStorage.getItem('vocab-ielts-data-v2:guest')||'{}').cet4?.exams?.length`)===1,'四级模考成绩未归档');
    // 模考错题同步到冲刺复盘，并可从错题本开启速练
    await ev(`[...document.querySelectorAll('#cet4-mock-body button')].find(b=>/去冲刺复盘/.test(b.textContent)).click()`);
    await waitFor(`document.querySelector('#view-cet4-review')?.classList.contains('active')`,6000,'模考错题同步到复盘');

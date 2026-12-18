@@ -72,3 +72,17 @@ export function mergeTimestampedItems(localItems = [], remoteItems = [], deleted
 export function isAnswerCorrect(expected, actual) {
   return normalizeAnswer(expected) === normalizeAnswer(actual);
 }
+
+// New quizzes carry stable IDs. Old quizzes can only be linked when the
+// snapshot has exactly one matching entry in the fully loaded dictionary.
+export function quizWord(question, words, loaded) {
+  if (question.id) return words.find(w => w.id === question.id && w.word === question.word);
+  if (!loaded) return;
+  const matches = words.filter(w => w.word === question.word && w.meaning === question.meaning);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+export function scheduleMiss(previous, now = new Date()) {
+  const next = calculateNextReview(previous, "again", now);
+  return { ...previous, ...next, progressAt: next.updatedAt };
+}

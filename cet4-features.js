@@ -29,7 +29,7 @@ function todayKey() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 function state() { return deps.getState(); }
-function save() { deps.save(); }
+function save() { return deps.save(); }
 function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
 function dueCount() {
   const now = Date.now();
@@ -535,6 +535,20 @@ function renderBack(body, label) {
   return back;
 }
 
+// Keep unfinished text out of submitted work, grades and synced statistics.
+function bindDraft(textarea,kind,id){
+  const key=deps.draftScope()+":cet4-draft:"+kind+":"+id;
+  let warned=false;
+  try{textarea.value=localStorage.getItem(key)??textarea.value;}catch{}
+  const persist=()=>{
+    try{localStorage.setItem(key,textarea.value);}
+    catch{if(!warned)deps.toast?.("本机无法保存草稿，请先复制原文");warned=true;}
+  };
+  textarea.addEventListener("input",persist);
+  return ()=>{
+    try{if(localStorage.getItem(key)===textarea.value)localStorage.removeItem(key);}catch{}
+  };
+}
 function openWriting(body, item) {
   body.replaceChildren(renderBack(body, '写作列表'));
   body.append(node('h2', 'cet4-pack-title', item.title));
@@ -547,6 +561,7 @@ function openWriting(body, item) {
   textarea.placeholder = `建议至少 ${item.words} 词`;
   const record = (state().writing || {})[item.id];
   if (record?.text) textarea.value = record.text;
+  const clearDraft=bindDraft(textarea,"writing",item.id);
   const count = node('small', 'cet4-word-count', '0 词');
   const updateCount = () => { count.textContent = `${textarea.value.trim().split(/\s+/).filter(Boolean).length} 词`; };
   textarea.addEventListener('input', updateCount); updateCount();
@@ -569,32 +584,34 @@ function openWriting(body, item) {
     output.append(node('h3', undefined, `本地分析：估分约 Band ${result.band.toFixed(1)}`));
     output.append(node('p', undefined, `${result.words} 词 · ${result.sentences} 句 · 不同实词 ${result.uniqueWords} · 连接词 ${result.linkers}`));
     result.tips.forEach(tip => output.append(node('p', undefined, '• ' + tip)));
-    recordWriting(item, textarea.value.trim(), result.band);
+    if(recordWriting(item, textarea.value, result.band))clearDraft();
   });
   ai.addEventListener('click', async () => {
-    const text = textarea.value.trim();
+    const original=textarea.value;
+    const text = original.trim();
     if (text.split(/\s+/).filter(Boolean).length < 40) { deps.toast?.('先写至少 40 个词再做 AI 批改'); return; }
     if (!window.__aiGrade) { deps.toast?.('AI 批改暂不可用'); return; }
     ai.disabled = true; ai.textContent = 'AI 批改中…';
     try {
       const data = await window.__aiGrade({ kind: 'writing', task: 2, prompt: item.prompt, text });
+      if(!textarea.isConnected||textarea.value!==original){deps.toast?.("原文已变更，请重新批改");return;}
       output.replaceChildren();
       output.append(node('h3', undefined, `AI 批改：Band ${Number(data.band || 0).toFixed(1)}`));
       (data.improvements || []).forEach(x => output.append(node('p', undefined, '• ' + x)));
       if (data.summary) output.append(node('p', undefined, data.summary));
-      recordWriting(item, text, data.band);
+      if(recordWriting(item, original, data.band))clearDraft();
       window.__recordAiGrade?.({ at: Date.now(), kind: 'writing', band: Number(data.band || 0), source: '四级练习', summary: (data.summary || '').slice(0, 80) });
     } catch (err) { deps.toast?.('AI 批改失败：' + (err.message || '请稍后再试')); }
     finally { ai.disabled = false; ai.textContent = 'AI 批改（登录可用）'; }
   });
-  saveBtn.addEventListener('click', () => { recordWriting(item, textarea.value.trim(), record?.band); deps.toast?.('已保存写作练习记录'); });
+  saveBtn.addEventListener('click', () => { if(!recordWriting(item, textarea.value, null))return;clearDraft(); deps.toast?.('已保存写作练习记录'); });
 }
 
 function recordWriting(item, text, band) {
   const s = state();
   s.writing ??= {};
-  s.writing[item.id] = { at: Date.now(), words: text.trim().split(/\s+/).filter(Boolean).length, band: band ?? s.writing[item.id]?.band ?? null, text: text.slice(0, 4000) };
-  save(); updateCet4Home();
+  s.writing[item.id] = { at: Date.now(), words: text.trim().split(/\s+/).filter(Boolean).length, band: band ?? (s.writing[item.id]?.text===text?s.writing[item.id].band:null), text };
+  const ok=save(); updateCet4Home();return ok;
 }
 
 function openTranslation(body, item) {
@@ -609,6 +626,7 @@ function openTranslation(body, item) {
   textarea.placeholder = '在这里写下你的英文翻译…';
   const record = (state().translation || {})[item.id];
   if (record?.text) textarea.value = record.text;
+  const clearDraft=bindDraft(textarea,"translation",item.id);
   body.append(textarea);
   const actions = node('div', 'cet4-writing-actions');
   const saveBtn = node('button', 'primary-button', '保存并查看参考译文');
@@ -623,8 +641,9 @@ function openTranslation(body, item) {
   saveBtn.addEventListener('click', () => {
     const s = state();
     s.translation ??= {};
-    s.translation[item.id] = { at: Date.now(), text: textarea.value.trim().slice(0, 4000) };
-    save(); updateCet4Home();
+    s.translation[item.id] = { at: Date.now(), text: textarea.value };
+    if(!save())return;
+    clearDraft();updateCet4Home();
     output.replaceChildren();
     output.append(node('h3', undefined, '参考译文'));
     output.append(node('p', undefined, item.reference));

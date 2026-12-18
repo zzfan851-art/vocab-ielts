@@ -15,7 +15,12 @@ async function main() {
   const pat = need(env, "SUPABASE_PAT");
   const sm = new SupabaseAdmin({ pat, log });
   const state = readState();
-  if (watchOnly) state.phase = "watch";
+  const confirmation=argv.find(arg=>arg.startsWith("--migrate="));
+  if (confirmation) {
+    if (!once||watchOnly) throw Error("迁移只能单次手动运行");
+    return stepMigrate({env,sm,log,confirmation:confirmation.slice(10)});
+  }
+  if (watchOnly||state.phase==="migrate") state.phase = "watch";
   const saveState = (s) => writeState(s);
   const status = { notes: "" };
 
@@ -25,19 +30,9 @@ async function main() {
       const ok = await stepSmtp({ env, log, sm, state, saveState, status });
       writeStatus(state, status);
       if (ok) {
-        state.phase = "migrate";
-        saveState(state);
-        writeStatus(state, { notes: "阶段一完成，进入数据库迁移阶段。" });
-      }
-      return ok;
-    }
-    if (state.phase === "migrate") {
-      log.info("—— 阶段二：迁移 Supabase 项目（悉尼 → 目标区域）——");
-      const ok = await stepMigrate({ env, log, sm, state, saveState, status });
-      writeStatus(state, status);
-      if (ok) {
         state.phase = "watch";
         saveState(state);
+        writeStatus(state, { notes: "阶段一完成，进入看护阶段。" });
       }
       return ok;
     }

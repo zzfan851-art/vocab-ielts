@@ -14,6 +14,7 @@ import { spawnSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import {sourceFiles,checkDist} from "./package-safety.mjs";
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const pkgPath = join(ROOT, "package.json");
 const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
@@ -101,19 +102,13 @@ for (const z of [edgeZip, sourceZip]) {
   const p = join(ROOT, z);
   if (existsSync(p)) rmSync(p);
 }
+checkDist(join(ROOT,"dist"));
+const archiveFiles=sourceFiles(ROOT);
 let r = spawnSync("zip", ["-qX", "-r", `../${edgeZip}`, "."], { cwd: join(ROOT, "dist"), stdio: "inherit" });
 if (r.status !== 0) process.exit(1);
-r = spawnSync(
-  "zip",
-  [
-    "-qX", "-r", sourceZip, ".",
-    "-x", "node_modules/*", "dist/*", ".git/*", "*.zip", ".DS_Store",
-    "ops-autopilot/.env", "ops-autopilot/.env.*", "ops-autopilot/ops-state.json",
-    "ops-autopilot/opsstatus.json", "ops-autopilot/OPS-STATUS.md",
-    "ops-autopilot/backups/*", "ops-autopilot/logs/*",
-  ],
-  { cwd: ROOT, stdio: "inherit" }
-);
+r = spawnSync("zip",["-qX", sourceZip, "-@"],{
+  cwd: ROOT, input: archiveFiles.join("\n")+"\n", stdio:["pipe","inherit","inherit"]
+});
 if (r.status !== 0) process.exit(1);
 console.log(`[4/4] 打包完成：${edgeZip} / ${sourceZip}`);
 

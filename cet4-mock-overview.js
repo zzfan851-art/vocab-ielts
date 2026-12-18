@@ -34,10 +34,10 @@ export function renderCet4MockOverview(body, options) {
   copy.append(actions);
   intro.append(copy);
   const facts = node('div', 'cet4-mock-facts');
-  [['125', '分钟'], ['4', '个部分'], ['710', '分制估分'], ['425', '及格参考']].forEach(([value, label]) => {
+  [['125', '分钟'], ['4', '个部分'], ['710', '分制估分'], ['425', '目标参考']].forEach(([value, label]) => {
     facts.append(node('span', 'cet4-mock-fact', `${value} ${label}`));
   });
-  intro.append(facts);
+  intro.append(facts, node('p', 'cet4-mock-note', '开始后连续计时，锁屏或退出也不暂停。到时自动交卷，离线关闭后将在下次继续时结算。'));
   body.append(intro);
 
   const d = draft;

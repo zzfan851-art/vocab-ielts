@@ -100,7 +100,10 @@ export function mergeCet4Exams(local = [], remote = []) {
   }
   return [...map.values()].sort((a, b) => Number(b.completedAt || 0) - Number(a.completedAt || 0)).slice(0, 30);
 }
-export function mergeCet4Draft(local, remote) {
+export function mergeCet4Draft(local, remote, exams=[]) {
+  const submitted=new Set(exams.map(exam=>exam.id));
+  if(submitted.has(local?.id))local=null;
+  if(submitted.has(remote?.id))remote=null;
   if (!isObject(local)) return isObject(remote) ? remote : null;
   if (!isObject(remote)) return local;
   return Number(remote.updatedAt || 0) > Number(local.updatedAt || 0) ? remote : local;

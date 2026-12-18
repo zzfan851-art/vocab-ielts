@@ -69,3 +69,12 @@ test('新模考草稿默认 125 分钟并分配写译题目', () => {
   assert.deepEqual(draft.answers, {});
   assert.deepEqual(draft.flags, {});
 });
+
+import {remainingSeconds} from "./cet4-mock-score.js";
+test("mock clock observes elapsed wall time without expiring pre-upgrade drafts",()=>{
+  assert.equal(remainingSeconds({remainingSec:220}),220);
+  const draft={remainingSec:200,deadline:500000};
+  assert.equal(remainingSeconds(draft,0),200);
+  assert.equal(remainingSeconds(draft,430300),70);
+  assert.equal(remainingSeconds(draft,500001),0);
+});

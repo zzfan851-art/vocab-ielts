@@ -139,3 +139,9 @@ test('四级模考跨端合并按 id 取最新，草稿取较新的一台', () =
   assert.equal(draft.id, 'remote');
   assert.equal(mergeCet4Draft({ id: 'local', updatedAt: 30 }, { id: 'remote', updatedAt: 20 }).id, 'local');
 });
+
+test("a submitted mock is not resurrected by a stale remote draft",()=>{
+  const draft={id:"old",updatedAt:5};
+  assert.equal(mergeCet4Draft(null,draft,[{id:"old"}]),null);
+  assert.equal(mergeCet4Draft({id:"new",updatedAt:1},draft,[{id:"old"}]).id,"new");
+});

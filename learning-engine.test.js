@@ -59,3 +59,27 @@ test("long-term successful recall eventually reaches mastered status", () => {
   assert.equal(next.intervalDays, 57);
   assert.equal(next.status, "mastered");
 });
+
+import {quizWord,scheduleMiss} from "./learning-engine.js";
+test("misses shorten the review interval without clearing favorites or mode history",()=>{
+  const previous={status:"mastered",saved:true,repetitions:6,intervalDays:20,modes:{typing:true}};
+  const now=new Date("2026-12-18T01:00:00Z");
+  const next=scheduleMiss(previous,now);
+  assert.equal(next.status,"learning");
+  assert.equal(next.repetitions,0);
+  assert.equal(Date.parse(next.dueAt)-now.getTime(),600000);
+  assert.equal(next.progressAt,now.toISOString());
+  assert.equal(next.saved,true);
+  assert.deepEqual(next.modes,previous.modes);
+  assert.equal(previous.repetitions,6);
+});
+test("legacy quiz mapping skips unloaded, ambiguous and deleted words",()=>{
+  const q={word:"light",meaning:"光"};
+  const word={id:"a",...q};
+  const other={id:"b",...q};
+  assert.equal(quizWord(q,[word],false),undefined);
+  assert.equal(quizWord(q,[word,other],true),undefined);
+  assert.equal(quizWord(q,[word],true),word);
+  assert.equal(quizWord(word,[other],true),undefined);
+  assert.equal(quizWord(word,[other,word],true),word);
+});

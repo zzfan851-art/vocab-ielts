@@ -11,6 +11,7 @@ VOCAB_CONFIG_FILE="$config" node --input-type=module -e 'import {readCloudConfig
 npm ci --no-audit --no-fund
 VOCAB_CONFIG_FILE="$config" npm run build
 test -f dist/index.html
+node --input-type=module -e 'import {checkDist} from "./scripts/package-safety.mjs"; checkDist("dist");'
 if [[ -e Vocab-IELTS-0.10.0-EdgeOne.zip ]]; then
   printf '发现同名旧 ZIP，请先移走它；本次新构建已生成在 dist。\n'
 else
