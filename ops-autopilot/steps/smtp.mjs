@@ -189,6 +189,8 @@ export async function stepSmtp({ env, log, sm, state, saveState, status }) {
       log.error(`注册端到端测试失败（HTTP ${res.status}）：${String(res.text).slice(0, 300)}`);
       log.warn("回退：临时关闭邮箱验证，保证用户可注册");
       await sm.patchAuthConfig(ref, buildAuthPatch(env, { confirmEmail: false }));
+      s.confirmEnabled = false;
+      saveState(state);
       status.notes = "注册端到端测试失败，已临时回退为「不要求邮箱验证」。请检查 SMTP 与邮件域名认证。";
       return false;
     }
@@ -203,6 +205,7 @@ export async function stepSmtp({ env, log, sm, state, saveState, status }) {
     log.info("注册端到端测试通过（确认邮件已通过 SMTP 发出），测试账号已清理");
   }
 
+  status.notes = "";
   s.done = true;
   s.doneAt = nowCST();
   saveState(state);

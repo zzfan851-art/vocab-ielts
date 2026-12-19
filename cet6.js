@@ -10,8 +10,28 @@ export function put(k,value,m=mode){(api.data().journey??={})[m+'-'+k]={value,at
 export function btn(label,action,primary=false){
  return `<button type="button" data-j="${actions.push(action)-1}" class="${primary?'accent':''}">${esc(label)}</button>`
 }
+function finishClose(){
+ cleanup?.();cleanup=null;actions=[];draw()
+}
+function openDialog(){
+ if(!modal||modal.hasAttribute('open'))return
+ if(typeof modal.showModal==='function'){
+  try{modal.showModal();return}catch{}
+ }
+ modal.setAttribute('open','');modal.classList.add('dialog-fallback');document.body.classList.add('dialog-fallback-open')
+}
+function closeDialog(){
+ if(!modal)return
+ if(modal.classList.contains('dialog-fallback')){
+  modal.removeAttribute('open');modal.classList.remove('dialog-fallback');document.body.classList.remove('dialog-fallback-open');finishClose();return
+ }
+ if(typeof modal.close==='function'){
+  try{modal.close();return}catch{}
+ }
+ modal.removeAttribute('open');finishClose()
+}
 export function page(title,content,onExit){
- if(!modal.open)modal.showModal()
+ openDialog()
  cleanup?.();cleanup=onExit
  modal.innerHTML=`<header><b>${names[mode]} · ${esc(title)}</b><button aria-label="关闭" data-close>×</button></header>${content}`
  modal.scrollTop=0
@@ -20,8 +40,8 @@ export function go(k){modules[k]?.fn()}
 export const field=id=>modal.querySelector('#'+id)
 export function mountJourney(opts){
  api=opts;modal=document.createElement('dialog');modal.id='journey';modal.className='journey modal-backdrop-fix';document.body.append(modal)
- modal.onclick=e=>{const b=e.target.closest('button');if(b?.hasAttribute('data-close'))modal.close();else if(b)actions[b.dataset.j]?.()}
- modal.onclose=()=>{cleanup?.();cleanup=null;actions=[];draw()}
+ modal.onclick=e=>{const b=e.target.closest('button');if(b?.hasAttribute('data-close'))closeDialog();else if(b)actions[b.dataset.j]?.()}
+ modal.onclose=finishClose
  for(const [m,id] of Object.entries({ielts:'home',cet4:'cet4',cet6:'cet6'})){
   const box=document.createElement('div');box.className='journey launch';box.id='launch-'+m
   document.getElementById('view-'+id).prepend(box)
@@ -55,7 +75,7 @@ function plan(){
  ${btn('保存计划',()=>{
  if(!field('goal').value||!field('goal').reportValidity())return
  put('plan',{goal:+field('goal').value,date:field('date').value,minutes:+field('minutes').value,weak:field('weak').value,base:field('base')?.value||'',bridge:!!field('bridge')?.checked})
- modal.close()
+ closeDialog()
  },true)}`)
 }
 function quiz(){
@@ -80,13 +100,13 @@ async function bridge(){
  let words;
  try{({words}=await api.loadCet4Library());}
  catch{
-  if(!cancelled&&modal.open)page(title,'<p>词库暂时不可用。</p>'+btn('重新加载',bridge));
+  if(!cancelled&&modal.hasAttribute('open'))page(title,'<p>词库暂时不可用。</p>'+btn('重新加载',bridge));
   return;
  }
- if(cancelled||!modal.open||mode!=='cet6'||get('plan')?.bridge!==true)return;
+ if(cancelled||!modal.hasAttribute('open')||mode!=='cet6'||get('plan')?.bridge!==true)return;
  const items=bridgeItems(words,api.data().cet4?.words,get('bridge')?.missed);
  if(!items.length){
-  page(title,'<p>尚无已掌握的四级词。完成四级词汇的三种练习后，再来抽查。</p>'+btn('关闭',()=>modal.close()));
+  page(title,'<p>尚无已掌握的四级词。完成四级词汇的三种练习后，再来抽查。</p>'+btn('关闭',closeDialog));
   return;
  }
  const missed=[];

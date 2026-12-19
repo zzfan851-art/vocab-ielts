@@ -1001,6 +1001,42 @@ function maybePromptProfile(){
   setTimeout(()=>input.classList.remove("highlight"),1800);
  },600);
 }
+import {legacyKey,claimKey,eligible,progressOnly,commitRecovery} from './legacy-recovery.js';
+function showLegacy(){
+ const panel=$("#legacy-panel");
+ panel.classList.add("hidden");
+ try{if(!recoveryMode&&!switching&&!dataLoadCorrupt&&eligible(localStorage))panel.classList.remove("hidden");}catch{}
+}
+async function recoverLegacy(){
+ const id=currentUser?.id,epoch=accountEpoch,key=STORAGE_KEY,rev=localRevision;
+ const safe=()=>!switching&&!recoveryMode&&!deletingCloud&&!editingExam()&&!studyClock&&!dataLoadCorrupt&&
+    epoch===accountEpoch&&id===currentUser?.id&&key===storageKey(id)&&key===STORAGE_KEY&&rev===localRevision;
+ const status=$("#legacy-status");
+ if(!safe()){status.textContent="请结束学习并等待账号切换完成后再试";return;}
+ const target=id?"账号 "+(currentUser.email||id)+"（同步时将上传到云端）":"本机游客（其他使用者也能查看。若要同步完整记录，请先取消并登录目标账号）";
+ if(!confirm("旧版共用存储无法识别账号。请确认此设备的旧记录全部属于你。将合并到"+target+"，仅可认领一次。多人混用请取消。是否检查旧记录？"))return;
+ try{
+   const raw=localStorage.getItem(legacyKey),before=localStorage.getItem(key);
+   const progress=progressOnly(raw);
+   if(!confirm("将恢复到"+target+"。包含词汇、学习记录、测评与计划、四级进度、作答、批注、模考成绩及 AI 历史（如有）。不导入账号资料或未交卷的四级草稿。保留旧原件，按现有同步规则合并，冲突时可能只保留一份。确认恢复？"))return;
+   const migrate=()=>withAccountLock(id,()=>{
+     if(!safe())throw Error("stale");
+     const local=before?mergeCloudData(data,JSON.parse(before)):data;
+     const combined=mergeCloudData(local,progress);
+     const next={...local,updatedAt:new Date().toISOString()};
+     for(const k of Object.keys(progress))next[k]=combined[k];
+     if(progress.lastStudy&&progress.lastStudy>(local.lastStudy||"")){
+       next.lastStudy=progress.lastStudy;next.streak=progress.streak;
+     }
+     commitRecovery(localStorage,key,raw,before,next);
+     localRevision++;data=next;WORDS=[...BUILTIN_WORDS,...data.customWords];
+   });
+   if(navigator.locks?.request)await navigator.locks.request(claimKey,migrate);
+   else await migrate();
+ }catch{status.textContent="未完成恢复。请核对账号、旧记录格式和存储空间，刷新后再试。";return;}
+ if(epoch!==accountEpoch||switching)return;
+ showLegacy();scheduleCloudSync();closeAccount();renderAll();toast("旧记录已合并至本机，原件已保留");
+}
 function importGuest(){
   const id=currentUser?.id;
   if(!id||switching||dataLoadCorrupt||recoveryMode)return;
@@ -1025,6 +1061,7 @@ function importGuest(){
   }catch{toast("导入失败，请检查记录格式和本机存储空间");}
 }
 function refreshAccountUI(){
+  showLegacy();
   const importButton=$("#import-guest");
   importButton.hidden=true;
   try{if(currentUser&&!recoveryMode&&guestProgress(localStorage.getItem(storageKey(null))))importButton.hidden=false;}catch{}
@@ -1041,7 +1078,9 @@ function refreshAccountUI(){
   const forgot=$("#forgot-password");
   if(forgot)forgot.classList.toggle("hidden",!configured||!!currentUser);
   const resend=$("#resend-verify");
-  if(resend)resend.classList.toggle("hidden",!(configured&&currentUser&&!currentUser.email_confirmed_at));
+  if(resend)resend.classList.toggle("hidden",!(configured&&!currentUser));
+  const resendSigned=$("#resend-verify-signedin");
+  if(resendSigned)resendSigned.classList.toggle("hidden",!(configured&&currentUser&&!currentUser.email_confirmed_at));
   const resetBox=$("#account-reset-password");
   if(resetBox)resetBox.classList.toggle("hidden",!recoveryMode);
   const ver=$("#app-version");
@@ -1085,6 +1124,7 @@ async function connectCloud(){
   return sessionData.session?.user||null;
 }
 let verifyingCode=false;
+let authBusy=false;
 function leaveAccount(event){
   if(switching)return;
   switching=true;
@@ -1251,6 +1291,10 @@ function syncFromCloud(){
       setSyncStatus("云端记录已移除 · 点击同步可重新上传","muted");
       return;
     }
+    if(String(error?.message).includes("VOCAB_UPGRADE_REQUIRED")){
+      setSyncStatus("云端已拒绝此版写入，请先备份本机进度并刷新升级","bad");
+      return;
+    }
     record(client,"sync_failed",error);
     setSyncStatus("同步失败 · 请稍后重试","bad");
   });
@@ -1259,13 +1303,33 @@ function syncFromCloud(){
 function authErrorMessage(error){
   const raw=String(error?.message||"").toLowerCase(),code=String(error?.code||"");
   if(error?.status===429||code==="over_email_send_rate_limit"||raw.includes("rate limit"))return "邮件发送次数已达上限，请先检查收件箱和垃圾邮件，稍后再试";
-  if(raw.includes("already registered")||raw.includes("user already"))return "该邮箱已注册，请直接登录；若提示邮箱未验证，请联系管理员确认账号";
-  if(raw.includes("invalid email"))return "邮箱格式不正确";
-  if(raw.includes("password"))return "密码不符合要求（至少 6 位）";
-  if(raw.includes("email not confirmed"))return "邮箱还未完成验证，请在邮箱中点击验证链接；若收不到邮件，请联系管理员确认账号";
+  if(raw.includes("already registered")||raw.includes("user already"))return "该邮箱已注册，请直接登录；如邮箱尚未验证，可点「重发验证邮件」";
+  if(raw.includes("invalid email")||raw.includes("invalid format")||raw.includes("unable to validate email"))return "邮箱格式不正确";
+  if(code==="weak_password"||raw.includes("password should be at least")||raw.includes("password is too short")||raw.includes("weak password"))return "密码不符合要求（至少 6 位）";
+  if(raw.includes("password")&&(raw.includes("failed")||raw.includes("error")||raw.includes("unable")||raw.includes("could not")))return "密码修改失败，请稍后重试";
+  if(raw.includes("email not confirmed"))return "邮箱还未完成验证，请查收验证邮件；如未收到，可点「重发验证邮件」";
   if(raw.includes("invalid login credentials"))return "邮箱或密码不正确";
   if(raw.includes("signups not allowed")||raw.includes("signup is disabled"))return "当前暂未开放注册";
+  if(code==="otp_expired"||raw.includes("expired")||raw.includes("has expired"))return "验证码或链接已过期，请重新获取";
+  if(raw.includes("failed to fetch")||raw.includes("fetch failed")||raw.includes("network")||code==="network_error")return "网络异常，请检查网络后重试";
+  if(raw.includes("error sending")||raw.includes("smtp")||raw.includes("could not send"))return "邮件服务暂时不可用，请稍后再试";
   return error?.message||"服务暂时不可用，请稍后重试";
+}
+function authAction(task){
+ if(authBusy)return;
+ authBusy=true;
+ const ids=["account-login","account-signup","forgot-password","reset-by-code","resend-verify","resend-verify-signedin","reset-password-save"];
+ const nodes=ids.map(id=>document.getElementById(id)).filter(Boolean);
+ const before=nodes.map(node=>[node,node.disabled]);
+ nodes.forEach(node=>{node.disabled=true;});
+ return Promise.resolve().then(task).catch(error=>{
+  console.error("Auth action failed",error);
+  const message=authErrorMessage(error);
+  setSyncStatus(message,"bad");toast(message);
+ }).finally(()=>{
+  authBusy=false;
+  for(const [node,disabled] of before)node.disabled=disabled;
+ });
 }
 async function requestPasswordReset(){
  const email=$("#account-email").value.trim();
@@ -1301,8 +1365,11 @@ async function consumeRecoveryLink(){
  }
 }
 async function resendVerification(){
- if(!currentUser)return;
- const {error}=await supabaseClient.auth.resend({type:"signup",email:currentUser.email});
+ const email=currentUser?.email||$("#account-email").value.trim();
+ if(!email){toast("请先填写邮箱地址，再重发验证邮件");return;}
+ if(!supabaseClient){await startCloud();}
+ if(!supabaseClient){toast("云端服务暂不可用，请稍后再试");return;}
+ const {error}=await supabaseClient.auth.resend({type:"signup",email});
  if(error)toast(authErrorMessage(error));
  else toast("验证邮件已重新发送，请查收邮箱");
 }
@@ -1372,7 +1439,7 @@ async function signUp(){
   if(!email||password.length<6){toast("请输入邮箱，并设置至少 6 位密码");return;}
   const {data:result,error}=await supabaseClient.auth.signUp({email,password});
   if(error){record(supabaseClient,"signup_failed",error);const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}
-  else if(!result.user?.identities?.length){setSyncStatus("该邮箱已注册，请直接登录","bad");toast("该邮箱已注册，请直接登录");}
+  else if(!result.user?.identities?.length){setSyncStatus("该邮箱已注册，如邮箱尚未验证，可点「重发验证邮件」","bad");toast("该邮箱已注册，如邮箱尚未验证，可点「重发验证邮件」");}
   else if(!result.session){setSyncStatus("注册成功，请查收邮箱完成验证","good");toast("验证邮件已发送");}
   else{toast("注册成功");pendingProfilePrompt=true;setTimeout(()=>{if(pendingProfilePrompt){pendingProfilePrompt=false;maybePromptProfile();}},3500);}
 }
@@ -1545,8 +1612,11 @@ const LEGAL = {
    <p>本应用默认把学习记录（单词进度、收藏、模考记录、批注）保存在你的浏览器本地。只有你主动登录并开启云端同步时，这些数据才会同步到云端。</p>
    <p>为统计每日访问次数与活跃用户，正式站会记录访问时间、随机浏览器标识和登录账号标识。运营工作台只读取按日汇总的数字。</p><h3>云端与第三方</h3>
    <ul><li>登录与数据同步：Supabase（服务器位于新加坡），仅在登录后使用</li><li>邮件服务：Resend，用于注册验证与找回密码</li><li>听力原声：来自 ieltsactualtests.com 的 CDN，播放时会产生该站点的网络请求</li><li>错误诊断：页面异常会以匿名设备 ID 上报到我们自己的 Supabase 表，仅含错误类型、页面、浏览器信息，不含学习内容</li></ul>
+   <h3>可选的 AI 评分</h3>
+   <p>确认提交后，Supabase 云函数会把题目、口语转写和可用的回答时长，或写作题目及作文正文，发送给 DeepSeek，用于生成参考分和修改建议。评分接口不接收原始录音。使用系统听写时，请另行查看设备的语音服务设置。请勿提交可识别个人身份的信息。</p>
+   <p>服务端记录账号、评分类型和用量以管理额度。学习记录可能保存作答、分数及评语摘要，并随账号同步。取消评分仍可自行练习。恢复旧版记录需自行确认归属，登录后恢复的学习数据会参与同步，旧版原件留在本机。</p>
    <h3>你的控制权</h3>
-   <p>你可以在账号面板「删除云端学习数据」；可以在浏览器设置中清除本地数据；如需彻底注销账号请联系开发者。我们不向第三方出售或共享你的个人信息。</p>
+   <p>你可以在账号面板「删除云端学习数据」；可以在浏览器设置中清除本地数据；如需彻底注销账号请联系开发者。我们不出售个人信息。上述服务提供方会为相应功能处理所需数据。</p>
    <h3>未成年人</h3>
    <p>未成年人请在监护人同意下使用本应用；赞助功能需监护人同意。</p>`
  },
@@ -1812,7 +1882,7 @@ async function setupReleaseNotes(){
 }
 let autoUpdatePending=false, autoUpdateReloading=false, waitingWorker=null;
 function autoUpdateBusy(){
- return updateBusy(currentView,document,!!studyClock,switching||deletingCloud||signingOut||verifyingCode);
+ return updateBusy(currentView,document,!!studyClock,switching||deletingCloud||signingOut||verifyingCode||authBusy);
 }
 function applyPendingAutoUpdate(){
  if(autoUpdateReloading||(!autoUpdatePending&&!waitingWorker))return;
@@ -1862,6 +1932,8 @@ function setupUpdateBanner(registration){
 
 async function aiGrade(payload){
  if(!supabaseClient||!currentUser)throw Error("请先登录后再使用 AI 批改");
+ const fields=payload.kind==="speaking"?"题目、口语转写和可用的回答时长（不含录音）":"题目和作文正文";
+ if(!confirm("同意通过 Supabase 将"+fields+"发送给 DeepSeek，用于 AI 评分和修改建议？请避免提交个人信息。取消不会发送。"))throw Error("已取消，未发送给 AI 评分服务");
  const {data,error}=await supabaseClient.functions.invoke("ai-grade",{body:payload});
  if(error)throw Error(error.message||"AI 批改失败，请稍后再试");
  if(data&&data.error)throw Error(data.error);
@@ -2103,10 +2175,12 @@ function init(){
   setupCet4({draftScope:()=>STORAGE_KEY,getState:()=>data.cet4,save:()=>saveData(),toast});
   setupCet4Mock({getState:()=>data.cet4,save:()=>saveData(),toast,onSubmit:()=>updateCet4Home()});
   $("#save-profile")?.addEventListener("click",saveAccountProfile);
-  $("#forgot-password")?.addEventListener("click",requestPasswordReset);
-  $("#reset-by-code")?.addEventListener("click",resetByEmailCode);
-  $("#resend-verify")?.addEventListener("click",resendVerification);
-  $("#reset-password-save")?.addEventListener("click",saveResetPassword);
+  $("#forgot-password")?.addEventListener("click",()=>authAction(requestPasswordReset));
+  $("#reset-by-code")?.addEventListener("click",()=>authAction(resetByEmailCode));
+  $("#resend-verify")?.addEventListener("click",()=>authAction(resendVerification));
+  $("#resend-verify-signedin")?.addEventListener("click",()=>authAction(resendVerification));
+  $("#reset-password-save")?.addEventListener("click",()=>authAction(saveResetPassword));
+  $("#recover-legacy").addEventListener("click",recoverLegacy);
   $("#import-guest").addEventListener("click",importGuest);
   $("#delete-cloud-data")?.addEventListener("click",deleteCloudData);
   $("#edit-avatar")?.addEventListener("click",openAvatarPicker);
@@ -2117,7 +2191,7 @@ function init(){
   $("#account-name")?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();saveAccountProfile();}});
   renderProfileHeader();
   $("#account-modal").addEventListener("click",e=>{if(e.target.id==="account-modal")closeAccount();});
-  $("#account-login").addEventListener("click",signIn);$("#account-signup").addEventListener("click",signUp);$("#account-logout").addEventListener("click",signOut);$("#sync-now").addEventListener("click",manualSync);
+  $("#account-login").addEventListener("click",()=>authAction(signIn));$("#account-signup").addEventListener("click",()=>authAction(signUp));$("#account-logout").addEventListener("click",signOut);$("#sync-now").addEventListener("click",manualSync);
   $("#top-theme").addEventListener("click",toggleTheme);
   try{if(localStorage.getItem("vocab-ielts-theme")==="dark")document.body.classList.add("dark");}catch{}
   showLaunchWordmark();

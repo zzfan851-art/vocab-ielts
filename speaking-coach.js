@@ -26,7 +26,7 @@ export function speakingCoach(panel,{input,transcript,part,duration,active,sourc
   input.setAttribute('aria-label','口语英文回答');
   input.placeholder='粘贴英文转写，或使用键盘麦克风听写';
  }
- add('p','登录后提交题目和英文回答，不上传录音。根据连贯性、词汇和语法估分，不评发音或实际语速。');
+ add('p','确认后将题目、转写文本及可用时长发给 DeepSeek 评分，不上传录音。根据连贯性、词汇和语法估分，不评发音或实际语速。');
  if(transcript && input.value!==transcript){
   const use=add('button','使用本次录音转写');
   use.type='button';use.className='secondary-button';

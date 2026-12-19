@@ -1,4 +1,8 @@
-# Beta acceptance checklist — 1.2.4
+# Beta acceptance checklist — 1.2.5
+
+## 公开公告
+- [ ] 纯内部修复标记为 maintenance，标题统一为「解决了一些已知问题」，摘要留空、列表为空。细节仅写入 CHANGELOG.md。
+- [ ] 功能更新标记为 feature，仅说明用户可见的变化和必要操作。隐私、数据迁移及需要用户操作的风险须单独明确告知。
 
 ## Completed in source
 - [x] Learning engine extracted and unit-tested

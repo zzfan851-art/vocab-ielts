@@ -19,9 +19,10 @@ export async function syncState(client,id,active,merge,canCreate=()=>true){
     const write=row
       ?table.update({payload,updated_at}).eq("user_id",id).eq("updated_at",row.updated_at)
       :table.insert({user_id:id,payload,updated_at});
-    const result=await write.select("user_id").maybeSingle();
+    const result=await write.setHeader("x-vocab-base",row?.updated_at??"new").select("user_id").maybeSingle();
     if(!active())return;
     if(!row&&result.error?.code==="23505"){observed=true;continue;}
+    if(result.error?.code==="40001")continue;
     if(result.error)throw result.error;
     if(result.data?.user_id===id)return payload;
   }
@@ -35,7 +36,7 @@ export async function deleteState(client,id,active){
   if(error)throw error;
   if(!row)return;
   if(!Number.isFinite(Date.parse(row.updated_at)))throw Error("云端版本异常");
-  const result=await client.from("user_state").delete().eq("user_id",id)
+  const result=await client.from("user_state").delete().setHeader("x-vocab-base",row.updated_at).eq("user_id",id)
     .eq("updated_at",row.updated_at).select("user_id").maybeSingle();
   if(!active())return;
   if(result.error)throw result.error;

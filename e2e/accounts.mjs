@@ -31,8 +31,9 @@ try{
       auth:{getSession:async()=>({data:{session:session()}}),onAuthStateChange(fn){
         window.switchTo=id=>{localStorage.account=id;fn(id?"SIGNED_IN":"SIGNED_OUT",session());};
       }},
+      functions:{invoke:async()=>{window.aiSent=true;return {data:{}}}},
       from:()=>({
-        select(){return this;},eq(){return this;},delete(){this.removing=true;return this;},
+        setHeader(){return this;},select(){return this;},eq(){return this;},delete(){this.removing=true;return this;},
         update(){
           this.updating=true;
           return this;
@@ -55,7 +56,7 @@ try{
         },
         insert(row){
         localStorage.setItem("sent:"+row.user_id,JSON.stringify(row.payload));
-        return {select:()=>({maybeSingle:async()=>({data:{user_id:row.user_id}})})};
+        return {setHeader(){return this;},select:()=>({maybeSingle:async()=>({data:{user_id:row.user_id}})})};
       }})
     })};
   });
@@ -203,6 +204,11 @@ try{
       assert.equal(await page.evaluate(id=>JSON.parse(localStorage["sent:"+id]).journey["ielts-plan"].value.goal,id),name);
     }
     if(id==="a"){
+      let info="";
+      page.once("dialog",d=>{info=d.message();return d.dismiss()});
+      await page.evaluate(()=>window.__aiGrade({kind:"speaking",transcript:"sample"}).catch(()=>{}));
+      assert.match(info,/DeepSeek/);
+      assert.equal(await page.evaluate(()=>!!window.aiSent),false);
       const peer=await page.context().newPage();
       await peer.route("**/*",route=>route.fulfill({contentType:"text/html",body:"<title>peer</title>"}));
       await peer.goto("https://vocab.test/peer");
@@ -258,6 +264,19 @@ try{
     if(!id&&await page.evaluate(()=>!!localStorage["sent:b"]))break;
     await Promise.all([page.waitForEvent("load"),page.evaluate(next=>window.switchTo(next),id==="a"?"b":id==="b"?"":"a")]);
   }
+  const legacy="vocab-ielts-data-v2";
+  const original=JSON.stringify({words:{"former-card":{seen:9}},profile:{name:"not-imported"}});
+  await page.evaluate(([k,v])=>{localStorage.setItem(k,v);document.querySelector("#account-button").click()},[legacy,original]);
+  await page.waitForSelector("#recover-legacy",{state:"visible"});
+  const recover=()=>page.evaluate(()=>document.querySelector("#recover-legacy").click());
+  page.once("dialog",d=>d.dismiss());await recover();
+  assert.equal(await page.evaluate(k=>localStorage[k+":migration-v1"],legacy),undefined);
+  const accept=d=>d.accept();page.on("dialog",accept);await recover();
+  await page.waitForFunction(k=>!!localStorage[k+":migration-v1"],legacy,{timeout:4000});
+  page.off("dialog",accept);
+  assert.equal(await page.evaluate(k=>localStorage[k],legacy),original);
+  assert.equal(await page.evaluate(k=>JSON.parse(localStorage[k+":guest"]).words["former-card"].seen,legacy),9);
+  assert.ok(!await page.evaluate(k=>localStorage[k+":guest"].includes("not-imported"),legacy));
   assert.deepEqual(errors,[]);
   console.log("Edge guest -> A -> B -> guest, isolated writes and HTML checks passed");
 }finally{await browser.close();}

@@ -21,6 +21,7 @@ function clientFor(reply){
       delete(){action="delete";return this;},
       insert(v){action="insert";value=v;return this;},
       eq(k,v){filters[k]=v;return this;},
+      setHeader(k,v){assert.equal(k,"x-vocab-base");assert.equal(v,action==="insert"?"new":value?filters.updated_at:v);return this;},
       select(){return this;},
       maybeSingle(){return reply(action,filters,value);}
     };

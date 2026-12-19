@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInThisContext} from 'node:vm';
+import {syncState,deleteState} from '../account-sync.js';
+const sdk=runInThisContext(readFileSync('public/vendor/supabase-js-2.120.0.js','utf8')+';supabase');
+const id='synthetic',version='2026-12-19T01:01:01.221904+00:00';
+let existing=false;
+const methods=[];
+const client=sdk.createClient('https://example.invalid','not-a-secret',{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:async(url,opts)=>{
+ const h=new Headers(opts.headers);
+ const m=opts.method;
+ methods.push(m);
+ assert.equal(h.get('x-vocab-base'),m==='GET'?null:m==='POST'?'new':version);
+ const row={payload:{},updated_at:version};
+ const result=m==='GET'?(existing?[row]:[]):[{user_id:id}];
+ return new Response(JSON.stringify(result),{headers:{'Content-Type':'application/json'}});
+}}});
+await syncState(client,id,()=>true,()=>({}));
+existing=true;
+await syncState(client,id,()=>true,()=>({}));
+await deleteState(client,id,()=>true);
+assert.deepEqual(methods,['GET','POST','GET','PATCH','GET','DELETE']);
+console.log('PASS: real bundled SDK / isolated HTTP transport');

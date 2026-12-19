@@ -522,6 +522,7 @@
           </div>
         </div>
         <div class="signed-in-label">当前登录账号</div><strong id="account-email-label"></strong>
+        <button type="button" class="text-button hidden" id="resend-verify-signedin">重发验证邮件</button>
         <div class="account-reset hidden" id="account-reset-password">
           <label>设置新密码<input id="reset-password" type="password" minlength="6" placeholder="至少 6 位" autocomplete="new-password"></label>
           <button class="primary-button" id="reset-password-save">保存新密码</button>
@@ -530,6 +531,11 @@
         <button class="primary-button" id="sync-now">立即同步</button><button class="secondary-button" id="account-logout">退出登录</button>
         <button type="button" class="text-button danger-text" id="delete-cloud-data">删除云端学习数据</button>
         <small class="account-danger-note">如需注销账号（彻底删除账户），请联系管理员处理；删除云端数据不影响本机记录。</small>
+      </div>
+      <div id="legacy-panel" class="hidden">
+        <p>本浏览器有旧版数据。仅在确认全部记录都属于你时恢复。多人共用设备请勿整包导入。</p>
+        <button type="button" id="recover-legacy" class="secondary-button">恢复旧版学习记录</button>
+        <small id="legacy-status" role="status"></small>
       </div>
       <div class="account-settings">
         <div class="settings-row">
