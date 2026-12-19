@@ -584,6 +584,7 @@
           <button class="primary-button" id="reset-password-save">保存新密码</button>
         </div>
         <button type="button" id="import-guest" class="secondary-button" hidden>导入本机游客学习记录</button>
+        <button type="button" id="import-guest-full" class="secondary-button" hidden>导入完整游客记录（含模考与批注）</button>
         <button class="primary-button" id="sync-now">立即同步</button><button class="secondary-button" id="account-logout">退出登录</button>
         <button type="button" class="text-button danger-text" id="delete-cloud-data">删除云端学习数据</button>
         <small class="account-danger-note">如需注销账号（彻底删除账户），请联系管理员处理；删除云端数据不影响本机记录。</small>
@@ -592,6 +593,11 @@
         <p>本浏览器有旧版数据。仅在确认全部记录都属于你时恢复。多人共用设备请勿整包导入。</p>
         <button type="button" id="recover-legacy" class="secondary-button">恢复旧版学习记录</button>
         <small id="legacy-status" role="status"></small>
+      </div>
+      <div id="pre-merge-panel" class="hidden">
+        <p id="pre-merge-note"></p>
+        <button type="button" id="restore-pre-merge" class="secondary-button">撤销最近一次合并（恢复本机备份）</button>
+        <small class="account-danger-note">只恢复本机；如已同步到云端，云端可能保留合并后数据，自动同步会暂停。</small>
       </div>
       <div class="account-settings">
         <div class="settings-row">

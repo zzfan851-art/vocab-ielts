@@ -1009,10 +1009,40 @@ function maybePromptProfile(){
  },600);
 }
 import {legacyKey,claimKey,eligible,progressOnly,commitRecovery} from './legacy-recovery.js';
+import {clearMergeBackup,describeMergeBackup,readMergeBackup,writeMergeBackup} from './recovery-backup.js';
 function showLegacy(){
  const panel=$("#legacy-panel");
  panel.classList.add("hidden");
  try{if(!recoveryMode&&!switching&&!dataLoadCorrupt&&eligible(localStorage))panel.classList.remove("hidden");}catch{}
+}
+
+function mergeTarget(){
+ return {id:currentUser?.id||"guest",label:currentUser?.email||currentUser?.id||"本机游客"};
+}
+function showMergeBackup(){
+ const panel=$("#pre-merge-panel");
+ if(!panel)return;
+ const rec=readMergeBackup(localStorage,STORAGE_KEY);
+ panel.classList.toggle("hidden",!rec);
+ if(!rec)return;
+ const note=$("#pre-merge-note");
+ if(note)note.textContent=`已保存合并前备份：${describeMergeBackup(rec)}`;
+}
+function restorePreMerge(){
+ const rec=readMergeBackup(localStorage,STORAGE_KEY);
+ if(!rec)return toast("没有可恢复的合并前备份");
+ const target=currentUser?.id||"guest";
+ if(rec.targetId!==target)return toast("备份属于另一账号，请切回原账号后再恢复");
+ if(!confirm(`将本机记录恢复到合并前（${describeMergeBackup(rec)}）。\n仅恢复本机；若合并结果已同步到云端，云端可能仍保留合并后的数据，自动同步将暂停。是否继续？`))return;
+ try{
+   if(rec.before)localStorage.setItem(STORAGE_KEY,rec.before);
+   else localStorage.removeItem(STORAGE_KEY);
+   if(currentUser){try{localStorage.setItem(STORAGE_KEY+":cloud","paused");}catch{}}
+   clearMergeBackup(localStorage,STORAGE_KEY);
+   closeAccount();
+   toast("已恢复合并前本机记录，正在刷新");
+   setTimeout(()=>location.reload(),300);
+ }catch{toast("恢复失败，请先导出当前备份并检查存储空间");}
 }
 async function recoverLegacy(){
  const id=currentUser?.id,epoch=accountEpoch,key=STORAGE_KEY,rev=localRevision;
@@ -1035,6 +1065,8 @@ async function recoverLegacy(){
      if(progress.lastStudy&&progress.lastStudy>(local.lastStudy||"")){
        next.lastStudy=progress.lastStudy;next.streak=progress.streak;
      }
+     const targetInfo=mergeTarget();
+     writeMergeBackup(localStorage,key,{kind:"legacy",before:before||"",targetId:targetInfo.id,targetLabel:targetInfo.label});
      commitRecovery(localStorage,key,raw,before,next);
      localRevision++;data=next;WORDS=[...BUILTIN_WORDS,...data.customWords];
    });
@@ -1042,36 +1074,55 @@ async function recoverLegacy(){
    else await migrate();
  }catch{status.textContent="未完成恢复。请核对账号、旧记录格式和存储空间，刷新后再试。";return;}
  if(epoch!==accountEpoch||switching)return;
- showLegacy();scheduleCloudSync();closeAccount();renderAll();toast("旧记录已合并至本机，原件已保留");
+ showLegacy();showMergeBackup();scheduleCloudSync();closeAccount();renderAll();toast("旧记录已合并至本机，原件已保留；可撤销本机合并");
 }
-function importGuest(){
+async function importGuest(full=false){
   const id=currentUser?.id;
   if(!id||switching||dataLoadCorrupt||recoveryMode)return;
+  const epoch=accountEpoch,key=STORAGE_KEY,raw=localStorage.getItem(storageKey(null)),accountBefore=localStorage.getItem(key);
+  let guest;
   try{
-    const raw=localStorage.getItem(storageKey(null));
-    const guest=guestProgress(raw);
-    if(!guest)return toast("没有可导入的游客学习记录");
-    const target=currentUser.email||id;
-    if(!confirm("请确认这些游客记录属于你。将把本机游客的词汇、收藏、学习时长和小测合并到 "+target+
-       "。开启同步后会上传，游客原件保留。是否继续？"))return;
-    if(switching||currentUser?.id!==id||localStorage.getItem(storageKey(null))!==raw)
-      return toast("账号或游客记录已变化，请重新确认");
-    const combined=mergeCloudData(data,guest);
-    const next={...data,updatedAt:new Date().toISOString()};
-    for(const key of Object.keys(guest))next[key]=combined[key];
-    localStorage.setItem(STORAGE_KEY,JSON.stringify(next));
-    localRevision++;
-    data=next;
-    WORDS=[...BUILTIN_WORDS,...data.customWords];
-    scheduleCloudSync();renderAll();
-    toast("已合并游客学习记录，游客原件仍保留");
-  }catch{toast("导入失败，请检查记录格式和本机存储空间");}
+    guest=full?progressOnly(raw):guestProgress(raw);
+  }catch{return toast("游客记录格式异常，未导入");}
+  if(!guest)return toast(full?"没有可完整导入的游客记录":"没有可导入的游客学习记录");
+  const target=currentUser.email||id;
+  const scope=full
+    ? "完整导入将合并：词汇、收藏、学习记录、小测、模考与成绩、批注/纠错、四六级练习与错题、学习计划、AI 记录；不导入账号资料、偏好设置和未交卷草稿。"
+    : "将合并：词汇、收藏、学习时长、小测和四六级词汇进度；不包含模考、批注、AI 记录或完整练习。";
+  if(!confirm("请确认这些游客记录属于你。将把本机游客记录合并到 "+target+"。\n"+scope+
+     "\n合并前会保存本机备份，可在账号面板撤销；游客原件保留。是否继续？"))return;
+  try{
+    await withAccountLock(id,async()=>{
+      if(switching||currentUser?.id!==id||accountEpoch!==epoch||key!==STORAGE_KEY||localStorage.getItem(storageKey(null))!==raw||localStorage.getItem(key)!==accountBefore){
+        const err=new Error("stale");err.stale=true;throw err;
+      }
+      writeMergeBackup(localStorage,key,{kind:full?"guest-full":"guest",before:accountBefore||"",targetId:id,targetLabel:target});
+      const combined=mergeCloudData(data,guest);
+      const next={...data,updatedAt:new Date().toISOString()};
+      for(const field of Object.keys(guest))next[field]=combined[field];
+      localStorage.setItem(key,JSON.stringify(next));
+      localRevision++;
+      data=next;
+      WORDS=[...BUILTIN_WORDS,...data.customWords];
+    });
+    scheduleCloudSync();renderAll();showMergeBackup();
+    toast(full?"已合并完整游客记录，游客原件仍保留；可撤销本机合并":"已合并游客学习记录，游客原件仍保留；可撤销本机合并");
+  }catch(err){toast(err?.stale?"账号或游客记录已变化，请重新确认":"导入失败，请检查记录格式和本机存储空间");}
 }
+
 function refreshAccountUI(){
   showLegacy();
-  const importButton=$("#import-guest");
-  importButton.hidden=true;
-  try{if(currentUser&&!recoveryMode&&guestProgress(localStorage.getItem(storageKey(null))))importButton.hidden=false;}catch{}
+  showMergeBackup();
+  const importButton=$("#import-guest"),fullButton=$("#import-guest-full");
+  if(importButton)importButton.hidden=true;
+  if(fullButton)fullButton.hidden=true;
+  try{
+    const raw=localStorage.getItem(storageKey(null));
+    if(currentUser&&!recoveryMode){
+      if(importButton&&guestProgress(raw))importButton.hidden=false;
+      if(fullButton&&progressOnly(raw))fullButton.hidden=false;
+    }
+  }catch{}
   const configured=!!supabaseClient;
   $("#account-config-note").classList.toggle("hidden",configured);
   $("#account-auth-fields").classList.toggle("hidden",!configured||!!currentUser);
@@ -2206,7 +2257,9 @@ function init(){
   $("#resend-verify-signedin")?.addEventListener("click",()=>authAction(resendVerification));
   $("#reset-password-save")?.addEventListener("click",()=>authAction(saveResetPassword));
   $("#recover-legacy").addEventListener("click",recoverLegacy);
-  $("#import-guest").addEventListener("click",importGuest);
+  $("#import-guest").addEventListener("click",()=>importGuest(false));
+  $("#import-guest-full")?.addEventListener("click",()=>importGuest(true));
+  $("#restore-pre-merge")?.addEventListener("click",restorePreMerge);
   $("#delete-cloud-data")?.addEventListener("click",deleteCloudData);
   $("#edit-avatar")?.addEventListener("click",openAvatarPicker);
   $("#avatar-close")?.addEventListener("click",closeAvatarPicker);

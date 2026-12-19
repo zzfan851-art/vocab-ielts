@@ -14,7 +14,8 @@
     "e2e": "node e2e/run.mjs",
     "test:e2e": "npm run build && node e2e/run.mjs",
     "test:e2e:mobile": "npm run build && node e2e/mobile.mjs",
-    "test:ai-usage": "node e2e/ai-usage.mjs"
+    "test:ai-usage": "node e2e/ai-usage.mjs",
+    "test:recovery": "node e2e/recovery.mjs"
   },
   "devDependencies": {
     "vite": "^6.1.0"
