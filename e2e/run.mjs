@@ -290,6 +290,31 @@ async function main(){
    await waitFor(`/口语/.test(document.querySelector('#ex-title')?.textContent||'')`,12000,'口语篇目渲染');
    await waitFor(`!!document.querySelector('#ex-speaking button')`,10000,'口语录音按钮');
    await waitFor(`!!document.querySelector('.speaking-score')`,10000,'口语评分面板');
+   assert(await ev(`(async()=>{
+    const panel=document.querySelector('#ex-speaking .speaking-score');
+    const input=document.querySelector('#ex-answer'),button=panel.querySelector('.primary-button');
+    const grade=window.__aiGrade,record=window.__recordAiGrade;
+    let calls=0,saved=null;
+    const edit=text=>{input.value=text;input.dispatchEvent(new Event('input',{bubbles:true}));};
+    try{
+     window.__recordAiGrade=x=>saved=x;
+     window.__aiGrade=async payload=>{
+      calls++;
+      if(payload.kind!=='speaking'||payload.transcript!==input.value||!payload.part)throw Error('wrong payload');
+      if(calls===1)throw Error('offline');
+      return {band:9,criteria:{fluency:{score:6},lexical:{score:7},grammar:{score:6},pronunciation:{score:9}}};
+     };
+     edit('short');await button.onclick();
+     if(calls||panel.querySelector('details').open||document.querySelector('#ex-note').textContent!=='添加批注')return false;
+     edit('I usually walk to the library because the streets are quiet in the morning.');
+     await button.onclick();
+     if(!panel.textContent.includes('offline')||button.disabled||!input.value)return false;
+     await button.onclick();
+     if(saved?.band!==6.5||panel.querySelectorAll('tr').length!==4)return false;
+     saved=null;const pending=button.onclick();edit('a different answer');await pending;
+     return !saved&&!panel.querySelector('.ai-result');
+    }finally{window.__aiGrade=grade;window.__recordAiGrade=record;edit('');}
+   })()`),'口语 AI 无自动转写、短答校验、重试或过期应答保护失败');
    await waitFor(`[...(document.querySelector('#ex-media')?.querySelectorAll('button')||[])].some(b=>/随机换一题/.test(b.textContent))`,8000,'随机换一题按钮');
   });
   await step('真题归档：完成度 + 过往真题',async()=>{
@@ -341,10 +366,25 @@ async function main(){
    await sleep(900);
    await ev(clickBtn('开始考试'));
    await waitFor(`/开始录音/.test(document.querySelector('#ex-mock')?.innerText||'')`,40000,'口语卷加载');
+   await ev(`(()=>{
+    const original=[window.MediaRecorder,window.SpeechRecognition,navigator.mediaDevices.getUserMedia];
+    window.restoreRecording=()=>{[window.MediaRecorder,window.SpeechRecognition,navigator.mediaDevices.getUserMedia]=original;};
+    navigator.mediaDevices.getUserMedia=async()=>({getTracks:()=>[]});
+    window.MediaRecorder=class{start(){this.state='recording'}stop(){this.state='inactive';setTimeout(()=>this.onstop(),10)}};
+    window.SpeechRecognition=class{start(){} stop(){setTimeout(()=>{
+     this.onresult({resultIndex:0,results:[{isFinal:true,0:{transcript:'This is the last sentence in my recorded English answer.'}}]});
+     this.onend();
+    },100)}};
+    document.querySelector('.mock-speaking-record button').click();
+   })()`);
+   await waitFor(`/停止录音/.test(document.querySelector('.mock-speaking-record').innerText)`,3000,'模拟录音启动');
    await ev(clickBtn('^交卷$'));
    await sleep(300);
    await ev(clickBtn('确认交卷'));
    await waitFor(`/口语已交卷/.test(document.querySelector('#ex-mock')?.innerText||'')`,20000,'口语报告');
+   await ev('window.restoreRecording()');
+   assert(await ev(`document.querySelector('#ex-mock .speaking-score textarea').value.includes('last sentence')`),'交卷后丢失最后一句转写');
+   await ev(`document.querySelector('#ex-mock .speaking-score details summary').click()`);
    const selects=`[...document.querySelectorAll('#ex-mock select')].filter(s=>s!==document.querySelector('#ex-mock select'))`;
    await ev(`(${selects}).forEach(s=>{s.value='6';s.dispatchEvent(new Event('change',{bubbles:true}));})`);
    await ev(`[...document.querySelectorAll('#ex-mock button')].find(b=>/(保存|更新)自评/.test(b.textContent))?.click()`);

@@ -1235,3 +1235,18 @@ body.dark .cet6-hero{background:radial-gradient(120% 150% at 100% 0%,rgba(117,10
   .cet6-hero h1{font-size:28px}
   .cet6-plan-card{min-height:0}
 }
+
+/* Speaking practice and mock reports */
+#ex-hint{font-size:13px;line-height:1.7;color:var(--muted);margin:12px 0}
+#ex-speaking audio,#ex-mock audio{max-width:100%}
+#ex-speaking .speaking-score,#ex-mock .speaking-score{background:var(--surface);color:var(--text);gap:12px;line-height:1.65;overflow-wrap:anywhere;min-width:0}
+.speaking-score textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;color:inherit;background:var(--surface);padding:12px;border:1px solid var(--line);border-radius:12px}
+.speaking-score summary{cursor:pointer;padding:10px 0}
+.speaking-score details label{margin:8px 0}
+.speaking-score p:empty{display:none}
+.speaking-score .analysis-table{width:100%;table-layout:fixed;white-space:normal}
+.speaking-score .analysis-table :is(th,td){white-space:normal;overflow-wrap:anywhere}
+.speaking-score .analysis-table :is(th,td):nth-child(-n+2){width:22%}
+@media(max-width:600px){
+ #ex-actions .secondary-button,#ex-actions .primary-button{flex:1 1 110px;min-height:44px;white-space:normal}
+}

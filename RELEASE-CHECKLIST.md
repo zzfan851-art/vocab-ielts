@@ -1,4 +1,4 @@
-# Beta acceptance checklist — 1.2.3
+# Beta acceptance checklist — 1.2.4
 
 ## Completed in source
 - [x] Learning engine extracted and unit-tested

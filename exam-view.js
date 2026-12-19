@@ -1,3 +1,4 @@
+import {speakingCoach} from './speaking-coach.js';
 import { createListenAudio, listenRate, listenRateSelect } from './listening-audio.js';
 import {setupMock,renderMock,stopMock} from './mock-view.js';
 import {skills,examples,sources,validatePack,countWords,getRow,storeRows,listRealExams,realExamLabel} from './exam-library.js';
@@ -13,7 +14,7 @@ function status(message){el('status').textContent=message;}
 function button(label,run){const node=document.createElement('button');node.type='button';node.className='secondary-button';node.textContent=label;node.onclick=run;return node;}
 function objectUrl(blob){const url=URL.createObjectURL(blob);urls.push(url);return url;}
 function selected(){return {book:Number(el('book').value),test:Number(el('test').value),skill:el('skill').value};}
-export function leaveExam(){version++;stopMock();el('notepad').hidden=true;if(recorder?.state==='recording')recorder.stop();el('media').querySelector('audio')?.pause();el('speaking').querySelector('audio')?.pause();window.speechSynthesis?.cancel();urls.forEach(URL.revokeObjectURL);urls=[];quote='';}
+export function leaveExam(){version++;el('answer')?.onSpeakingEdit?.abort();stopMock();el('notepad').hidden=true;if(recorder?.state==='recording')recorder.stop();el('media').querySelector('audio')?.pause();el('speaking').querySelector('audio')?.pause();window.speechSynthesis?.cancel();urls.forEach(URL.revokeObjectURL);urls=[];quote='';}
 function showNotes(){const list=el('notes');list.replaceChildren();for(const n of progress().notes){const p=document.createElement('p');p.textContent=(n.quote?'「'+n.quote+'」 ':'')+n.text+' ';p.append(button('删除',()=>{save({notes:progress().notes.filter(x=>x.id!==n.id)});showNotes();}));list.append(p);}}
 async function translate(){
  const target=el('translation'), ticket=version, selection=quote;
@@ -44,17 +45,18 @@ async function translate(){
 async function speaking(ticket){
  const container=el('speaking');container.replaceChildren();const id=scope();
  const play=document.createElement('audio');play.controls=true;
- let transcript='',recStart=0,recognition=null;
+
  const SpeechRec=window.SpeechRecognition||window.webkitSpeechRecognition;
  function renderScorePanel(){
   container.querySelectorAll('.speaking-score').forEach(x=>x.remove());
   const p=progress();
   const panel=document.createElement('div');panel.className='speaking-score';
-  panel.append(node('h4','口语评分（自评 + 录音指标）'));
-  const dur=Number(p.speakingDuration||0),words=(p.speechTranscript||'').trim().split(/\s+/).filter(Boolean).length;
-  if(dur)line(panel,`本次录音：约 ${dur} 秒${words?` · 识别到 ${words} 词 · 语速约 ${Math.round(words/(dur/60))} 词/分钟`:''}`);
-  if(dur&&!words&&SpeechRec)line(panel,'本次没有识别到文字（浏览器语音识别可能不可用或网络受限），可以直接回放录音并按标准自评。');
-  if(!SpeechRec)line(panel,'当前浏览器不支持语音转写：可回放录音，按 IELTS 口语标准自评。');
+  const input=el('answer');
+  const transcript=String(p.speechTranscript||'').trim();
+  if(!input.value&&transcript){input.value=transcript;el('count').textContent=countWords(transcript)+' 词';}
+  if(p.speakingDuration)line(panel,'录音时长约 '+p.speakingDuration+' 秒');
+  const manual=speakingCoach(panel,{input,transcript,duration:p.speakingDuration,part:item.text,source:'练习',
+   active:()=>ticket===version&&scope()===id});
   const criteria=['流利度与连贯','词汇多样性','语法准确性','发音与清晰度'];
   const selects=criteria.map((c,i)=>{
    const label=node('label',c);
@@ -62,9 +64,9 @@ async function speaking(ticket){
    select.add(new Option('请选择',''));
    for(let n=0;n<=9;n++)select.add(new Option(n,n));
    if(Array.isArray(p.speakingMarks)&&p.speakingMarks[i]!==undefined&&p.speakingMarks[i]!=='')select.value=String(p.speakingMarks[i]);
-   label.append(select);panel.append(label);return select;
+   label.append(select);manual.append(label);return select;
   });
-  panel.append(button(p.speakingBand!=null?'更新评分':'保存评分',()=>{
+  manual.append(button(p.speakingBand!=null?'更新评分':'保存评分',()=>{
    if(selects.some(s=>s.value==='')){status('请为四项评分都选择分数（0–9）');return;}
    const vals=selects.map(s=>Number(s.value));
    const band=Math.round((vals.reduce((a,b)=>a+b,0)/4)*2)/2;
@@ -72,36 +74,22 @@ async function speaking(ticket){
    status(`口语评分已保存：Band ${band.toFixed(1)}（自评）`);
    renderScorePanel();
   }));
-  if(p.speakingBand!=null)line(panel,`本次口语估分：Band ${Number(p.speakingBand).toFixed(1)}（自评，仅供参考）`);
-  if(p.speechTranscript){
-   const aiWrap=document.createElement('div');aiWrap.className='ai-speaking-result';
-   panel.append(aiWrap);
-   panel.append(button('AI 批改口语（登录可用）',async()=>{
-    if(!window.__aiGrade){status('AI 批改暂不可用');return;}
-    status('AI 正在评估口语…');
-    try{
-     const data=await window.__aiGrade({kind:'speaking',part:String(item?.text||'').slice(0,2000),transcript:p.speechTranscript,durationSec:p.speakingDuration||0});
-     renderAiResult(aiWrap,data);
-     window.__recordAiGrade?.({at:Date.now(),kind:'speaking',band:Number(data.band||0),source:'练习',summary:(data.summary||'').slice(0,80)});
-     status(`AI 口语评估完成：Band ${Number(data.band||0).toFixed(1)}`);
-    }catch(error){status('AI 批改失败：'+(error.message||'请稍后再试'));}
-   }));
-  }else{
-   line(panel,'提示：AI 口语批改需要浏览器语音转写；当前没有转写文本，可先自评。');
-  }
+  if(p.speakingBand!=null)line(manual,`本次口语估分：Band ${Number(p.speakingBand).toFixed(1)}（自评，仅供参考）`);
   container.append(panel);
  }
- const old=await getRow('recordings',id);
+ const old=await getRow('recordings',id).catch(()=>null);
  if(ticket!==version)return;
  if(old){play.src=objectUrl(old.blob);container.append(play);}
  const control=button('开始录音',async()=>{
-  if(recorder?.state==='recording'){recorder.stop();return;}
+  if(recorder?.state==='recording'){control.disabled=true;recorder.stop();return;}
   control.disabled=true;let stream;
   try{
    stream=await navigator.mediaDevices.getUserMedia({audio:true});
    if(ticket!==version){stream.getTracks().forEach(t=>t.stop());return;}
    const current=new MediaRecorder(stream),chunks=[];recorder=current;
-   recStart=Date.now();transcript='';
+   const recStart=Date.now();let transcript='',recognition=null;
+   const previous=progress().speechTranscript;
+   const answerBefore=el('answer').value;
    if(SpeechRec){
     try{
      recognition=new SpeechRec();recognition.lang='en-GB';recognition.continuous=true;recognition.interimResults=false;
@@ -113,19 +101,28 @@ async function speaking(ticket){
    current.ondataavailable=e=>chunks.push(e.data);
    current.onstop=async()=>{
     stream.getTracks().forEach(t=>t.stop());
-    if(recognition){try{recognition.stop();}catch{}recognition=null;}
+    const stopped=Date.now();
+    if(recognition){
+     const done=new Promise(resolve=>{recognition.onend=resolve;setTimeout(resolve,1200);});
+     try{recognition.stop();await done;}catch{}
+    }
     if(recorder===current)recorder=null;
     const blob=new Blob(chunks,{type:current.mimeType});
-    const seconds=Math.max(1,Math.round((Date.now()-recStart)/1000));
+    const seconds=Math.max(1,Math.round((stopped-recStart)/1000));
     try{
      await storeRows('recordings',[{id,blob}]);
      if(ticket===version){
+      const field=el('answer');
+      if(transcript.trim()&&field.value===answerBefore&&(!field.value.trim()||field.value===previous)){
+       field.value=transcript.trim();field.dispatchEvent(new Event('input',{bubbles:true}));
+      }
       save({speakingDuration:seconds,speechTranscript:transcript.trim()});
       play.src=objectUrl(blob);container.append(play);control.textContent='重新录音';
-      status(`录音已保存（约 ${seconds} 秒），可下方自评打分`);
+      status(`录音已保存（约 ${seconds} 秒），请核对英文回答后提交 AI 评分`);
       renderScorePanel();
      }
     }catch{if(ticket===version)status('录音保存失败，请检查存储空间');}
+    finally{control.disabled=false;}
    };
    current.start();control.textContent='停止并保存录音';
   }catch{stream?.getTracks().forEach(t=>t.stop());status('无法录音，请检查麦克风权限或使用文字作答。');}
@@ -290,7 +287,7 @@ async function importBundle(){
 }
 export async function renderExam(){
  leaveExam();const ticket=version,source=el('source').value,{book,test,skill}=selected();
- el('content').hidden=true;el('translation').replaceChildren();el('media').replaceChildren();el('speaking').replaceChildren();el('questions').hidden=true;el('questions').textContent='';el('image').hidden=true;el('image').removeAttribute('src');el('tts').replaceChildren();el('tts').hidden=true;el('transcript').hidden=true;el('transcript').open=false;if(el('note'))el('note').hidden=true;status('');
+ el('content').hidden=true;el('translation').replaceChildren();el('media').replaceChildren();el('speaking').replaceChildren();el('questions').hidden=true;el('questions').textContent='';el('image').hidden=true;el('image').removeAttribute('src');el('tts').replaceChildren();el('tts').hidden=true;el('transcript').hidden=true;el('transcript').open=false;if(el('hint'))el('hint').hidden=true;status('');
  try{
   let row,label='',isReal=false;
   if(source==='real_exam'){
@@ -308,14 +305,15 @@ export async function renderExam(){
   if(ticket!==version)return;
   item=row;el('content').hidden=false;el('title').textContent=label;el('text').textContent=row.text;
   if(row.image){el('image').src=row.image;el('image').hidden=false;}
-  if(el('note')){
-   if(row.imageNote){el('note').hidden=false;el('note').textContent=`提示：${row.imageNote}。`;}
-   else if(row.skill==='writing'&&!row.image){el('note').hidden=false;el('note').textContent='提示：本题原站未提供 Task 1 图表，Task 1 仅可按题目描述练习；Task 2 可正常作答。';}
-   else if(row.skill==='speaking'){el('note').hidden=false;el('note').textContent='口语练习：按 Part 1 → Part 2（准备 1 分钟，作答 2 分钟）→ Part 3 顺序作答，可点下方「开始录音」保存本机录音。';}
+  if(el('hint')){
+   if(row.imageNote){el('hint').hidden=false;el('hint').textContent=`提示：${row.imageNote}。`;}
+   else if(row.skill==='writing'&&!row.image){el('hint').hidden=false;el('hint').textContent='提示：本题原站未提供 Task 1 图表，Task 1 仅可按题目描述练习；Task 2 可正常作答。';}
+   else if(row.skill==='speaking'){el('hint').hidden=false;el('hint').textContent='口语练习：按 Part 1 → Part 2（准备 1 分钟，作答 2 分钟）→ Part 3 顺序作答，可点下方「开始录音」保存本机录音。';}
   }
   if(row.skill==='listening')renderListening(row);
   if(row.questions){el('questions').hidden=false;el('questions').textContent=row.questions;}
-  if(isReal&&row.skill==='speaking')await speaking(ticket);
+  el('prompt').textContent=row.skill==='speaking'?'英文回答 · 可校对录音转写':'我的作答';
+  el('answer').placeholder=row.skill==='speaking'?'录音后核对转写；没有转写时，可用键盘麦克风听写或粘贴英文回答。':'';
   if(el('grading')){el('grading').hidden=true;el('grading').replaceChildren();}
   if(row.skill==='writing'){
    const box=el('grading');box.hidden=false;
@@ -366,7 +364,7 @@ export async function renderExam(){
   }));
   if(row.audio){const a=document.createElement('audio');a.controls=true;a.src=objectUrl(row.audio);el('media').append(a);}else if(row.script){el('media').append(button('朗读练习材料',()=>{if(!window.__vocabSpeakLong){status('此浏览器不支持朗读');return;}status('正在朗读练习材料…');window.__vocabSpeakLong(row.script,1,null,()=>status('朗读结束'),(e)=>{status(`朗读失败（${(e&&e.error)||'浏览器限制'}），可展开原文阅读`);window.__diag?.('speech',(e&&e.error)||'exam-failed');});}));}
   if(row.pdf){const a=document.createElement('a');a.href=objectUrl(row.pdf);a.target='_blank';a.rel='noopener';a.textContent='打开原卷 PDF';el('media').append(a);}
-  el('answer').value=progress().answer;el('count').textContent=countWords(el('answer').value)+' 词';el('key').hidden=!row.key;el('key').open=false;el('key').querySelector('p').textContent=row.key||'';showNotes();renderExamProgress();if(!isReal&&skill==='speaking')await speaking(ticket);
+  el('answer').value=progress().answer;el('count').textContent=countWords(el('answer').value)+' 词';el('key').hidden=!row.key;el('key').open=false;el('key').querySelector('p').textContent=row.key||'';showNotes();renderExamProgress();if(row.skill==='speaking')await speaking(ticket);
  }catch{if(ticket===version)status('本机题库读取失败，请检查浏览器存储权限。');}
 }
 async function importFiles(){const input=el('files'),files=[...input.files];if(!files.length)return;input.disabled=true;try{const json=files.filter(f=>/\.json$/i.test(f.name));let rows;
