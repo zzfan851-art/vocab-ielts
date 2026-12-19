@@ -79,19 +79,34 @@ export function setupPushSettings({ getClient, getUser, getConfig, getTime }) {
     if (error) throw new Error('推送设置同步失败，请稍后重试');
   }
 
-  async function disable(context, localOnly = false) {
+  async function disable(context, allowOffline = false) {
     const { client, check } = context;
     check();
-    const subscription = await (await activeRegistration()).pushManager.getSubscription();
+    const { pushManager } = await activeRegistration();
+    check();
+    const subscription = await pushManager.getSubscription();
     check();
     if (subscription) {
-      if (!localOnly) {
+      try {
         const { error } = await client.rpc('vocab_delete_push_reminder', { push_endpoint: subscription.endpoint });
-        check();
         if (error) throw new Error('未能关闭云端推送，请稍后重试');
+      } catch (error) {
+        check();
+        if (!allowOffline) throw error;
       }
-      await subscription.unsubscribe();
       check();
+      // The browser may rotate endpoints without changing the stored owner.
+      const current = await pushManager.getSubscription();
+      check();
+      if (current && current.endpoint !== subscription.endpoint)
+        throw new Error('推送订阅已切换，请核对后重试');
+      const removed = current ? await current.unsubscribe() : true;
+      check();
+      if (removed === false) {
+        const remaining = await pushManager.getSubscription();
+        check();
+        if (remaining) throw new Error('本机退订未完成，请重试或在系统设置中关闭通知');
+      }
     }
     localStorage.removeItem(SUBSCRIPTION_KEY);
     invalidate();
@@ -202,8 +217,7 @@ export function setupPushSettings({ getClient, getUser, getConfig, getTime }) {
           invalidate();
           if (owner() !== id) return;
           const context = capture();
-          try { await disable(context); }
-          catch { await disable(context, true); }
+          await disable(context, true);
         });
       } finally {
         signingOut = false;

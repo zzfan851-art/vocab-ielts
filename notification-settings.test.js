@@ -9,9 +9,9 @@ function fixture(initialOwner='a'){
   const subscription={
     endpoint:'https://example.test/push',
     toJSON:()=>({endpoint:'https://example.test/push'}),
-    async unsubscribe(){state.unsubscribed++;return true;}
+    async unsubscribe(){state.unsubscribed++;return state.unsubscribeResult ?? true;}
   };
-  const manager={async getSubscription(){await state.lookup?.();return subscription;}};
+  const manager={async getSubscription(){await state.lookup?.();return state.gone ? null : state.replacement ?? subscription;}};
   const client={async rpc(name,args){
     state.calls.push([state.user,name,args.reminder_time]);
     await state.onRpc?.(name);
@@ -121,5 +121,44 @@ test('without Web Locks an owner change away and back invalidates stale requests
   state.lookup=()=>{state.invalidateFromPeer();};
   await assert.rejects(settings.updateTime(),/切换/);
   assert.deepEqual(state.calls,[]);
+  assert.equal(state.owner,'a');
+});
+
+test('offline logout preserves owner when browser still has the subscription',async()=>{
+  const {state,settings}=fixture();
+  state.onRpc=()=>{throw Error('offline');};
+  state.unsubscribeResult=false;
+  await assert.rejects(settings.stopForSignOut(),/退订/);
+  assert.equal(state.owner,'a');
+});
+test('already removed subscription is cleared even if unsubscribe returned false',async()=>{
+  const {state,settings}=fixture();
+  state.unsubscribeResult=false;
+  state.lookup=()=>{if(state.unsubscribed)state.gone=true;};
+  await settings.stopForSignOut();
+  assert.equal(state.owner,null);
+  assert.equal(state.unsubscribed,1);
+});
+
+test('signout never retries a failed browser unsubscribe on a replacement endpoint',async()=>{
+  const {state,settings}=fixture();
+  state.unsubscribeResult=false;
+  let touched=false;
+  state.lookup=()=>{
+    if(state.unsubscribed)state.replacement={endpoint:'https://example.test/new',async unsubscribe(){touched=true;return true;}};
+  };
+  await assert.rejects(settings.stopForSignOut(),/退订|切换/);
+  assert.equal(touched,false);
+  assert.equal(state.owner,'a');
+});
+test('offline logout checks for endpoint replacement before local cleanup',async()=>{
+  const {state,settings}=fixture();
+  let touched=false;
+  state.onRpc=()=>{
+    state.replacement={endpoint:'https://example.test/new',async unsubscribe(){touched=true;return true;}};
+    throw Error('offline');
+  };
+  await assert.rejects(settings.stopForSignOut(),/切换/);
+  assert.equal(touched,false);
   assert.equal(state.owner,'a');
 });

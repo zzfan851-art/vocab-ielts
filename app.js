@@ -134,6 +134,13 @@ function touchWord(w){
   data.history=[w.id,...(data.history||[]).filter(x=>x!==w.id)].slice(0,10);
 }
 let missedOnCard=false;
+function markCardMiss(word){
+  if(missedOnCard)return;
+  missedOnCard=true;
+  data.words[word.id]=scheduleMiss(wordState(word));
+  saveData();
+  checkpoint(true);
+}
 function markModePass(w,mode){
   const old=wordState(w), modes={...wordModes(w),[mode]:true};
   const complete=STUDY_SEQUENCE.every(key=>modes[key]);
@@ -587,8 +594,13 @@ function continuePractice(){
  showStudyCard();trackFocus();
 }
 function closeStudy(){if(studyClock){clearStudyDraft();toast("已结束本次练习，单词进度已保存");studyClock=null;} studyGeneration++;$("#study-modal").classList.remove("open");$("#study-modal").setAttribute("aria-hidden","true");renderAll();}
+function canAnswerCard(){
+  if(!studyClock||studyPaused||sessionIndex>=sessionWords.length)return false;
+  if(studyDay!==todayKey()){closeStudy();return false;}
+  return true;
+}
 function passCurrentMode(){
-  if(answerCommitted||sessionIndex>=sessionWords.length)return;
+  if(answerCommitted||!canAnswerCard())return;
   answerCommitted=true;
   const generation=studyGeneration;
   const w=sessionWords[sessionIndex];
@@ -2034,24 +2046,21 @@ function init(){
   $("#study-modal").addEventListener("click",e=>{if(e.target.id==="study-modal")closeStudy();});
   $("#reveal-answer").addEventListener("click",reveal);$("#know-word").addEventListener("click",()=>passCurrentMode());
  $("#dont-know").addEventListener("click",()=>{
-  if(answerPending||answerCommitted||!studyClock)return;
+  if(answerPending||answerCommitted||!canAnswerCard())return;
   const word=sessionWords[sessionIndex];
   if(!word)return;
-  if(!missedOnCard){
-    missedOnCard=true;checkpoint(true);
-    data.words[word.id]=scheduleMiss(wordState(word));
-    saveData();
-  }
+  markCardMiss(word);
   reveal();$("#answer-feedback").textContent="先看一遍释义，再点「认识这个词」进入下一关。";$("#answer-feedback").className="answer-feedback";});
   $("#switch-mode").addEventListener("click",()=>{toast("每个单词需要依次通过三个模式：看词记忆 → 听发音拼词 → 看意思拼单词");});
   $("#check-answer").addEventListener("click",()=>{
-    if(answerPending||answerCommitted)return;
+    if(answerPending||answerCommitted||!canAnswerCard()||currentWordMode===0)return;
     const generation=studyGeneration; const w=sessionWords[sessionIndex],answer=$("#type-answer").value;
     if(isAnswerCorrect(w.word,answer)){
       $("#answer-feedback").textContent="回答正确，进入下一步…";$("#answer-feedback").className="answer-feedback good";
       answerPending=true;
       setTimeout(()=>{if(generation===studyGeneration && $("#study-modal").classList.contains("open"))passCurrentMode();},500);
     }else{
+      markCardMiss(w);
       answerAttempts++;
       if(answerAttempts>=3){
         answerAttempts=0;

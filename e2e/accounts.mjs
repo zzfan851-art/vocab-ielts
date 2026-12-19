@@ -97,9 +97,62 @@ try{
   assert.equal(resumed.ms,90000);
   assert.deepEqual(resumed.ids,snapshot.draft.ids);
   assert.equal(resumed.index,snapshot.draft.index);
+  const readCard=()=>page.evaluate(id=>JSON.parse(localStorage.getItem("vocab-ielts-data-v2:guest")).words[id],resumed.ids[resumed.index]);
+  const answer=wrong=>page.evaluate(wrong=>{
+    document.querySelector("#type-answer").value=wrong?"definitely-wrong-123":document.querySelector("#card-sound").dataset.speak;
+    document.querySelector("#check-answer").click();
+  },wrong);
+  for(let i=0;i<3;i++)await answer(true);
+  const miss=await readCard();
+  assert.equal(miss.seen,1);
+  assert.equal(Date.parse(miss.dueAt)-Date.parse(miss.lastSeen),600000);
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector("#start-learning")?.dataset.action==="resume");
+  await page.evaluate(()=>document.querySelector("#start-learning").click());
+  await page.waitForFunction(()=>document.querySelector("#study-modal.open #study-mode-label")?.textContent.includes("2/3"));
+  await answer(true);
+  await answer(false);
+  await page.waitForFunction(()=>document.querySelector("#study-mode-label").textContent.includes("3/3"));
+  await answer(true);
+  await answer(false);
+  await page.waitForFunction(id=>JSON.parse(localStorage.getItem("vocab-ielts-data-v2:guest")).words[id].modes.typing,resumed.ids[resumed.index]);
+  const done=await readCard();
+  assert.equal(done.seen,1);
+  assert.equal(done.dueAt,miss.dueAt);
+  assert.notEqual(done.status,"mastered");
+  await page.waitForFunction(()=>document.querySelector("#study-mode-label").textContent.includes("1/3"));
+  await page.evaluate(()=>document.querySelector("#know-word").click());
+  await page.waitForFunction(()=>document.querySelector("#study-mode-label").textContent.includes("2/3"));
+  await answer(false);
+  await page.waitForFunction(()=>document.querySelector("#study-mode-label").textContent.includes("3/3"));
+  const next=()=>page.evaluate(id=>JSON.parse(localStorage.getItem("vocab-ielts-data-v2:guest")).words[id],resumed.ids[resumed.index+1]);
+  assert.equal((await next()).seen,0);
+  await answer(true);
+  const typingMiss=await next();
+  assert.equal(typingMiss.seen,1);
+  assert.equal(Date.parse(typingMiss.dueAt)-Date.parse(typingMiss.lastSeen),600000);
+  console.log("Spelling misses survive reload and correction without duplicate penalties");
   await page.evaluate(()=>document.querySelector("#close-study").click());
   assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),draftKey),null);
   console.log("Idle cap, reload, manual resume at stage two and explicit close passed");
+  // Simulate a previous-day card answered before the next timer tick.
+  for(const action of ["#dont-know","#know-word"]){
+  const rollover=await page.evaluate(action=>{
+    const key="vocab-ielts-data-v2:guest",RealDate=Date;
+    const click=id=>document.querySelector(id).click();
+    click("#start-learning");
+    const before=localStorage.getItem(key);
+    try{
+      window.Date=class extends RealDate{
+        constructor(...args){super(...args);if(!args.length)this.setDate(this.getDate()+1);}
+      };
+      click(action);
+      return {closed:!document.querySelector("#study-modal.open"),unchanged:before===localStorage.getItem(key)};
+    }finally{window.Date=RealDate;}
+  },action);
+  assert.deepEqual(rollover,{closed:true,unchanged:true});
+  }
+  console.log("Previous-day cards closed without writes for both recognition actions");
   // Seed only the isolated guest profile with a completed session.
   const day=await page.evaluate(()=>{
     const key="vocab-ielts-data-v2:guest",data=JSON.parse(localStorage[key]);

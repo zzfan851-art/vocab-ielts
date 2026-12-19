@@ -268,13 +268,19 @@ async function main() {
     }
     for (const device of DEVICES) {
       const tab = await createTab(`http://127.0.0.1:${PORT}/`);
-      await runDevice(device, tab);
+      try { await runDevice(device, tab); }
+      finally {
+        const response = await fetch(cdpBase + '/json/close/' + encodeURIComponent(tab.id), {signal: AbortSignal.timeout(3000)});
+        await response.text();
+        if (!response.ok) throw new Error('无法关闭移动端测试标签页');
+      }
     }
     const passed = results.filter(r => r.ok).length;
     console.log(`\n${passed}/${results.length} 移动端检查通过`);
     if (passed !== results.length) process.exitCode = 1;
   } finally {
     server.close();
+    server.closeAllConnections();
     if (launched) { try { launched.kill(); } catch {} }
     if (profile) { try { await import('node:fs/promises').then(fs => fs.rm(profile, { recursive: true, force: true })); } catch {} }
   }
