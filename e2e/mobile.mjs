@@ -196,6 +196,20 @@ async function runDevice(device, tab) {
   await step(`${device.name}：四级背词/听力朗读与错误恢复`, async () => {
     await ev(`document.querySelector('.mobile-nav [data-view=cet4]').click()`);
     await waitFor(`document.querySelector('#view-cet4')?.classList.contains('active')`, 8000, '四级首页');
+    const resize=width=>send('Emulation.setDeviceMetricsOverride',{width,height:device.height,deviceScaleFactor:device.scale,mobile:device.mobile});
+    try {
+      for(const width of [320,360,375,393,430,768]){
+        await resize(width);
+        const fits=await ev(`(()=>{
+          const buttons=[...document.querySelectorAll('.cet4-hero .hero-actions button')];
+          return buttons.length===4 && buttons.every(b=>{
+            const r=b.getBoundingClientRect();
+            return r.height>=44 && r.left>=0 && r.right<=innerWidth && b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1;
+          });
+        })()`);
+        assert(fits, '四级首页按钮溢出或触控区域不足 '+width+'px');
+      }
+    } finally { await resize(device.width); }
     await ev(`document.querySelector('#cet4-start').click()`);
     await waitFor(`document.querySelector('#cet4-study-modal')?.classList.contains('open')`, 10000, '四级背词弹窗');
     await sleep(700);
