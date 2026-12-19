@@ -1,4 +1,5 @@
 // 四级词汇资料库：读取 public/cet4/ 下的开源词表并渲染只读浏览页
+import { isAutoSchedulable } from './study-plan.js';
 const PAGE_SIZE = 24;
 let manifestPromise = null;
 let libraryPromise = null;
@@ -63,6 +64,7 @@ function filtered(words) {
     if (state.filter === 'high' && !(item.frq > 0 && item.frq <= 800)) return false;
     if (state.filter === 'phonetic' && !item.phonetic) return false;
     if (state.filter === 'five' && item.stars < 5) return false;
+    if (state.filter === 'basic' && isAutoSchedulable(item)) return false;
     if (!q) return true;
     return item.word.toLowerCase().includes(q) || item.translation.toLowerCase().includes(q);
   });
@@ -118,11 +120,21 @@ function renderWord(item) {
     row.append(node('span', undefined, k), node('strong', undefined, v));
     detail.append(row);
   });
+  if (window.__vocabAddWord) {
+    const add = node('button', 'secondary-button', isAutoSchedulable(item) ? '加入今日学习' : '手动加入今日学习');
+    add.type = 'button';
+    add.addEventListener('click', event => {
+      event.preventDefault(); event.stopPropagation();
+      window.__vocabAddWord(item.word, 'cet4');
+      add.textContent = '已加入今日学习';
+    });
+    detail.append(add);
+  }
   details.append(detail);
   return details;
 }
 
-function renderMeta(manifest) {
+function renderMeta(manifest, words) {
   const box = document.getElementById('cet4-lib-meta');
   if (!box) return;
   box.replaceChildren();
@@ -139,7 +151,9 @@ function renderMeta(manifest) {
   });
   const note = node('p', undefined, manifest.exclusions || '');
   const attribution = node('p', 'cet4-lib-attribution', manifest.attribution || '');
-  box.append(title, list, attribution, note);
+  const auto = words.filter(isAutoSchedulable).length;
+  const autoNote = node('p', undefined, `自动排程 ${auto} 词；${words.length - auto} 个基础词不会自动进入每日队列，可在词条详情中手动加入。`);
+  box.append(title, list, attribution, autoNote, note);
 }
 
 function renderFilters(manifest, words) {
@@ -149,9 +163,10 @@ function renderFilters(manifest, words) {
     all: words.length,
     high: words.filter(w => w.frq > 0 && w.frq <= 800).length,
     phonetic: words.filter(w => w.phonetic).length,
-    five: words.filter(w => w.stars >= 5).length
+    five: words.filter(w => w.stars >= 5).length,
+    basic: words.filter(w => !isAutoSchedulable(w)).length
   };
-  const defs = [['all', '全部'], ['high', '高频 800'], ['phonetic', '带音标'], ['five', '柯林斯 5 星']];
+  const defs = [['all', '全部'], ['high', '高频 800'], ['phonetic', '带音标'], ['five', '柯林斯 5 星'], ['basic', '基础词']];
   box.replaceChildren();
   defs.forEach(([key, label]) => {
     const btn = node('button', 'filter-chip' + (state.filter === key ? ' active' : ''), `${label} ${counts[key]}`);
@@ -161,12 +176,12 @@ function renderFilters(manifest, words) {
   });
 }
 
-function renderStats(manifest) {
+function renderStats(manifest, words) {
   const box = document.getElementById('cet4-lib-stats');
   if (!box) return;
   const c = manifest.counts || {};
   box.replaceChildren(
-    statCard('收录词汇', Number(c.total || 0).toLocaleString('zh-CN'), '去重合并后的四级词'),
+    statCard('收录词汇', Number(c.total || 0).toLocaleString('zh-CN'), `可自动排程 ${words.filter(isAutoSchedulable).length.toLocaleString('zh-CN')} 词`),
     statCard('含音标', Number(c.withPhonetic || 0).toLocaleString('zh-CN'), '来自 Collins 词典数据'),
     statCard('高频词', Number(c.highFrequency || 0).toLocaleString('zh-CN'), '语料词频前 800'),
     statCard('柯林斯星级', Number(c.withStars || 0).toLocaleString('zh-CN'), '1–5 星词汇')
@@ -189,9 +204,9 @@ export async function renderCet4Vocab() {
   list.replaceChildren(node('p', 'partner-loading', '正在加载四级词汇资料库…'));
   try {
     const { manifest, words } = await loadCet4Library();
-    renderStats(manifest);
+    renderStats(manifest, words);
     renderFilters(manifest, words);
-    renderMeta(manifest);
+    renderMeta(manifest, words);
     updateCet4HomeMeta();
     const rows = filtered(words);
     const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));

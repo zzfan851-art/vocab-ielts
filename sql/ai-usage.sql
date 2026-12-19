@@ -8,3 +8,67 @@ create table if not exists public.ai_usage (
 );
 alter table public.ai_usage enable row level security;
 create index if not exists ai_usage_user_time_idx on public.ai_usage (user_id, created_at desc);
+
+-- 原子预占：按用户串行化 24h 配额，成功后插入待结算记录；返回 {reserved,id,used,remaining}。
+create or replace function public.reserve_ai_usage(p_user_id uuid, p_kind text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_used integer;
+  v_id bigint;
+begin
+  perform pg_advisory_xact_lock(hashtext(p_user_id::text)::bigint);
+  select count(*) into v_used
+    from public.ai_usage
+   where user_id = p_user_id
+     and created_at >= now() - interval '24 hours';
+  if v_used >= 20 then
+    return jsonb_build_object('reserved', false, 'used', v_used, 'remaining', 0);
+  end if;
+  insert into public.ai_usage (user_id, kind)
+  values (p_user_id, p_kind)
+  returning id into v_id;
+  return jsonb_build_object('reserved', true, 'id', v_id::text, 'used', v_used + 1, 'remaining', 19 - v_used);
+end;
+$$;
+
+-- 模型结果有效后结算；只允许结算尚未结算的预占。
+create or replace function public.finalize_ai_usage(p_id text, p_tokens integer)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  update public.ai_usage
+     set tokens = coalesce(p_tokens, 0)
+   where id = p_id::bigint
+     and tokens is null;
+  return found;
+end;
+$$;
+
+-- 失败/无效结果释放预占，避免占用用户配额。
+create or replace function public.release_ai_usage(p_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  delete from public.ai_usage
+   where id = p_id::bigint
+     and tokens is null;
+  return found;
+end;
+$$;
+
+revoke all on function public.reserve_ai_usage(uuid, text) from public;
+revoke all on function public.finalize_ai_usage(text, integer) from public;
+revoke all on function public.release_ai_usage(text) from public;
+grant execute on function public.reserve_ai_usage(uuid, text) to service_role;
+grant execute on function public.finalize_ai_usage(text, integer) to service_role;
+grant execute on function public.release_ai_usage(text) to service_role;

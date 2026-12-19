@@ -4,11 +4,11 @@ import {setupExams, setupArchive, renderExam, renderArchive, leaveExam, refreshE
 import {renderMock, stopMock, openMockSubject} from "./mock-view.js";
 import {setupPartners, refreshPartners, renderPartners, refreshPresenceMode, openPartnerInbox} from "./partners.js";
 import {loadCet4Library,renderCet4Vocab, updateCet4HomeMeta} from "./cet4-lib.js";
-import {setupCet4, renderCet4Practice, leaveCet4Practice, renderCet4Review, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
+import {setupCet4, renderCet4Practice, leaveCet4Practice, renderCet4Review, renderCet4Stats, updateCet4Home, addWordToStudy as addCet4Word} from "./cet4-features.js";
 import {setupCet4Mock, renderCet4Mock, leaveCet4Mock} from "./cet4-mock.js";
 import {renderCet6,mountJourney,register} from "./cet6.js";
 import {renderCet6Vocab} from "./cet6-lib.js";
-import {setupCet6, updateCet6Home} from "./cet6-features.js";
+import {setupCet6, updateCet6Home, addWordToStudy as addCet6Word} from "./cet6-features.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
 import {randomId} from "./compat.js";
 import {normalizeSavedData, normalizeCet4, normalizeCet6, mergeWordRecord, mergeCet4WordRecord, mergeCet4Exams, mergeCet4Draft} from "./data-compat.js";
@@ -2196,8 +2196,8 @@ function init(){
   register("words","六级词汇",()=>setView("cet6-vocab"));
   mountJourney({loadCet4Library,data:()=>data,save:()=>saveData(),switch:()=>openServiceGate(false),setView,aiGrade,toast,onChange:()=>{updateCet6Home();updateCet4Home();if(serviceMode==="ielts")renderHome();}});
   setupReminder();setupPushPrompt();setupStorageSettings();setupOnboarding();setupServiceGate();
-  setupCet4({draftScope:()=>STORAGE_KEY,getState:()=>data.cet4,save:()=>saveData(),toast,getPlan:()=>data.journey?.["cet4-plan"]?.value});
-  setupCet6({getState:()=>data.cet6,save:()=>saveData(),toast,getPlan:()=>data.journey?.["cet6-plan"]?.value});
+  setupCet4({draftScope:()=>STORAGE_KEY,getState:()=>data.cet4,save:()=>saveData(),toast,getPlan:()=>data.journey?.["cet4-plan"]?.value,getAccountKey:()=>currentUser?.id||"guest"});
+  setupCet6({getState:()=>data.cet6,save:()=>saveData(),toast,getPlan:()=>data.journey?.["cet6-plan"]?.value,getAccountKey:()=>currentUser?.id||"guest"});
   setupCet4Mock({getState:()=>data.cet4,save:()=>saveData(),toast,onSubmit:()=>updateCet4Home()});
   $("#save-profile")?.addEventListener("click",saveAccountProfile);
   $("#forgot-password")?.addEventListener("click",()=>authAction(requestPasswordReset));
@@ -2240,6 +2240,7 @@ function init(){
    catch{window.prompt("复制以下诊断信息发给开发者：",text);}
   });
   window.__vocabSpeak=speak;
+  window.__vocabAddWord=(word,mode)=>{if(mode==="cet4"){addCet4Word(word);toast("已加入今日四级学习");}else if(mode==="cet6"){addCet6Word(word);toast("已加入今日六级学习");}};
   window.__vocabAutoSpeak=autoSpeakWord;
   window.__vocabSpeechError=reportSpeechError;
   window.__vocabCreateAudio=createAudioElement;

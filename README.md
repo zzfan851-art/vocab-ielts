@@ -20,6 +20,8 @@
 - 运营后台（`?ops=1`）：按天统计注册失败、学习开始/完成、小测完成、同步失败，需管理员账号
 - 大学英语六级词汇资料库（5,809 词）、三模式学习/复习与计划联动（1.3.0）
 - 学习计划联动（1.3.0）：每日分钟换算今日词量，弱项调整三模式顺序；目标分和考试日显示在计划与六级首页。
+- 学习状态修正（1.3.0）：三模式全过才计入今日完成；本轮错误单独保存，有错误按 10 分钟复习；历史模式不跨轮复用；正确后延迟推进绑定轮次/日期/题号/账号。
+- 六级词库区分「自动排程」与「基础词」：4 个基础词可手动加入今日学习；学习队列按今日剩余词量安排，到期词超额由用户选择。
 
 
 
@@ -97,7 +99,7 @@ App 内置雅思词汇 **4417 词**（与既有词库去重后），按 CEFR 难
 
 - 写作练习/写作模考里新增「AI 批改（登录可用）」：调用 Supabase Edge Function `ai-grade` → DeepSeek API，按四项评分标准返回 Band、分项点评、优点、改进建议和改写示例
 - 口语练习录制并产生语音转写后，也可以「AI 批改口语」（无转写时提示先自评）
-- **安全设计**：DeepSeek Key 只存在 Supabase Edge Function Secret 中，不进客户端/仓库；函数要求登录用户 JWT；每人 24 小时 20 次配额（`ai_usage` 表）
+- **安全设计**：DeepSeek Key 只存在 Supabase Edge Function Secret 中，不进客户端/仓库；函数要求登录用户 JWT；每人 24 小时 20 次配额（`ai_usage` 表）；调用模型前原子预占，结果校验通过后结算，失败/无效 JSON 释放。
 - 部署说明见 `supabase/functions/README.md`；客户端在没有登录时会提示「请先登录后再使用 AI 批改」
 ### 0.22.0：口语模考、智能分析、条款/支持页、提醒与更新提示
 
@@ -282,7 +284,7 @@ npm run release:dry -- 0.9.3 "试运行"
 2. EdgeOne 自动签发 HTTPS 证书，确认 `https://ielts.games` 可访问；
 3. 修改 `ops-autopilot/.env`：`WATCH_SITE=1`，然后重启值守服务：
    `launchctl kickstart -k gui/$(id -u)/com.vocabielts.ops`
-   （服务会在站点可访问时**自动开启邮箱验证**）
+   （看护为只读：不会修改邮箱验证开关；邮箱验证在 SMTP 阶段确认后开启。站点异常/恢复只发告警）
 4. 在网站页脚加上 ICP 备案号（链接到 beian.miit.gov.cn），这是合规要求；
 5. 到 Supabase → Authentication → URL Configuration 确认 Site URL / Redirect URLs 是 `https://ielts.games`（迁移时已写入）。
 

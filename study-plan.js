@@ -38,3 +38,21 @@ export function modeOrderForPlan(plan) {
   if (weak === '写作' || weak === '翻译') return ['typing', 'recognition', 'listening'];
   return ['recognition', 'listening', 'typing'];
 }
+
+export function buildStudyQueue({goal, done = 0, due = [], fresh = [], allowExtra = false, maxDue = 12}) {
+  const remaining = Math.max(0, (Number(goal) || 0) - (Number(done) || 0));
+  if (allowExtra) {
+    const extraItems = due.slice(0, maxDue);
+    return {items: extraItems, remaining: Math.max(0, remaining - extraItems.length), target: Number(goal) || 0, done: Number(done) || 0, due: due.length, fresh: fresh.length, extraDue: Math.max(0, due.length - extraItems.length), extra: true};
+  }
+  const dueTake = due.slice(0, Math.min(due.length, remaining));
+  const freshTake = fresh.slice(0, Math.max(0, remaining - dueTake.length));
+  const items = [...dueTake, ...freshTake];
+  return {items, remaining, target: Number(goal) || 0, done: Number(done) || 0, due: due.length, fresh: fresh.length, extraDue: Math.max(0, due.length - dueTake.length), extra: false};
+}
+
+export function isAutoSchedulable(item) {
+  const word = typeof item === 'string' ? item : (Array.isArray(item) ? item[0] : item?.word);
+  const frq = Number(Array.isArray(item) ? item[6] : item?.frq) || 0;
+  return String(word || '').length > 2 && (!frq || frq > 100);
+}

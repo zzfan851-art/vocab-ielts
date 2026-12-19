@@ -64,11 +64,52 @@ export { backupRepoConfig };
  * 阶段一：邮件服务（SMTP + 域名认证 + 重新开启邮箱验证）
  * 返回 true 表示完成，可进入下一阶段；false 表示需要稍后重试（例如等待 DNS 生效）。
  */
-export async function stepSmtp({ env, log, sm, state, saveState, status }) {
+export async function stepSmtp({ env, log, sm, state, saveState, status, request = httpJson, mailerFactory = makeMailer }) {
   const ref = projectRef(env);
-  const mailer = makeMailer(env, log);
+  const mailer = mailerFactory(env, log);
   const domain = env.MAIL_DOMAIN || "ielts.games";
   const s = state.smtp;
+
+  // 记录进入 SMTP 阶段前的邮箱验证策略；任何失败都恢复它，不因测试结果改变真实注册要求。
+  if (typeof s.initialConfirmEmail !== "boolean") {
+    try {
+      const initial = await sm.getAuthConfig(ref);
+      if (typeof initial.mailer_autoconfirm === "boolean") {
+        s.initialConfirmEmail = initial.mailer_autoconfirm === false;
+        saveState(state);
+      }
+    } catch (err) {
+      log.warn(`记录初始邮箱验证策略失败：${err.message}`);
+    }
+  }
+
+  const restoreInitialPolicy = async () => {
+    if (typeof s.initialConfirmEmail !== "boolean") return false;
+    try {
+      const current = await sm.getAuthConfig(ref);
+      const currentConfirm = current.mailer_autoconfirm === false;
+      if (currentConfirm !== s.initialConfirmEmail) {
+        await sm.patchAuthConfig(ref, { mailer_autoconfirm: !s.initialConfirmEmail });
+        log.warn(`已恢复初始邮箱验证策略：${s.initialConfirmEmail ? "开启" : "关闭"}`);
+      }
+      s.confirmEnabled = s.initialConfirmEmail;
+      saveState(state);
+      return true;
+    } catch (err) {
+      log.warn(`恢复初始邮箱验证策略失败：${err.message}`);
+      return false;
+    }
+  };
+
+  const cleanupTestUser = async (email) => {
+    try {
+      await sm.query(ref, `delete from auth.users where email = '${String(email).replace(/'/g, "''")}'`);
+      return true;
+    } catch (err) {
+      log.warn(`清理测试账号失败：${err.message}`);
+      return false;
+    }
+  };
 
   // ---------- A. 域名认证 ----------
   if (!s.domainReady) {
@@ -138,7 +179,7 @@ export async function stepSmtp({ env, log, sm, state, saveState, status }) {
   if (!s.smtpTested) {
     const testTo = need(env, "TEST_EMAIL");
     const cfg = readRepoConfig();
-    const res = await httpJson(
+    const res = await request(
       "POST",
       `${cfg.url}/auth/v1/recover`,
       {
@@ -149,7 +190,8 @@ export async function stepSmtp({ env, log, sm, state, saveState, status }) {
     );
     if (!res.ok) {
       log.error(`SMTP 冒烟测试失败（HTTP ${res.status}）：${String(res.text).slice(0, 300)}`);
-      status.notes = "SMTP 测试失败，已保持「确认电子邮件」关闭，避免影响注册。请检查 SMTP 账号/密钥。";
+      const restored = await restoreInitialPolicy();
+      status.notes = `SMTP 测试失败（HTTP ${res.status}），已保留原邮箱验证策略${restored ? "" : "（恢复失败，请人工核对）"}。请检查 SMTP 账号/密钥。`;
       return false;
     }
     s.smtpTested = true;
@@ -165,6 +207,8 @@ export async function stepSmtp({ env, log, sm, state, saveState, status }) {
     const after = await sm.getAuthConfig(ref);
     if (after.mailer_autoconfirm !== false) {
       log.error(`开启邮箱验证失败：mailer_autoconfirm=${after.mailer_autoconfirm}`);
+      const restored = await restoreInitialPolicy();
+      status.notes = `开启邮箱验证失败，已保留原策略${restored ? "" : "（恢复失败，请人工核对）"}。`;
       return false;
     }
     s.confirmEnabled = true;
@@ -172,43 +216,81 @@ export async function stepSmtp({ env, log, sm, state, saveState, status }) {
     log.info("邮箱验证已重新开启（mailer_autoconfirm=false）");
   }
 
-  // ---------- E. 端到端：真实注册一次（会发一封确认邮件到测试邮箱），然后清理 ----------
+  // ---------- E. 注册请求 + 清理：分别记录请求接受、实际收件、清理结果 ----------
   if (!s.signupTested) {
     const cfg = readRepoConfig();
-    const testEmail = `ops-check-${Date.now()}@${domain}`;
-    const res = await httpJson(
-      "POST",
-      `${cfg.url}/auth/v1/signup`,
-      {
-        headers: { apikey: cfg.anonKey, "Content-Type": "application/json" },
-        body: { email: testEmail, password: "OpsCheck12345!" },
-        timeout: 25000,
+    // 上一轮请求已接受但清理失败：先重试清理，避免重复创建测试账号。
+    if (s.signupTest?.requestAccepted && s.signupTest.cleanup !== "ok" && s.signupTest.email) {
+      const cleaned = await cleanupTestUser(s.signupTest.email);
+      if (!cleaned) {
+        s.signupTest.cleanup = "failed";
+        const restored = await restoreInitialPolicy();
+        saveState(state);
+        status.notes = `上一轮测试账号清理仍失败，已保留原邮箱验证策略${restored ? "" : "（恢复失败，请人工核对）"}；本轮不创建新账号。`;
+        return false;
       }
-    );
-    if (!res.ok) {
-      log.error(`注册端到端测试失败（HTTP ${res.status}）：${String(res.text).slice(0, 300)}`);
-      log.warn("回退：临时关闭邮箱验证，保证用户可注册");
-      await sm.patchAuthConfig(ref, buildAuthPatch(env, { confirmEmail: false }));
-      s.confirmEnabled = false;
+      s.signupTest.cleanup = "ok";
+      s.signupTest.cleanedAt = nowCST();
+      s.signupTested = true;
       saveState(state);
-      status.notes = "注册端到端测试失败，已临时回退为「不要求邮箱验证」。请检查 SMTP 与邮件域名认证。";
-      return false;
+      log.info("上一轮测试账号已清理；注册请求此前已接受，实际收件仍需人工确认");
+    } else {
+      const testEmail = `ops-check-${Date.now()}@${domain}`;
+      const result = {
+        at: nowCST(),
+        email: testEmail,
+        requestAccepted: false,
+        responseStatus: 0,
+        delivery: "unverified",
+        cleanup: "not-needed",
+      };
+      let res;
+      try {
+        res = await request("POST", `${cfg.url}/auth/v1/signup`, {
+          headers: { apikey: cfg.anonKey, "Content-Type": "application/json" },
+          body: { email: testEmail, password: "OpsCheck12345!" },
+          timeout: 25000,
+        });
+      } catch (err) {
+        const restored = await restoreInitialPolicy();
+        s.signupTest = result;
+        saveState(state);
+        log.error(`注册端到端测试请求异常：${err.message}`);
+        status.notes = `注册请求异常，未改动邮箱验证策略${restored ? "" : "（恢复失败，请人工核对）"}；未创建测试账号。`;
+        return false;
+      }
+      result.responseStatus = Number(res?.status) || 0;
+      s.signupTest = result;
+      if (!res?.ok) {
+        log.error(`注册端到端测试未成功（HTTP ${res?.status}）：${String(res?.text || "").slice(0, 300)}`);
+        const restored = await restoreInitialPolicy();
+        result.delivery = "not-attempted";
+        saveState(state);
+        status.notes = `注册端到端测试未成功（HTTP ${result.responseStatus}），已保留原邮箱验证策略${restored ? "" : "（恢复失败，请人工核对）"}；未改动真实用户注册要求。`;
+        return false;
+      }
+      result.requestAccepted = true;
+      result.userId = res.data?.user?.id || res.data?.id || undefined;
+      const cleaned = await cleanupTestUser(testEmail);
+      if (!cleaned) {
+        result.cleanup = "failed";
+        const restored = await restoreInitialPolicy();
+        saveState(state);
+        status.notes = `注册请求已接受，但测试账号清理失败；已保留原邮箱验证策略${restored ? "" : "（恢复失败，请人工核对）"}，下一轮会先重试清理。`;
+        return false;
+      }
+      result.cleanup = "ok";
+      result.cleanedAt = nowCST();
+      s.signupTested = true;
+      saveState(state);
+      log.info("注册请求已接受，测试账号已清理；验证邮件实际收件未自动验证，请人工确认测试邮箱");
     }
-    // 清理测试账号
-    try {
-      await sm.query(ref, `delete from auth.users where email = '${testEmail.replace(/'/g, "''")}'`);
-    } catch (err) {
-      log.warn(`清理测试账号失败：${err.message}`);
-    }
-    s.signupTested = true;
-    saveState(state);
-    log.info("注册端到端测试通过（确认邮件已通过 SMTP 发出），测试账号已清理");
   }
 
   status.notes = "";
   s.done = true;
   s.doneAt = nowCST();
   saveState(state);
-  log.info("阶段一完成：SMTP + 邮件域名 + 邮箱验证全部就绪");
+  log.info("阶段一完成：SMTP、域名认证与邮箱验证已配置；注册请求已接受，实际收件未自动验证");
   return true;
 }

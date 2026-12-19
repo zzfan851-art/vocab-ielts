@@ -33,14 +33,14 @@
       "url": "https://github.com/KyleBing/english-vocabulary",
       "license": "BSD-3-Clause",
       "licenseFile": "licenses/kylebing-english-vocabulary-LICENSE.txt",
-      "usage": "CET6 词表与中文释义（4,544 个去重词）"
+      "usage": "CET6 词表与中文释义（3,991 个去重词）"
     },
     {
       "name": "cd155/collins-vocabulary",
       "url": "https://github.com/cd155/collins-vocabulary",
       "license": "MIT",
       "licenseFile": "licenses/collins-vocabulary-LICENSE.txt",
-      "usage": "音标、柯林斯星级、BNC / 语料词频，并补充 Collins 标注为 cet6 的 384 个词"
+      "usage": "音标、柯林斯星级、BNC / 语料词频，并补充 Collins 标注为 cet6 的 1,818 个词"
     }
   ],
   "attribution": "六级词汇数据来自 KyleBing/english-vocabulary（BSD-3-Clause）与 cd155/collins-vocabulary（MIT）；本库仅做去重、字段合并与词频排序。",
