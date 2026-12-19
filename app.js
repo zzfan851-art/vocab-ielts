@@ -6,16 +6,19 @@ import {setupPartners, refreshPartners, renderPartners, refreshPresenceMode, ope
 import {loadCet4Library,renderCet4Vocab, updateCet4HomeMeta} from "./cet4-lib.js";
 import {setupCet4, renderCet4Practice, leaveCet4Practice, renderCet4Review, renderCet4Stats, updateCet4Home} from "./cet4-features.js";
 import {setupCet4Mock, renderCet4Mock, leaveCet4Mock} from "./cet4-mock.js";
-import {renderCet6,mountJourney} from "./cet6.js";
+import {renderCet6,mountJourney,register} from "./cet6.js";
+import {renderCet6Vocab} from "./cet6-lib.js";
+import {setupCet6, updateCet6Home} from "./cet6-features.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
 import {randomId} from "./compat.js";
-import {normalizeSavedData, normalizeCet4, mergeWordRecord, mergeCet4WordRecord, mergeCet4Exams, mergeCet4Draft} from "./data-compat.js";
+import {normalizeSavedData, normalizeCet4, normalizeCet6, mergeWordRecord, mergeCet4WordRecord, mergeCet4Exams, mergeCet4Draft} from "./data-compat.js";
 import {analyzeWriting, analyzeSpeaking} from "./grading.js";
 import {clearStore} from "./exam-library.js";
 import {record, flush, showOperations} from "./operations.js";
 import {createStudyClock, validDraft, minimumMs, quizPool} from "./study-session.js";
 import "./supabase-config.js";
 import "./vocabulary-extra.js";
+import {dailyWordsForPlan,minutesForDailyWords,modeOrderForPlan} from "./study-plan.js";
 import { quizWord, scheduleMiss, localDateKey, isAnswerCorrect, calculateNextReview, isDateDue, mergeTimestampedItems } from "./learning-engine.js";
 const CORE_WORDS = [{"id": "sustainable", "word": "sustainable", "phonetic": "/səˈsteɪnəbl/", "meaning": "可持续的；能长期维持的", "type": "adjective", "category": "environment", "example": "A sustainable lifestyle can reduce our impact on the environment.", "status": "new"}, {"id": "biodiversity", "word": "biodiversity", "phonetic": "/ˌbaɪəʊdaɪˈvɜːsəti/", "meaning": "生物多样性", "type": "noun", "category": "environment", "example": "Protecting biodiversity is essential for a healthy ecosystem.", "status": "new"}, {"id": "emission", "word": "emission", "phonetic": "/ɪˈmɪʃn/", "meaning": "排放物；排放", "type": "noun", "category": "environment", "example": "Governments need to reduce carbon emissions.", "status": "new"}, {"id": "renewable", "word": "renewable", "phonetic": "/rɪˈnjuːəbl/", "meaning": "可再生的", "type": "adjective", "category": "environment", "example": "Solar power is a renewable source of energy.", "status": "new"}, {"id": "conservation", "word": "conservation", "phonetic": "/ˌkɒnsəˈveɪʃn/", "meaning": "保护；保存", "type": "noun", "category": "environment", "example": "Wildlife conservation requires long-term planning.", "status": "new"}, {"id": "ecosystem", "word": "ecosystem", "phonetic": "/ˈiːkəʊsɪstəm/", "meaning": "生态系统", "type": "noun", "category": "environment", "example": "Plastic pollution can damage the marine ecosystem.", "status": "new"}, {"id": "contamination", "word": "contamination", "phonetic": "/kənˌtæmɪˈneɪʃn/", "meaning": "污染；弄脏", "type": "noun", "category": "environment", "example": "Industrial activity may lead to water contamination.", "status": "new"}, {"id": "degradation", "word": "degradation", "phonetic": "/ˌdeɡrəˈdeɪʃn/", "meaning": "恶化；退化", "type": "noun", "category": "environment", "example": "Soil degradation threatens agricultural productivity.", "status": "new"}, {"id": "habitat", "word": "habitat", "phonetic": "/ˈhæbɪtæt/", "meaning": "栖息地", "type": "noun", "category": "environment", "example": "Deforestation destroys the natural habitat of many species.", "status": "new"}, {"id": "scarce", "word": "scarce", "phonetic": "/skeəs/", "meaning": "稀缺的；不足的", "type": "adjective", "category": "environment", "example": "Fresh water is becoming scarce in some regions.", "status": "new"}, {"id": "curriculum", "word": "curriculum", "phonetic": "/kəˈrɪkjələm/", "meaning": "课程；课程体系", "type": "noun", "category": "education", "example": "Schools should update their curriculum to meet modern needs.", "status": "new"}, {"id": "literacy", "word": "literacy", "phonetic": "/ˈlɪtərəsi/", "meaning": "读写能力；素养", "type": "noun", "category": "education", "example": "Digital literacy is increasingly important for young people.", "status": "new"}, {"id": "compulsory", "word": "compulsory", "phonetic": "/kəmˈpʌlsəri/", "meaning": "义务的；强制的", "type": "adjective", "category": "education", "example": "Some people believe that physical education should be compulsory.", "status": "new"}, {"id": "pedagogy", "word": "pedagogy", "phonetic": "/ˈpedəɡɒdʒi/", "meaning": "教学法；教育学", "type": "noun", "category": "education", "example": "Modern pedagogy often encourages active participation.", "status": "new"}, {"id": "assessment", "word": "assessment", "phonetic": "/əˈsesmənt/", "meaning": "评估；评价", "type": "noun", "category": "education", "example": "Continuous assessment can provide a fuller picture of student progress.", "status": "new"}, {"id": "attainment", "word": "attainment", "phonetic": "/əˈteɪnmənt/", "meaning": "成就；学业成绩", "type": "noun", "category": "education", "example": "Family income can influence educational attainment.", "status": "new"}, {"id": "scholarship", "word": "scholarship", "phonetic": "/ˈskɒləʃɪp/", "meaning": "奖学金；学术研究", "type": "noun", "category": "education", "example": "A scholarship can make higher education more accessible.", "status": "new"}, {"id": "vocational", "word": "vocational", "phonetic": "/vəʊˈkeɪʃənəl/", "meaning": "职业的；职业教育的", "type": "adjective", "category": "education", "example": "Vocational training can prepare students for practical careers.", "status": "new"}, {"id": "discipline", "word": "discipline", "phonetic": "/ˈdɪsəplɪn/", "meaning": "纪律；学科", "type": "noun", "category": "education", "example": "A supportive environment can help children develop self-discipline.", "status": "new"}, {"id": "comprehension", "word": "comprehension", "phonetic": "/ˌkɒmprɪˈhenʃn/", "meaning": "理解力；理解", "type": "noun", "category": "education", "example": "Reading widely can improve comprehension skills.", "status": "new"}, {"id": "inequality", "word": "inequality", "phonetic": "/ˌɪnɪˈkwɒləti/", "meaning": "不平等；不公平", "type": "noun", "category": "society", "example": "Education can play a role in reducing social inequality.", "status": "new"}, {"id": "urbanisation", "word": "urbanisation", "phonetic": "/ˌɜːbənaɪˈzeɪʃn/", "meaning": "城市化", "type": "noun", "category": "society", "example": "Rapid urbanisation can put pressure on public services.", "status": "new"}, {"id": "demographic", "word": "demographic", "phonetic": "/ˌdeməˈɡræfɪk/", "meaning": "人口统计的；人口群体", "type": "adjective", "category": "society", "example": "Demographic changes are reshaping many societies.", "status": "new"}, {"id": "migration", "word": "migration", "phonetic": "/maɪˈɡreɪʃn/", "meaning": "迁移；移居", "type": "noun", "category": "society", "example": "Rural-to-urban migration has increased in recent decades.", "status": "new"}, {"id": "cohesion", "word": "cohesion", "phonetic": "/kəʊˈhiːʒn/", "meaning": "凝聚力；团结", "type": "noun", "category": "society", "example": "Community activities can strengthen social cohesion.", "status": "new"}, {"id": "welfare", "word": "welfare", "phonetic": "/ˈwelfeə/", "meaning": "福利；福祉", "type": "noun", "category": "society", "example": "Public welfare programmes can support vulnerable families.", "status": "new"}, {"id": "diversity", "word": "diversity", "phonetic": "/daɪˈvɜːsəti/", "meaning": "多样性；差异", "type": "noun", "category": "society", "example": "Cultural diversity can enrich a community.", "status": "new"}, {"id": "marginalised", "word": "marginalised", "phonetic": "/ˈmɑːdʒɪnəlaɪzd/", "meaning": "边缘化的", "type": "adjective", "category": "society", "example": "Public policy should address the needs of marginalised groups.", "status": "new"}, {"id": "infrastructure", "word": "infrastructure", "phonetic": "/ˈɪnfrəstrʌktʃə/", "meaning": "基础设施", "type": "noun", "category": "society", "example": "Investment in infrastructure can improve regional development.", "status": "new"}, {"id": "voluntary", "word": "voluntary", "phonetic": "/ˈvɒləntri/", "meaning": "自愿的；志愿的", "type": "adjective", "category": "society", "example": "Voluntary work can help people build valuable skills.", "status": "new"}, {"id": "innovation", "word": "innovation", "phonetic": "/ˌɪnəˈveɪʃn/", "meaning": "创新；革新", "type": "noun", "category": "technology", "example": "Technological innovation has transformed the way we work.", "status": "new"}, {"id": "artificial", "word": "artificial", "phonetic": "/ˌɑːtɪˈfɪʃl/", "meaning": "人工的；人造的", "type": "adjective", "category": "technology", "example": "Artificial intelligence is changing many industries.", "status": "new"}, {"id": "automation", "word": "automation", "phonetic": "/ˌɔːtəˈmeɪʃn/", "meaning": "自动化", "type": "noun", "category": "technology", "example": "Automation may replace some routine tasks.", "status": "new"}, {"id": "privacy", "word": "privacy", "phonetic": "/ˈprɪvəsi/", "meaning": "隐私；隐私权", "type": "noun", "category": "technology", "example": "People are increasingly concerned about online privacy.", "status": "new"}, {"id": "accessible", "word": "accessible", "phonetic": "/əkˈsesəbl/", "meaning": "可获得的；易使用的", "type": "adjective", "category": "technology", "example": "Online courses make education more accessible.", "status": "new"}, {"id": "digital", "word": "digital", "phonetic": "/ˈdɪdʒɪtl/", "meaning": "数字的；数码的", "type": "adjective", "category": "technology", "example": "Digital platforms allow teams to collaborate remotely.", "status": "new"}, {"id": "efficient", "word": "efficient", "phonetic": "/ɪˈfɪʃnt/", "meaning": "高效的；效率高的", "type": "adjective", "category": "technology", "example": "New software can make public services more efficient.", "status": "new"}, {"id": "cybersecurity", "word": "cybersecurity", "phonetic": "/ˌsaɪbəsɪˈkjʊərəti/", "meaning": "网络安全", "type": "noun", "category": "technology", "example": "Cybersecurity has become a major concern for businesses.", "status": "new"}, {"id": "device", "word": "device", "phonetic": "/dɪˈvaɪs/", "meaning": "设备；装置", "type": "noun", "category": "technology", "example": "Mobile devices have changed how people access information.", "status": "new"}, {"id": "proliferation", "word": "proliferation", "phonetic": "/prəˌlɪfəˈreɪʃn/", "meaning": "激增；扩散", "type": "noun", "category": "technology", "example": "The proliferation of smartphones has changed communication.", "status": "new"}, {"id": "wellbeing", "word": "wellbeing", "phonetic": "/ˌwelˈbiːɪŋ/", "meaning": "幸福；身心健康", "type": "noun", "category": "health", "example": "Regular exercise can improve physical and mental wellbeing.", "status": "new"}, {"id": "sedentary", "word": "sedentary", "phonetic": "/ˈsedntri/", "meaning": "久坐的；缺乏运动的", "type": "adjective", "category": "health", "example": "A sedentary lifestyle may increase the risk of illness.", "status": "new"}, {"id": "prevention", "word": "prevention", "phonetic": "/prɪˈvenʃn/", "meaning": "预防；防止", "type": "noun", "category": "health", "example": "Prevention is often more effective than treatment.", "status": "new"}, {"id": "nutrition", "word": "nutrition", "phonetic": "/njuˈtrɪʃn/", "meaning": "营养；营养学", "type": "noun", "category": "health", "example": "Good nutrition is essential for children's development.", "status": "new"}, {"id": "obesity", "word": "obesity", "phonetic": "/əʊˈbiːsəti/", "meaning": "肥胖", "type": "noun", "category": "health", "example": "Public education can help address childhood obesity.", "status": "new"}, {"id": "mental", "word": "mental", "phonetic": "/ˈmentl/", "meaning": "精神的；心理的", "type": "adjective", "category": "health", "example": "Schools should pay attention to students' mental health.", "status": "new"}, {"id": "diagnosis", "word": "diagnosis", "phonetic": "/ˌdaɪəɡˈnəʊsɪs/", "meaning": "诊断；判断", "type": "noun", "category": "health", "example": "Early diagnosis can improve treatment outcomes.", "status": "new"}, {"id": "outbreak", "word": "outbreak", "phonetic": "/ˈaʊtbreɪk/", "meaning": "（疾病等）爆发", "type": "noun", "category": "health", "example": "Public health systems need to respond quickly to an outbreak.", "status": "new"}, {"id": "chronic", "word": "chronic", "phonetic": "/ˈkrɒnɪk/", "meaning": "慢性的；长期的", "type": "adjective", "category": "health", "example": "Chronic stress can affect both sleep and concentration.", "status": "new"}, {"id": "preventive", "word": "preventive", "phonetic": "/prɪˈventɪv/", "meaning": "预防性的", "type": "adjective", "category": "health", "example": "Preventive healthcare can reduce long-term costs.", "status": "new"}, {"id": "allocate", "word": "allocate", "phonetic": "/ˈæləkeɪt/", "meaning": "分配；拨出（资源、时间等）", "type": "verb", "category": "economy", "example": "The government should allocate more funds to public transport.", "status": "new"}, {"id": "consumption", "word": "consumption", "phonetic": "/kənˈsʌmpʃn/", "meaning": "消费；消耗量", "type": "noun", "category": "economy", "example": "Reducing energy consumption is a key environmental goal.", "status": "new"}, {"id": "expenditure", "word": "expenditure", "phonetic": "/ɪkˈspendɪtʃə/", "meaning": "支出；花费", "type": "noun", "category": "economy", "example": "Public expenditure on education has increased.", "status": "new"}, {"id": "incentive", "word": "incentive", "phonetic": "/ɪnˈsentɪv/", "meaning": "激励；鼓励措施", "type": "noun", "category": "economy", "example": "Tax incentives may encourage companies to invest in research.", "status": "new"}, {"id": "productivity", "word": "productivity", "phonetic": "/ˌprɒdʌkˈtɪvəti/", "meaning": "生产力；生产率", "type": "noun", "category": "economy", "example": "Flexible working arrangements may improve productivity.", "status": "new"}, {"id": "affluent", "word": "affluent", "phonetic": "/ˈæfluənt/", "meaning": "富裕的；丰富的", "type": "adjective", "category": "economy", "example": "Affluent societies often have higher levels of consumption.", "status": "new"}, {"id": "subsidy", "word": "subsidy", "phonetic": "/ˈsʌbsədi/", "meaning": "补贴；津贴", "type": "noun", "category": "economy", "example": "A subsidy can make public transport more affordable.", "status": "new"}, {"id": "entrepreneur", "word": "entrepreneur", "phonetic": "/ˌɒntrəprəˈnɜː/", "meaning": "企业家；创业者", "type": "noun", "category": "economy", "example": "An entrepreneur may create jobs through a new business.", "status": "new"}, {"id": "revenue", "word": "revenue", "phonetic": "/ˈrevənjuː/", "meaning": "收入；税收", "type": "noun", "category": "economy", "example": "Tourism can generate significant revenue for local communities.", "status": "new"}, {"id": "inflation", "word": "inflation", "phonetic": "/ɪnˈfleɪʃn/", "meaning": "通货膨胀", "type": "noun", "category": "economy", "example": "High inflation can reduce household purchasing power.", "status": "new"}, {"id": "significant", "word": "significant", "phonetic": "/sɪɡˈnɪfɪkənt/", "meaning": "重要的；显著的", "type": "adjective", "category": "society", "example": "There has been a significant increase in the cost of living.", "status": "new"}, {"id": "conventional", "word": "conventional", "phonetic": "/kənˈvenʃənl/", "meaning": "传统的；常规的", "type": "adjective", "category": "education", "example": "Some students prefer conventional classroom learning.", "status": "new"}, {"id": "contribute", "word": "contribute", "phonetic": "/kənˈtrɪbjuːt/", "meaning": "贡献；促成", "type": "verb", "category": "society", "example": "Public transport can contribute to lower urban pollution.", "status": "new"}, {"id": "consequence", "word": "consequence", "phonetic": "/ˈkɒnsɪkwəns/", "meaning": "结果；后果", "type": "noun", "category": "society", "example": "Every policy decision may have unintended consequences.", "status": "new"}, {"id": "considerable", "word": "considerable", "phonetic": "/kənˈsɪdərəbl/", "meaning": "相当大的；可观的", "type": "adjective", "category": "economy", "example": "The project requires considerable financial investment.", "status": "new"}, {"id": "crucial", "word": "crucial", "phonetic": "/ˈkruːʃl/", "meaning": "至关重要的", "type": "adjective", "category": "education", "example": "Parental support is crucial to a child's development.", "status": "new"}, {"id": "demonstrate", "word": "demonstrate", "phonetic": "/ˈdemənstreɪt/", "meaning": "证明；展示", "type": "verb", "category": "education", "example": "The findings demonstrate the value of early intervention.", "status": "new"}, {"id": "enhance", "word": "enhance", "phonetic": "/ɪnˈhɑːns/", "meaning": "提高；增强", "type": "verb", "category": "technology", "example": "Technology can enhance the learning experience.", "status": "new"}, {"id": "establish", "word": "establish", "phonetic": "/ɪˈstæblɪʃ/", "meaning": "建立；确立", "type": "verb", "category": "society", "example": "Governments should establish clear environmental standards.", "status": "new"}, {"id": "inevitable", "word": "inevitable", "phonetic": "/ɪnˈevɪtəbl/", "meaning": "不可避免的", "type": "adjective", "category": "technology", "example": "Some changes in the workplace may be inevitable.", "status": "new"}, {"id": "maintain", "word": "maintain", "phonetic": "/meɪnˈteɪn/", "meaning": "维持；保持", "type": "verb", "category": "health", "example": "It is important to maintain a balanced diet.", "status": "new"}, {"id": "obtain", "word": "obtain", "phonetic": "/əbˈteɪn/", "meaning": "获得；取得", "type": "verb", "category": "education", "example": "Students can obtain useful information from reliable sources.", "status": "new"}, {"id": "prioritise", "word": "prioritise", "phonetic": "/praɪˈɒrətaɪz/", "meaning": "优先考虑", "type": "verb", "category": "society", "example": "Cities should prioritise safe and affordable transport.", "status": "new"}];
 const BUILTIN_WORDS = [...CORE_WORDS, ...(window.VOCAB_EXTRA_WORDS || [])];
@@ -69,6 +72,7 @@ function ensureWordPacks(){
 let editingWordId = null;
 let currentView = "home", sessionWords = [], sessionIndex = 0, studyMode = "recognition", currentWordMode = 0, toastTimer, answerAttempts = 0, answerPending = false, answerCommitted = false;
 const STUDY_SEQUENCE=["recognition","listening","typing"];
+const studyOrder=()=>modeOrderForPlan(data.journey?.["ielts-plan"]?.value);
 const STUDY_MODE_NAMES={recognition:"看词记忆",listening:"听发音拼词",typing:"看意思拼单词"};
 const APP_VERSION=typeof __APP_VERSION__!=="undefined"?__APP_VERSION__:"dev";
 let supabaseClient = null, currentUser = null, syncTimer = null, cloudInit = null, syncQueue = Promise.resolve();
@@ -77,13 +81,15 @@ let recoveryMode=false, pendingProfilePrompt=false;
 let studyClock = null, extraPractice = false, studyGeneration = 0;
 
 function freshCet4(){return {words:{},daily:{},practice:{},writing:{},translation:{},mistakes:[],plan:[],examDate:"",streak:0,lastStudy:"",exams:[],mockDraft:null};}
-function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],aiGrades:[],examArchive:[],examEntries:{},cet4:freshCet4(),profile:{...DEFAULT_PROFILE},updatedAt:"1970-01-01T00:00:00.000Z"};}
+function freshCet6(){return {words:{},daily:{},streak:0,lastStudy:""};}
+function currentGoal(){return dailyWordsForPlan(data.journey?.["ielts-plan"]?.value,Number(data.goal)||20)}
+function freshData(){return {sessions:{},quizzes:{},words:{},customWords:[],deletedCustomWords:{},daily:{},goal:20,streak:0,lastStudy:"",history:[],aiGrades:[],examArchive:[],examEntries:{},cet4:freshCet4(),cet6:freshCet6(),profile:{...DEFAULT_PROFILE},updatedAt:"1970-01-01T00:00:00.000Z"};}
 function loadData(){
   try {
     const raw=JSON.parse(localStorage.getItem(STORAGE_KEY)??"{}");
     if(!raw||typeof raw!=="object"||Array.isArray(raw))throw Error("Invalid local state");
     const saved=normalizeSavedData(raw);
-    return {...freshData(),...saved,words:saved.words||{},customWords:saved.customWords||[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[],aiGrades:saved.aiGrades||[],examArchive:saved.examArchive||[],examEntries:saved.examEntries||{},cet4:(()=>{const c=normalizeCet4(saved.cet4);return {...freshCet4(),...c,words:{...(c.words||{})},daily:{...(c.daily||{})},practice:{...(c.practice||{})},writing:{...(c.writing||{})},translation:{...(c.translation||{})},mistakes:c.mistakes||[],plan:c.plan||[],exams:c.exams||[],mockDraft:c.mockDraft||null};})(),profile:normalizeProfile(saved.profile)};
+    return {...freshData(),...saved,words:saved.words||{},customWords:saved.customWords||[],deletedCustomWords:saved.deletedCustomWords||{},daily:saved.daily||{},history:saved.history||[],aiGrades:saved.aiGrades||[],examArchive:saved.examArchive||[],examEntries:saved.examEntries||{},cet4:(()=>{const c=normalizeCet4(saved.cet4);return {...freshCet4(),...c,words:{...(c.words||{})},daily:{...(c.daily||{})},practice:{...(c.practice||{})},writing:{...(c.writing||{})},translation:{...(c.translation||{})},mistakes:c.mistakes||[],plan:c.plan||[],exams:c.exams||[],mockDraft:c.mockDraft||null};})(),cet6:(()=>{const c=normalizeCet6(saved.cet6);return {...freshCet6(),words:{...(c.words||{})},daily:{...(c.daily||{})},streak:c.streak||0,lastStudy:c.lastStudy||""};})(),profile:normalizeProfile(saved.profile)};
   }
   catch(e){
     dataLoadCorrupt=true;
@@ -282,12 +288,13 @@ function setViewNow(view){
   if(!wordPacksLoaded && (view==="library" || view==="review")) ensureWordPacks().then(()=>{ if(currentView===view) renderCurrentView(); });
   currentView=view;$$(".view").forEach(el=>el.classList.toggle("active",el.id===`view-${view}`));
   $$(".nav-item[data-view],.mobile-nav-item[data-view]").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
-  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",practice:"真题练习","practice-hub":"练习",mock:"单科模考",archive:"过往真题",partners:"学习伙伴",cet4:"四级首页","cet4-vocab":"四级词汇","cet4-practice":"四级练习","cet4-mock":"全真模考","cet4-review":"冲刺复盘","cet4-stats":"四级统计","cet6":"六级首页"};$("#crumb-current").textContent=names[view];
+  const names={home:"今日学习",library:"单词库",review:"复习计划",stats:"学习统计",practice:"真题练习","practice-hub":"练习",mock:"单科模考",archive:"过往真题",partners:"学习伙伴",cet4:"四级首页","cet4-vocab":"四级词汇","cet4-practice":"四级练习","cet4-mock":"全真模考","cet4-review":"冲刺复盘","cet4-stats":"四级统计","cet6":"六级首页","cet6-vocab":"六级词汇"};$("#crumb-current").textContent=names[view];
   renderCurrentView(); window.scrollTo(0,0);
   if(deferredSync&&!editingExam())scheduleCloudSync();
   setTimeout(applyPendingAutoUpdate,50);
 }
-const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,practice:renderExam,"practice-hub":renderPracticeHub,mock:renderMock,archive:renderArchive,partners:renderPartners,cet4:renderCet4,"cet4-vocab":renderCet4Vocab,"cet4-practice":renderCet4Practice,"cet4-mock":renderCet4Mock,"cet4-review":renderCet4Review,"cet4-stats":renderCet4Stats,cet6:renderCet6};
+function renderCet6Home(){renderCet6();updateCet6Home()}
+const renderers={home:renderHome,library:renderLibrary,review:renderReview,stats:renderStats,practice:renderExam,"practice-hub":renderPracticeHub,mock:renderMock,archive:renderArchive,partners:renderPartners,cet4:renderCet4,"cet4-vocab":renderCet4Vocab,"cet4-practice":renderCet4Practice,"cet4-mock":renderCet4Mock,"cet4-review":renderCet4Review,"cet4-stats":renderCet4Stats,cet6:renderCet6Home,"cet6-vocab":renderCet6Vocab};
 function renderCurrentView(){
   renderers[currentView]?.();
   if(currentView!=="home"&&currentView!=="review") updateReviewBadge();
@@ -310,10 +317,10 @@ function homeNextState(){
   return {action:"quiz",label:answered>=quiz.questions.length?"查看今日小测成绩":"继续今日小测",hint:`今日小测 ${answered}/${quiz.questions.length} 题 · 有效学习 ${minutes} 分钟`};
  }
  if(quizReady()&&pool===15){
-  return {action:"quiz",label:"开始今日小测",hint:`有效学习 ${minutes} 分钟 · 今日新词 ${learned}/${data.goal} · 小测已解锁（15 题）`};
+  return {action:"quiz",label:"开始今日小测",hint:`有效学习 ${minutes} 分钟 · 今日新词 ${learned}/${currentGoal()} · 小测已解锁（15 题）`};
  }
- if(learned<data.goal){
-  return {action:"learn",label:learned?"继续背词":"开始今日学习",hint:`有效学习 ${minutes}/10 分钟 · 今日新词 ${learned}/${data.goal} · 小测还需 ${Math.max(0,15-pool)} 个词`};
+ if(learned<currentGoal()){
+  return {action:"learn",label:learned?"继续背词":"开始今日学习",hint:`有效学习 ${minutes}/10 分钟 · 今日新词 ${learned}/${currentGoal()} · 小测还需 ${Math.max(0,15-pool)} 个词`};
  }
  if(due>0){
   return {action:"review",label:`开始复习 ${due} 词`,hint:`有效学习 ${minutes}/10 分钟 · 到期复习 ${due} 词`};
@@ -334,13 +341,13 @@ function runHomeAction(){
 function renderHome(){
   renderQuizEntry();
   const today=data.daily[todayKey()]||[],learned=today.length,mastered=WORDS.filter(w=>wordState(w).status==="mastered").length;
-  $("#today-learned").textContent=learned;$("#goal-number").textContent=data.goal;$("#today-progress").style.width=Math.min(100,learned/data.goal*100)+"%";
-  $("#goal-hint").textContent=learned>=data.goal?"今日目标已达成":`距离今日目标还差 ${Math.max(0,data.goal-learned)} 个词`;
+  $("#today-learned").textContent=learned;$("#goal-number").textContent=currentGoal();$("#today-progress").style.width=Math.min(100,learned/currentGoal()*100)+"%";
+  $("#goal-hint").textContent=learned>=currentGoal()?"今日目标已达成":`距离今日目标还差 ${Math.max(0,currentGoal()-learned)} 个词`;
   $("#mastered-total").textContent=mastered;$("#streak-total").textContent=data.streak||0;
   const dueCount=dueWords().length;
   const heroLearned=$("#hero-learned");if(heroLearned)heroLearned.textContent=learned;
   const ring=$("#hero-ring");
-  if(ring){const circumference=2*Math.PI*86;ring.style.strokeDasharray=String(circumference);ring.style.strokeDashoffset=String(circumference*(1-Math.min(1,learned/Math.max(1,data.goal))));}
+  if(ring){const circumference=2*Math.PI*86;ring.style.strokeDasharray=String(circumference);ring.style.strokeDashoffset=String(circumference*(1-Math.min(1,learned/Math.max(1,currentGoal()))));}
   const next=homeNextState();
   const nextBtn=$("#start-learning");
   if(nextBtn){nextBtn.replaceChildren(next.label+" ",Object.assign(document.createElement("span"),{textContent:"→"}));nextBtn.dataset.action=next.action;}
@@ -514,7 +521,7 @@ function showStudyCard(restoring=false){
   if(!restoring&&currentWordMode===0)missedOnCard=false;
   answerAttempts=0;answerPending=false;answerCommitted=false;
   checkpoint(true);
-  studyMode=STUDY_SEQUENCE[currentWordMode]||"recognition";
+  studyMode=studyOrder()[currentWordMode]||"recognition";
   const w=sessionWords[sessionIndex];
   $("#session-count").textContent=`${sessionIndex+1} / ${sessionWords.length}`;
   const wordProgress=currentWordMode/3;
@@ -572,10 +579,10 @@ function completeStudy(){
  if(quiz||unlocked){
   if(quizBtn)quizBtn.classList.remove("hidden");
   if(finish)finish.textContent="继续练习";
-  $("#complete-copy").textContent=`本次有效学习 ${Math.floor(duration/60000)} 分钟 · 今日新词 ${(data.daily[todayKey()]||[]).length}/${data.goal} · 三模式已完成 · 小测已解锁`;
+  $("#complete-copy").textContent=`本次有效学习 ${Math.floor(duration/60000)} 分钟 · 今日新词 ${(data.daily[todayKey()]||[]).length}/${currentGoal()} · 三模式已完成 · 小测已解锁`;
  }else{
   if(quizBtn)quizBtn.classList.add("hidden");
-  const needWords=Math.max(0,data.goal-(data.daily[todayKey()]||[]).length);
+  const needWords=Math.max(0,currentGoal()-(data.daily[todayKey()]||[]).length);
   if(locked){
    if(finish){finish.textContent=`继续练习（还差 ${Math.ceil(left/60000)} 分钟）`;finish.dataset.mode="continue";}
    $("#complete-copy").textContent=`本组词练完了。有效学习 ${timerText(duration)}，计时还差 ${timerText(left)}，小测还需完成今日词量并备齐 15 个不同的词。`;
@@ -617,7 +624,7 @@ function passCurrentMode(){
       if(extraPractice&&studyClock?.read()>=minimumMs)completeStudy();else showStudyCard();
     },700);
   }else{
-    $("#answer-feedback").textContent=`第 ${currentWordMode+1}/3 关通过，进入「${STUDY_MODE_NAMES[STUDY_SEQUENCE[currentWordMode+1]]}」`;
+    $("#answer-feedback").textContent=`第 ${currentWordMode+1}/3 关通过，进入「${STUDY_MODE_NAMES[studyOrder()[currentWordMode+1]]}」`;
     $("#answer-feedback").className="answer-feedback good";
     setTimeout(()=>{
       if(generation!==studyGeneration||!$("#study-modal").classList.contains("open"))return;
@@ -1210,6 +1217,13 @@ function mergeCloudData(local,remote){
    exams:mergeCet4Exams(lc.exams,rc.exams),
    mockDraft:mergeCet4Draft(lc.mockDraft,rc.mockDraft,[...lc.exams,...rc.exams])
   };
+  const lc6=normalizeCet6(local.cet6), rc6=normalizeCet6(remote.cet6);
+  merged.cet6={
+   words:(()=>{const w={...(rc6.words||{})};for(const [k,v] of Object.entries(lc6.words||{}))w[k]=mergeCet4WordRecord(w[k],v);return w;})(),
+   daily:(()=>{const d={...(rc6.daily||{})};for(const [day,arr] of Object.entries(lc6.daily||{}))d[day]=[...new Set([...(d[day]||[]),...(arr||[])])];return d;})(),
+   streak:Math.max(Number(rc6.streak)||0,Number(lc6.streak)||0),
+   lastStudy:[String(rc6.lastStudy||''),String(lc6.lastStudy||'')].sort().pop()
+  };
   merged.examEntries={...remote.examEntries};
   for(const [id,item] of Object.entries(local.examEntries||{})){if(!merged.examEntries[id]||item.updatedAt>=merged.examEntries[id].updatedAt)merged.examEntries[id]=item;}
   return merged;
@@ -1489,7 +1503,7 @@ function dailyPool(){
 }
 function quizReady(){
   return Object.values(data.sessions||{}).some(s=>s.day===todayKey() && s.ms>=minimumMs)
-    && (data.daily[todayKey()]||[]).length>=data.goal;
+    && (data.daily[todayKey()]||[]).length>=currentGoal();
 }
 function renderQuizEntry(){
   const quiz=data.quizzes?.[todayKey()];
@@ -2068,7 +2082,16 @@ function init(){
   $("#study-quiz")?.addEventListener("click",()=>{closeStudy();openQuiz();});
   $("#start-review")?.addEventListener("click",startReview);
   $("#start-review-hero")?.addEventListener("click",startReview);
-  $("#edit-goal").addEventListener("click",()=>{const n=prompt("设置每日学习目标（5–100 个单词）",data.goal);if(n===null)return;data.goal=Math.max(5,Math.min(100,parseInt(n,10)||data.goal));saveData();renderHome();toast("每日目标已更新");});
+  $("#edit-goal").addEventListener("click",()=>{
+   const current=currentGoal();
+   const n=prompt("设置每日学习目标（5–100 个单词）",current);
+   if(n===null)return;
+   const next=Math.max(5,Math.min(100,parseInt(n,10)||current));
+   data.goal=next;
+   const plan=data.journey?.["ielts-plan"]?.value;
+   if(plan){plan.minutes=minutesForDailyWords(next,plan.minutes||30);plan.at=Date.now();}
+   saveData();renderHome();toast("每日目标已更新");
+  });
   $("#search-input").addEventListener("input",e=>{
     if(e.isComposing)return;
     clearTimeout(librarySearchTimer);librarySearchTimer=setTimeout(resetLibrarySearch,110);
@@ -2170,9 +2193,11 @@ function init(){
    }
    renderSupport(amount);
   }));
-  mountJourney({loadCet4Library,data:()=>data,save:()=>saveData(),switch:()=>openServiceGate(false),setView,aiGrade,toast});
+  register("words","六级词汇",()=>setView("cet6-vocab"));
+  mountJourney({loadCet4Library,data:()=>data,save:()=>saveData(),switch:()=>openServiceGate(false),setView,aiGrade,toast,onChange:()=>{updateCet6Home();updateCet4Home();if(serviceMode==="ielts")renderHome();}});
   setupReminder();setupPushPrompt();setupStorageSettings();setupOnboarding();setupServiceGate();
-  setupCet4({draftScope:()=>STORAGE_KEY,getState:()=>data.cet4,save:()=>saveData(),toast});
+  setupCet4({draftScope:()=>STORAGE_KEY,getState:()=>data.cet4,save:()=>saveData(),toast,getPlan:()=>data.journey?.["cet4-plan"]?.value});
+  setupCet6({getState:()=>data.cet6,save:()=>saveData(),toast,getPlan:()=>data.journey?.["cet6-plan"]?.value});
   setupCet4Mock({getState:()=>data.cet4,save:()=>saveData(),toast,onSubmit:()=>updateCet4Home()});
   $("#save-profile")?.addEventListener("click",saveAccountProfile);
   $("#forgot-password")?.addEventListener("click",()=>authAction(requestPasswordReset));

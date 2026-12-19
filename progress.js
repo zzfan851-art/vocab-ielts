@@ -44,8 +44,17 @@ export function guestProgress(raw){
   // Import only the vocabulary and daily-study records covered by consent.
   const {words,daily,sessions,customWords,history}=guest;
   const quizzes=mergeQuizzes(guest.quizzes);
-  if(![words,daily,sessions,customWords,quizzes].some(field=>Object.keys(field).length))return null;
-  return {words,daily,sessions,customWords,history,quizzes};
+  const sections={};
+  for(const section of ['cet4','cet6']){
+    const src=guest[section];
+    if(!src||typeof src!=='object')continue;
+    const words6=src.words||{}, daily6=src.daily||{};
+    if(Object.keys(words6).length||Object.keys(daily6).length){
+      sections[section]={words:words6,daily:daily6,streak:Number(src.streak)||0,lastStudy:typeof src.lastStudy==='string'?src.lastStudy:''};
+    }
+  }
+  if(![words,daily,sessions,customWords,quizzes].some(field=>Object.keys(field).length)&&!Object.keys(sections).length)return null;
+  return {words,daily,sessions,customWords,history,quizzes,...sections};
 }
 
 export function updateBusy(view,root,studying,changing){

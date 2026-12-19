@@ -75,6 +75,16 @@ export function normalizeCet4(raw) {
   return out;
 }
 
+export function normalizeCet6(raw) {
+  const c = normalizeCet4(raw);
+  return {
+    words: c.words,
+    daily: c.daily,
+    streak: c.streak,
+    lastStudy: c.lastStudy
+  };
+}
+
 
 function wordScore(state) {
   if (!isObject(state)) return -1;
@@ -174,5 +184,6 @@ export function normalizeSavedData(raw) {
   out.lastStudy = typeof raw.lastStudy === 'string' ? raw.lastStudy : '';
   out.updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : '';
   out.cet4 = normalizeCet4(raw.cet4);
+  out.cet6 = normalizeCet6(raw.cet6);
   return out;
 }

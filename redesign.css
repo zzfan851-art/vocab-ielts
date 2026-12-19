@@ -1194,7 +1194,11 @@ body.dark .cet6-hero{background:radial-gradient(120% 150% at 100% 0%,rgba(117,10
 .cet6-hero h1{font-size:clamp(32px,4vw,48px);line-height:1.1;letter-spacing:-.045em;margin:14px 0;font-weight:650}
 .cet6-hero .hero-accent{color:var(--cet6)}
 .cet6-hero .subheading{font-size:13px;line-height:1.85;max-width:560px}
-.cet6-hero-actions{margin-top:18px}
+.cet6-hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.cet6-theme{--cet4:var(--cet6);--cet4-2:var(--cet6-2);--cet4-3:var(--cet6-3)}
+.quick-icon.cet6{background:var(--cet6-2);color:var(--cet6)}
+.cet6-theme .cet4-lib-hero{border-color:rgba(91,75,196,.16)}
+.cet6-theme .cet4-word[open]{border-color:rgba(91,75,196,.3)}
 .cet6-status{display:inline-flex;align-items:center;border:1px solid rgba(91,75,196,.22);background:var(--cet6-2);color:var(--cet6);border-radius:999px;padding:8px 14px;font-size:11px;font-weight:600}
 .cet6-score-card{min-height:190px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(150deg,var(--cet6-2),var(--surface));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:var(--shadow-sm)}
 .cet6-score-card strong{font-size:68px;line-height:1;color:var(--cet6);letter-spacing:-.05em}

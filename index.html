@@ -62,8 +62,9 @@
         <div class="side-label">大学英语六级</div>
         <nav class="side-nav" aria-label="六级导航">
           <button class="nav-item active" data-view="cet6"><span class="nav-icon">⌂</span> 六级首页</button>
+          <button class="nav-item" data-view="cet6-vocab"><span class="nav-icon">▤</span> 六级词汇 <span class="nav-count" id="cet6-vocab-count"></span></button>
         </nav>
-        <div class="cet6-side-note">能力测试与备考计划</div>
+        <div class="cet6-side-note">六级词汇 · 能力测试 · 备考计划</div>
       </div>
       <div class="sidebar-bottom">
         <div class="side-note">
@@ -393,8 +394,60 @@
         <div id="cet4-stats-body"></div>
       </section>
 
-      <section class="view" id="view-cet6">
-        </section>
+      <section class="view cet6-theme" id="view-cet6">
+        <div class="cet6-hero">
+          <div class="cet6-hero-copy">
+            <div class="eyebrow">CET-6 PREP</div>
+            <h1>大学英语六级<br><span class="hero-accent">词汇与计划</span></h1>
+            <p class="subheading" id="cet6-plan-summary">先完成能力测试或直接制定计划，今天的六级词会按默认目标安排。</p>
+            <div class="cet6-hero-actions">
+              <button class="primary-button" id="cet6-start">开始背六级词 <span>→</span></button>
+              <button class="secondary-button" data-go="cet6-vocab">查看六级词库</button>
+            </div>
+            <div class="cet4-meta"><span>目标分数与考试日跟随你的备考计划</span><span id="cet6-lib-count">资料库加载中…</span></div>
+          </div>
+          <div class="cet6-score-card" aria-hidden="true">
+            <span class="eyebrow">CET-6</span>
+            <strong id="cet6-target-score">—</strong>
+            <small id="cet6-countdown">先定考试日</small>
+            <em id="cet6-daily-goal">每日 20 词</em>
+          </div>
+        </div>
+        <div class="cet4-daily-card" id="cet6-daily-card">
+          <div class="cet4-daily-copy"><span class="eyebrow">TODAY'S CET-6</span><strong id="cet6-daily-title">今天还没有学习六级词汇</strong><small id="cet6-daily-hint">先了解能力，再制定你的六级词计划。</small></div>
+          <div class="cet4-daily-nums"><strong id="cet6-today-learned">0</strong><span>/ <span id="cet6-goal">20</span> 词</span><small>待复习 <b id="cet6-due">0</b></small></div>
+          <div class="cet4-daily-progress"><div class="progress-track"><div class="progress-fill" id="cet6-progress"></div></div></div>
+        </div>
+        <div class="quick-grid cet4-quick">
+          <button type="button" class="quick-card" data-go="cet6-vocab"><span class="quick-icon cet6">A</span><span class="quick-text"><strong>六级词汇</strong><small id="cet6-quick-vocab">开源六级词表</small></span><span class="quick-arrow">→</span></button>
+        </div>
+        <div class="section-heading"><div><div class="eyebrow">YOUR CET-6</div><h2>今日六级词汇</h2></div></div>
+        <div class="cet4-home-stats" id="cet6-home-stats"></div>
+        <p class="cet4-note">六级词表来自 KyleBing/english-vocabulary（BSD-3-Clause）与 cd155/collins-vocabulary（MIT）；仅做去重、字段合并与词频排序。六级听力、阅读、写译与全真模考仍将分阶段建设。</p>
+      </section>
+
+      <section class="view cet6-theme" id="view-cet6-vocab">
+        <div class="page-intro"><div class="eyebrow">CET-6 VOCABULARY</div><h1>六级词汇</h1><p class="subheading">开源六级词表与三模式背词：支持搜索、筛选、查看音标/释义/星级/词频、按计划每日学习与间隔复习。</p></div>
+        <div class="cet4-lib-hero">
+          <div>
+            <strong>六级词汇资料库已接入</strong>
+            <p>5,809 个去重词；当前计划的每日分钟会换算为今日词量，弱项会调整学习模式顺序。</p>
+          </div>
+          <div class="cet4-lib-hero-actions"><button class="secondary-button" data-go="cet6">← 返回六级首页</button><button class="primary-button" id="cet6-start-study">开始学习 / 复习</button></div>
+        </div>
+        <div id="cet6-lib-stats" class="cet4-lib-stats"></div>
+        <div class="cet4-lib-toolbar">
+          <label class="search-box"><span>⌕</span><input id="cet6-lib-search" type="search" placeholder="搜索六级单词或中文释义…" autocomplete="off" aria-label="搜索六级词汇"></label>
+          <div class="cet4-lib-filters" id="cet6-lib-filters" role="group" aria-label="六级词汇筛选"></div>
+        </div>
+        <div id="cet6-lib-list" class="cet4-lib-list" aria-live="polite"></div>
+        <nav class="word-pager" id="cet6-lib-pager" hidden aria-label="六级词汇分页">
+          <button type="button" class="secondary-button" id="cet6-lib-prev">上一页</button>
+          <span id="cet6-lib-page" role="status"></span>
+          <button type="button" class="secondary-button" id="cet6-lib-next">下一页</button>
+        </nav>
+        <div id="cet6-lib-meta" class="cet4-lib-meta"></div>
+      </section>
 
       <section class="view" id="view-stats">
         <div class="page-intro page-intro-actions"><div><div class="eyebrow">YOUR PROGRESS</div><h1>学习统计</h1><p class="subheading">每一次复习，都在为下一次表达做准备。</p></div><button class="secondary-button" data-go="home">回到今日学习</button></div>
@@ -446,6 +499,7 @@
     </div>
     <div id="mobile-nav-cet6" class="mobile-nav-group hidden">
       <button class="mobile-nav-item active" data-view="cet6"><span>⌂</span><small>六级</small></button>
+      <button class="mobile-nav-item" data-view="cet6-vocab"><span>▤</span><small>词汇</small></button>
     </div>
   </nav>
 
@@ -620,8 +674,8 @@
         <button type="button" class="service-option service-option-cet6" data-service="cet6">
           <span class="service-badge cet6">CET-6</span>
           <strong>大学英语六级</strong>
-          <small>词义 · 语境 · 阅读摸底</small>
-          <em>能力测试 · 制定计划</em>
+          <small>六级词汇 · 能力测试 · 备考计划</small>
+          <em>词汇与计划已接入</em>
         </button>
       </div>
       <p class="service-gate-note">三个方向均可独立测评和制定计划。</p>
@@ -632,6 +686,12 @@
     <section class="study-modal cet4-study-modal" role="dialog" aria-modal="true" aria-labelledby="cet4-study-title">
       <div class="study-top"><div class="eyebrow">CET-4 VOCAB</div><button class="close-button" id="cet4-study-close" aria-label="关闭">×</button></div>
       <div id="cet4-study-body"></div>
+    </section>
+  </div>
+  <div class="modal-backdrop" id="cet6-study-modal" aria-hidden="true">
+    <section class="study-modal cet4-study-modal" role="dialog" aria-modal="true" aria-label="六级词汇学习">
+      <div class="study-top"><div class="eyebrow">CET-6 VOCAB</div><button class="close-button" id="cet6-study-close" aria-label="关闭">×</button></div>
+      <div id="cet6-study-body"></div>
     </section>
   </div>
   <div class="modal-backdrop" id="whats-new-modal" aria-hidden="true">

@@ -6,7 +6,7 @@ const modules={}
 export function register(key,label,fn){modules[key]={label,fn}}
 export const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 export function get(k,m=mode){return api.data().journey?.[m+'-'+k]?.value}
-export function put(k,value,m=mode){(api.data().journey??={})[m+'-'+k]={value,at:Date.now()};api.save()}
+export function put(k,value,m=mode){(api.data().journey??={})[m+'-'+k]={value,at:Date.now()};api.save();api.onChange?.()}
 export function btn(label,action,primary=false){
  return `<button type="button" data-j="${actions.push(action)-1}" class="${primary?'accent':''}">${esc(label)}</button>`
 }

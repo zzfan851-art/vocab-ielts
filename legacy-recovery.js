@@ -14,11 +14,16 @@ export function progressOnly(raw){
  for(const k of ['words','daily','sessions','customWords','history','quizzes','examEntries','examArchive','aiGrades']){
    if(Object.keys(n[k]||{}).length)out[k]=n[k];
  }
- const c={};
- for(const k of ['words','daily','practice','writing','translation','mistakes','plan','exams']){
-   if(Object.keys(n.cet4[k]||{}).length)c[k]=n.cet4[k];
+ for(const section of ['cet4','cet6']){
+   const c={};
+   for(const k of ['words','daily','practice','writing','translation','mistakes','plan','exams']){
+     if(Object.keys(n[section]?.[k]||{}).length)c[k]=n[section][k];
+   }
+   for(const k of ['streak','lastStudy']){
+     if(n[section]?.[k]!==undefined&&n[section]?.[k]!=='')c[k]=n[section][k];
+   }
+   if(Object.keys(c).length)out[section]=c;
  }
- if(Object.keys(c).length)out.cet4=c;
  if(Object.keys(out).length&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(n.lastStudy)){
    out.lastStudy=n.lastStudy;out.streak=n.streak;
  }

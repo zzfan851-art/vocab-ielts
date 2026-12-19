@@ -4,8 +4,10 @@ import { analyzeWriting } from './grading.js';
 import { isAnswerCorrect } from './learning-engine.js';
 import { createListenAudio, listenRate, listenRateSelect } from './listening-audio.js';
 import { openCet4WrongPractice } from './cet4-wrong-practice.js';
+import { dailyWordsForPlan, modeOrderForPlan } from './study-plan.js';
 
-const GOAL = 20;
+const DEFAULT_GOAL = 20;
+function goal() { return dailyWordsForPlan(deps.getPlan?.(), DEFAULT_GOAL); }
 let deps = {};
 let practicePack = null;
 let practicePackData = null;
@@ -104,9 +106,9 @@ async function startStudy() {
   const words = s.words || {};
   const due = lib.words.filter(w => words[w.word] && words[w.word].nextAt && words[w.word].nextAt <= now);
   const fresh = lib.words.filter(w => !words[w.word] && w.word.length > 2 && (!w.frq || w.frq > 100)).sort((a, b) => a.word.localeCompare(b.word, 'en'));
-  const items = [...due.slice(0, 12), ...fresh.slice(0, Math.max(0, GOAL - Math.min(due.length, 12)))];
+  const items = [...due.slice(0, 12), ...fresh.slice(0, Math.max(0, goal() - Math.min(due.length, 12)))];
   if (!items.length) { deps.toast?.('今天的四级词都学完了，去练一组听力或阅读吧'); return; }
-  session = { items, index: 0, mode: 0, revealed: false, attempts: 0, known: 0, wrong: 0, spoken: '' };
+  session = { items, index: 0, mode: 0, order: modeOrderForPlan(deps.getPlan?.()), revealed: false, attempts: 0, known: 0, wrong: 0, spoken: '' };
   $('#cet4-study-modal').classList.add('open');
   $('#cet4-study-modal').setAttribute('aria-hidden', 'false');
   renderStudyCard();
@@ -125,7 +127,7 @@ function renderStudyCard() {
   body.replaceChildren();
   if (session.index >= session.items.length) return renderStudyDone(body);
   const item = session.items[session.index];
-  const mode = CET4_MODES[session.mode] || 'recognition';
+  const mode = session.order?.[session.mode] || CET4_MODES[session.mode] || 'recognition';
   const top = node('div', 'cet4-study-top');
   top.append(node('span', 'eyebrow', `CET-4 词汇 · ${session.index + 1}/${session.items.length} · 模式 ${session.mode + 1}/3`));
   top.append(node('span', 'cet4-study-count', `通过 ${session.known} · 待加强 ${session.wrong}`));
@@ -261,7 +263,7 @@ function speakText(text, onDone, rate = 0.92) {
 function renderStudyDone(body) {
   body.append(node('div', 'eyebrow', 'SESSION COMPLETE'));
   body.append(node('h2', undefined, '今天的一组四级词完成了'));
-  const summary = node('p', 'cet4-study-summary', `三模式通过 ${session.known} 个 · 今日已学 ${todayLearned()} / ${GOAL} 词`);
+  const summary = node('p', 'cet4-study-summary', `三模式通过 ${session.known} 个 · 今日已学 ${todayLearned()} / ${goal()} 词`);
   body.append(summary);
   const hint = node('p', 'cet4-study-hint', '明天会自动安排复习；也可以现在去练一组听力或阅读。');
   body.append(hint);
@@ -285,14 +287,14 @@ export function updateCet4Home() {
   const totalToday = todayLearned();
   const setText = (id, value) => { const el = $(id); if (el) el.textContent = value; };
   setText('cet4-today-learned', totalToday);
-  setText('cet4-goal', GOAL);
+  setText('cet4-goal', goal());
   setText('cet4-due', dueCount());
   const progress = $('cet4-progress');
-  if (progress) progress.style.width = `${Math.min(100, totalToday / GOAL * 100)}%`;
+  if (progress) progress.style.width = `${Math.min(100, totalToday / goal() * 100)}%`;
   const title = $('cet4-daily-title');
-  if (title) title.textContent = totalToday >= GOAL ? '今日四级目标已达成' : totalToday > 0 ? '继续完成今天的四级词' : '今天还没有学习四级词汇';
+  if (title) title.textContent = totalToday >= goal() ? '今日四级目标已达成' : totalToday > 0 ? '继续完成今天的四级词' : '今天还没有学习四级词汇';
   const hint = $('cet4-daily-hint');
-  if (hint) hint.textContent = totalToday >= GOAL ? '可以去四级练习保持手感。' : `距离今日目标还差 ${Math.max(0, GOAL - totalToday)} 个词。`;
+  if (hint) hint.textContent = totalToday >= goal() ? '可以去四级练习保持手感。' : `距离今日目标还差 ${Math.max(0, goal() - totalToday)} 个词。`;
   const stats = $('cet4-home-stats');
   if (stats) {
     const words = Object.values(s.words || {});
@@ -889,7 +891,7 @@ export async function renderCet4Stats() {
   grid.append(
     statBig('已学四级词', learned, '累计学过的词'),
     statBig('已掌握', mastered, '三模式通过'),
-    statBig('今日学习', todayLearned(), `目标 ${GOAL} 词`),
+    statBig('今日学习', todayLearned(), `目标 ${goal()} 词`),
     statBig('连续学习', Number(s.streak) || 0, '天')
   );
   body.append(grid);
