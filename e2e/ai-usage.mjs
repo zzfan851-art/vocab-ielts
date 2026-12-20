@@ -5,8 +5,14 @@ import {readFileSync} from "node:fs";
 const {PGlite}=createRequire(import.meta.url)("@electric-sql/pglite");
 const db=new PGlite();
 try {
-  await db.exec("create schema auth; create table auth.users(id uuid primary key); create role service_role;");
+  await db.exec("create schema auth; create table auth.users(id uuid primary key); create role service_role; create role anon; create role authenticated; alter default privileges in schema public grant execute on functions to anon, authenticated;");
   await db.exec(readFileSync(new URL("../sql/ai-usage.sql",import.meta.url),"utf8"));
+  for(const fn of ['reserve_ai_usage(uuid,text)','finalize_ai_usage(text,integer)','release_ai_usage(text)']){
+    for(const role of ['anon','authenticated','service_role']){
+      const result=await db.query("select has_function_privilege($1::name,$2::text,'execute') as allowed",[role,'public.'+fn]);
+      assert.equal(result.rows[0].allowed,role==='service_role',role+' '+fn);
+    }
+  }
   const user="00000000-0000-0000-0000-000000000001";
   await db.exec(`insert into auth.users values ('${user}')`);
   const reserve=async()=>(await db.query(`select public.reserve_ai_usage('${user}','writing') as r`)).rows[0].r;

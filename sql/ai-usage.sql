@@ -69,9 +69,9 @@ begin
 end;
 $$;
 
-revoke all on function public.reserve_ai_usage(uuid, text) from public;
-revoke all on function public.finalize_ai_usage(text, integer) from public;
-revoke all on function public.release_ai_usage(text) from public;
+revoke all on function public.reserve_ai_usage(uuid, text) from public, anon, authenticated;
+revoke all on function public.finalize_ai_usage(text, integer) from public, anon, authenticated;
+revoke all on function public.release_ai_usage(text) from public, anon, authenticated;
 grant execute on function public.reserve_ai_usage(uuid, text) to service_role;
 grant execute on function public.finalize_ai_usage(text, integer) to service_role;
 grant execute on function public.release_ai_usage(text) to service_role;
