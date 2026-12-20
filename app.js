@@ -11,6 +11,7 @@ import {renderCet6Vocab} from "./cet6-lib.js";
 import {setupCet6, updateCet6Home, addWordToStudy as addCet6Word} from "./cet6-features.js";
 import {DEFAULT_PROFILE, AVATAR_PRESETS, normalizeProfile, displayName, initialsOf, paintAvatar, fileToAvatar} from "./profile.js";
 import {randomId} from "./compat.js";
+import {emailFormatProblem} from "./email-input.js";
 import {normalizeSavedData, normalizeCet4, normalizeCet6, mergeWordRecord, mergeCet4WordRecord, mergeCet4Exams, mergeCet4Draft} from "./data-compat.js";
 import {analyzeWriting, analyzeSpeaking} from "./grading.js";
 import {clearStore} from "./exam-library.js";
@@ -1392,11 +1393,12 @@ function syncFromCloud(){
   });
   return syncQueue;
 }
-function authErrorMessage(error){
+function authErrorMessage(error,{emailSend=false}={}){
   const raw=String(error?.message||"").toLowerCase(),code=String(error?.code||"");
-  if(error?.status===429||code==="over_email_send_rate_limit"||raw.includes("rate limit"))return "邮件发送次数已达上限，请先检查收件箱和垃圾邮件，稍后再试";
+  if(code==="over_email_send_rate_limit"||raw.includes("email rate limit")||(emailSend&&(error?.status===429||raw.includes("rate limit"))))return "邮件发送次数已达上限，请先检查收件箱和垃圾邮件，稍后再试";
+  if(error?.status===429||code==="over_request_rate_limit"||raw.includes("rate limit"))return "操作过于频繁，请稍后再试";
   if(raw.includes("already registered")||raw.includes("user already"))return "该邮箱已注册，请直接登录；如邮箱尚未验证，可点「重发验证邮件」";
-  if(raw.includes("invalid email")||raw.includes("invalid format")||raw.includes("unable to validate email"))return "邮箱格式不正确";
+  if(code==="email_address_invalid"||raw.includes("invalid email")||raw.includes("invalid format")||raw.includes("unable to validate email")||(raw.includes("email address")&&raw.includes("invalid")))return "邮箱格式不正确";
   if(code==="weak_password"||raw.includes("password should be at least")||raw.includes("password is too short")||raw.includes("weak password"))return "密码不符合要求（至少 6 位）";
   if(raw.includes("password")&&(raw.includes("failed")||raw.includes("error")||raw.includes("unable")||raw.includes("could not")))return "密码修改失败，请稍后重试";
   if(raw.includes("email not confirmed"))return "邮箱还未完成验证，请查收验证邮件；如未收到，可点「重发验证邮件」";
@@ -1406,6 +1408,10 @@ function authErrorMessage(error){
   if(raw.includes("failed to fetch")||raw.includes("fetch failed")||raw.includes("network")||code==="network_error")return "网络异常，请检查网络后重试";
   if(raw.includes("error sending")||raw.includes("smtp")||raw.includes("could not send"))return "邮件服务暂时不可用，请稍后再试";
   return error?.message||"服务暂时不可用，请稍后重试";
+}
+function authClientError(message){
+ setSyncStatus(message,"bad");
+ toast(message);
 }
 function authAction(task){
  if(authBusy)return;
@@ -1425,10 +1431,12 @@ function authAction(task){
 }
 async function requestPasswordReset(){
  const email=$("#account-email").value.trim();
- if(!email){toast("请先填写邮箱地址，再点忘记密码");return;}
+ if(!email)return authClientError("请先填写邮箱地址");
+ const problem=emailFormatProblem(email);
+ if(problem)return authClientError(problem);
  if(!supabaseClient){toast("云端服务未连接，请稍后再试");return;}
  const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
- if(error){const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}
+ if(error){const message=authErrorMessage(error,{emailSend:true});setSyncStatus(message,"bad");toast(message);}
  else{setSyncStatus("重置邮件已发送：如果按钮点不动，复制邮件里的链接到浏览器打开","good");toast("重置密码邮件已发送，请查收（含垃圾箱）");}
 }
 async function consumeRecoveryLink(){
@@ -1458,20 +1466,24 @@ async function consumeRecoveryLink(){
 }
 async function resendVerification(){
  const email=currentUser?.email||$("#account-email").value.trim();
- if(!email){toast("请先填写邮箱地址，再重发验证邮件");return;}
+ if(!email)return authClientError("请先填写邮箱地址");
+ const problem=emailFormatProblem(email);
+ if(problem)return authClientError(problem);
  if(!supabaseClient){await startCloud();}
  if(!supabaseClient){toast("云端服务暂不可用，请稍后再试");return;}
  const {error}=await supabaseClient.auth.resend({type:"signup",email});
- if(error)toast(authErrorMessage(error));
- else toast("验证邮件已重新发送，请查收邮箱");
+ if(error){const message=authErrorMessage(error,{emailSend:true});setSyncStatus(message,"bad");toast(message);}
+ else{setSyncStatus("验证邮件已重新发送，请查收邮箱","good");toast("验证邮件已重新发送，请查收邮箱");}
 }
 async function resetByEmailCode(){
  const email=$("#account-email").value.trim();
  const code=$("#reset-code").value.trim();
  const password=$("#reset-code-password").value;
- if(!email){toast("请先填写邮箱地址");return;}
- if(!/^\d{6,10}$/.test(code)){toast("请输入邮件中的 8 位验证码");return;}
- if(password.length<6){toast("新密码至少 6 位");return;}
+ if(!email)return authClientError("请先填写邮箱地址");
+ const problem=emailFormatProblem(email);
+ if(problem)return authClientError(problem);
+ if(!/^\d{6,10}$/.test(code))return authClientError("请输入邮件中的 8 位验证码");
+ if(password.length<6)return authClientError("新密码至少 6 位");
  if(!supabaseClient){await startCloud();}
  if(!supabaseClient){toast("云端服务暂不可用，请稍后重试");return;}
  try{
@@ -1521,16 +1533,24 @@ async function deleteCloudData(){
 }
 async function signIn(){
   const email=$("#account-email").value.trim(),password=$("#account-password").value;
-  if(!email||!password){toast("请输入邮箱和密码");return;}
+  if(!email&&!password)return authClientError("请输入邮箱和密码");
+  if(!email)return authClientError("请输入邮箱地址");
+  if(!password)return authClientError("请输入密码");
+  const problem=emailFormatProblem(email);
+  if(problem)return authClientError(problem);
   const {error}=await supabaseClient.auth.signInWithPassword({email,password});
   if(error){const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}
   else{toast("登录成功");pendingProfilePrompt=true;setTimeout(()=>{if(pendingProfilePrompt){pendingProfilePrompt=false;maybePromptProfile();}},3500);}
 }
 async function signUp(){
   const email=$("#account-email").value.trim(),password=$("#account-password").value;
-  if(!email||password.length<6){toast("请输入邮箱，并设置至少 6 位密码");return;}
+  if(!email&&password.length<6)return authClientError("请输入邮箱，并设置至少 6 位密码");
+  if(!email)return authClientError("请输入邮箱地址");
+  const problem=emailFormatProblem(email);
+  if(problem)return authClientError(problem);
+  if(password.length<6)return authClientError("密码至少 6 位");
   const {data:result,error}=await supabaseClient.auth.signUp({email,password});
-  if(error){record(supabaseClient,"signup_failed",error);const message=authErrorMessage(error);setSyncStatus(message,"bad");toast(message);}
+  if(error){record(supabaseClient,"signup_failed",error);const message=authErrorMessage(error,{emailSend:true});setSyncStatus(message,"bad");toast(message);}
   else if(!result.user?.identities?.length){setSyncStatus("该邮箱已注册，如邮箱尚未验证，可点「重发验证邮件」","bad");toast("该邮箱已注册，如邮箱尚未验证，可点「重发验证邮件」");}
   else if(!result.session){setSyncStatus("注册成功，请查收邮箱完成验证","good");toast("验证邮件已发送");}
   else{toast("注册成功");pendingProfilePrompt=true;setTimeout(()=>{if(pendingProfilePrompt){pendingProfilePrompt=false;maybePromptProfile();}},3500);}
