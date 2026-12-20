@@ -24,6 +24,10 @@ try {
   const again=await reserve();
   assert.equal(again.reserved,true);
   assert.equal(again.used,20);
+  await db.exec(`update public.ai_usage set pending_until=now()-interval '1 second' where id='${again.id}'`);
+  assert.equal((await db.query(`select public.finalize_ai_usage('${again.id}',123) as ok`)).rows[0].ok,false);
+  assert.equal((await reserve()).reserved,true);
+  assert.equal((await db.query(`select public.release_ai_usage('${again.id}') as ok`)).rows[0].ok,true);
   const total=await db.query("select count(*)::int as n, count(tokens)::int as finalized from public.ai_usage");
   assert.deepEqual(total.rows[0],{n:20,finalized:1});
   await db.exec(`insert into public.ai_usage(user_id,kind,created_at) values ('${user}','writing',now()-interval '25 hours')`);

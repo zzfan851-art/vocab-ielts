@@ -32,10 +32,10 @@ export function progressOnly(raw){
  if(!Object.keys(out).length)throw Error('没有可恢复的学习进度');
  return out;
 }
-export function commitRecovery(store,key,source,before,next){
+export function commitRecovery(store,key,source,before,next,claim="claimed"){
  if(!eligible(store)||store.getItem(legacyKey)!==source||store.getItem(key)!==before)throw Error('记录有变化，请刷新后重试');
  const encoded=JSON.stringify(next);
- store.setItem(claimKey,'claimed');
+ store.setItem(claimKey,claim);
  try{store.setItem(key,encoded);}
  catch(e){store.removeItem(claimKey);throw e;}
 }

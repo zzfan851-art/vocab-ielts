@@ -102,12 +102,12 @@ test('模式合并不被 false 覆盖', () => {
   assert.deepEqual(merged.modes, { recognition: true, listening: true, typing: true });
 });
 
-test('四级单词多端进度合并不丢失模式与掌握状态', () => {
+test('四级单词多端合并保留历史模式并采用最新学习状态', () => {
   const a = { seen: 3, known: 1, wrong: 0, status: 'mastered', lastAt: '2026-12-13T10:00:00.000Z', modes: { recognition: true, listening: true, typing: true } };
   const b = { seen: 1, known: 0, wrong: 0, status: 'learning', lastAt: '2026-12-13T11:00:00.000Z', modes: { recognition: true } };
   const merged = mergeCet4WordRecord(a, b);
   assert.equal(merged.known, 1);
-  assert.equal(merged.status, 'mastered');
+  assert.equal(merged.status, 'learning');
   assert.equal(merged.seen, 3);
   assert.deepEqual(merged.modes, { recognition: true, listening: true, typing: true });
 });
@@ -144,4 +144,21 @@ test("a submitted mock is not resurrected by a stale remote draft",()=>{
   const draft={id:"old",updatedAt:5};
   assert.equal(mergeCet4Draft(null,draft,[{id:"old"}]),null);
   assert.equal(mergeCet4Draft({id:"new",updatedAt:1},draft,[{id:"old"}]).id,"new");
+});
+
+test('四六级缺失复习时间自动修复，时间相同时优先复习，交换合并顺序结果一致', () => {
+  const lastAt='2026-12-20T01:00:00Z';
+  const learning={status:'learning',lastAt,wrong:1};
+  const mastered={status:'mastered',lastAt,known:2,nextAt:Date.parse(lastAt)+86400000};
+  const raw={words:{a:learning}};
+  const normalized=normalizeSavedData({cet4:raw,cet6:raw});
+  for(const s of [normalized.cet4,normalized.cet6]){
+    const word=s.words.a;
+    assert.equal(word.nextAt,Date.parse(lastAt)+600000);
+    const merged=mergeCet4WordRecord(mastered,word);
+    assert.deepEqual(merged,mergeCet4WordRecord(word,mastered));
+    assert.equal(merged.status,'learning');
+    assert.equal(merged.nextAt,word.nextAt);
+    assert.equal(merged.known,2);
+  }
 });

@@ -57,6 +57,12 @@ export function normalizeCet4(raw) {
   if (!isObject(raw)) return {};
   const out = { ...raw };
   out.words = normalizeWords(raw.words);
+  // 旧版首次答错后退出的记录没有复习时间。
+  for (const [key, word] of Object.entries(out.words)) {
+    if (word.status === 'learning' && !(Number(word.nextAt) > 0)) {
+      out.words[key] = { ...word, nextAt: stamp(word.lastAt) + 600000 };
+    }
+  }
   out.daily = normalizeDaily(raw.daily);
   out.practice = objectOf(raw.practice);
   out.writing = objectOf(raw.writing);
@@ -148,7 +154,11 @@ export function mergeWordRecord(local, remote) {
 export function mergeCet4WordRecord(local, remote) {
   if (!isObject(local)) return remote;
   if (!isObject(remote)) return local;
-  const base = stamp(remote.lastAt) > stamp(local.lastAt) ? remote : local;
+  // 同时作答时优先保留待加强状态，其次取更早的复习时间。
+  const delta = stamp(remote.lastAt) - stamp(local.lastAt)
+    || Number(remote.status === 'learning') - Number(local.status === 'learning')
+    || (Number(local.nextAt) || 0) - (Number(remote.nextAt) || 0);
+  const base = delta > 0 ? remote : local;
   const localModes = isObject(local.modes) ? local.modes : {};
   const remoteModes = isObject(remote.modes) ? remote.modes : {};
   const modes = {};
@@ -159,8 +169,7 @@ export function mergeCet4WordRecord(local, remote) {
     seen: Math.max(Number(local.seen) || 0, Number(remote.seen) || 0),
     known: Math.max(Number(local.known) || 0, Number(remote.known) || 0),
     wrong: Math.max(Number(local.wrong) || 0, Number(remote.wrong) || 0),
-    status: local.status === 'mastered' || remote.status === 'mastered' ? 'mastered' : base.status,
-    lastAt: stamp(remote.lastAt) > stamp(local.lastAt) ? remote.lastAt : local.lastAt
+    status: base.status ?? (base === local ? remote : local).status
   };
 }
 

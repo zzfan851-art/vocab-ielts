@@ -87,3 +87,10 @@ test('A5: pending advance is bound to round, day, question and account', () => {
   assert.equal(canAdvancePending(captured, captured, {...env, mode: 1}), false, 'next mode');
   assert.equal(canAdvancePending(captured, captured, {...env, word: 'beta'}), false, 'different word');
 });
+
+test('首次答错即退出仍会在十分钟后复习',()=>{
+  const state={words:{}};
+  recordWordError(state,'alpha',NOW);
+  assert.equal(state.words.alpha.nextAt,NOW+RETRY_MS);
+  assert.equal(state.daily,undefined);
+});

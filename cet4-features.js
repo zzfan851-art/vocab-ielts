@@ -141,6 +141,14 @@ function renderStudyCard() {
   body.replaceChildren();
   if (session.index >= session.items.length) return renderStudyDone(body);
   const item = session.items[session.index];
+  const captured = session, cardIndex = captured.index, cardMode = captured.mode;
+  function activeCard() {
+    if (captured !== session || cardIndex !== captured.index || cardMode !== captured.mode) return false;
+    if (canAdvancePending(captured, session, { dayKey: todayKey(), account: deps.getAccountKey?.() })) return true;
+    closeStudy();
+    deps.toast?.('日期或账号已变更，请重新开始本轮学习');
+    return false;
+  }
   const mode = session.order?.[session.mode] || CET4_MODES[session.mode] || 'recognition';
   const top = node('div', 'cet4-study-top');
   top.append(node('span', 'eyebrow', `CET-4 词汇 · ${session.index + 1}/${session.items.length} · 模式 ${session.mode + 1}/3`));
@@ -165,7 +173,7 @@ function renderStudyCard() {
       card.append(answer);
     } else {
       const reveal = node('button', 'reveal-button', '显示释义 ↓');
-      reveal.type = 'button'; reveal.addEventListener('click', () => { session.revealed = true; renderStudyCard(); });
+      reveal.type = 'button'; reveal.addEventListener('click', () => { if (!activeCard()) return; session.revealed = true; renderStudyCard(); });
       card.append(reveal);
     }
   } else if (mode === 'listening') {
@@ -181,13 +189,13 @@ function renderStudyCard() {
     const actions = node('div', 'study-actions');
     if (!session.revealed) {
       const show = node('button', 'primary-button', '显示释义');
-      show.type = 'button'; show.addEventListener('click', () => { session.revealed = true; renderStudyCard(); });
+      show.type = 'button'; show.addEventListener('click', () => { if (!activeCard()) return; session.revealed = true; renderStudyCard(); });
       actions.append(show);
     } else {
       const no = node('button', 'secondary-button', '还不熟');
-      no.type = 'button'; no.addEventListener('click', () => { session.revealed = true; session.wrong += 1; session.roundWrong += 1; recordWordError(state(), item.word); save(); updateCet4Home(); renderStudyCard(); });
+      no.type = 'button'; no.addEventListener('click', () => { if (!activeCard()) return; session.revealed = true; session.wrong += 1; session.roundWrong += 1; recordWordError(state(), item.word); save(); updateCet4Home(); renderStudyCard(); });
       const yes = node('button', 'primary-button', '认识这个词');
-      yes.type = 'button'; yes.addEventListener('click', () => advanceCet4(item, 'recognition'));
+      yes.type = 'button'; yes.addEventListener('click', () => activeCard() && advanceCet4(item, 'recognition'));
       actions.append(no, yes);
     }
     body.append(actions);
@@ -201,14 +209,13 @@ function renderStudyCard() {
     form.append(input, submit);
     form.addEventListener('submit', event => {
       event.preventDefault();
-      if (!session) return;
+      if (input.disabled || !activeCard()) return;
       if (isAnswerCorrect(item.word, input.value)) {
         feedback.textContent = '正确！进入下一步…'; feedback.className = 'cet4-study-feedback good';
         input.disabled = true; submit.disabled = true;
-        const captured = session, index = captured.index, expectedMode = captured.mode, word = item.word;
         advanceTimer = setTimeout(() => {
           advanceTimer = null;
-          if (!canAdvancePending(captured, session, { dayKey: todayKey(), account: deps.getAccountKey?.(), index, mode: expectedMode, word })) return;
+          if (!activeCard()) return;
           advanceCet4(item, mode);
         }, 450);
       } else {

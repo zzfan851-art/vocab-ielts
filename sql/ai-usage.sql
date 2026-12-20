@@ -7,6 +7,8 @@ create table if not exists public.ai_usage (
   created_at timestamptz not null default now()
 );
 alter table public.ai_usage enable row level security;
+-- 仅新预占有过期时间，保留旧版本无 tokens 的已使用记录。
+alter table public.ai_usage add column if not exists pending_until timestamptz;
 create index if not exists ai_usage_user_time_idx on public.ai_usage (user_id, created_at desc);
 
 -- 原子预占：按用户串行化 24h 配额，成功后插入待结算记录；返回 {reserved,id,used,remaining}。
@@ -24,12 +26,13 @@ begin
   select count(*) into v_used
     from public.ai_usage
    where user_id = p_user_id
-     and created_at >= now() - interval '24 hours';
+     and created_at >= now() - interval '24 hours'
+     and (pending_until is null or pending_until > now());
   if v_used >= 20 then
     return jsonb_build_object('reserved', false, 'used', v_used, 'remaining', 0);
   end if;
-  insert into public.ai_usage (user_id, kind)
-  values (p_user_id, p_kind)
+  insert into public.ai_usage (user_id, kind, pending_until)
+  values (p_user_id, p_kind, now() + interval '10 minutes')
   returning id into v_id;
   return jsonb_build_object('reserved', true, 'id', v_id::text, 'used', v_used + 1, 'remaining', 19 - v_used);
 end;
@@ -44,9 +47,9 @@ set search_path = public, pg_temp
 as $$
 begin
   update public.ai_usage
-     set tokens = coalesce(p_tokens, 0)
+     set tokens = coalesce(p_tokens, 0), pending_until = null
    where id = p_id::bigint
-     and tokens is null;
+     and tokens is null and pending_until > now();
   return found;
 end;
 $$;
@@ -61,7 +64,7 @@ as $$
 begin
   delete from public.ai_usage
    where id = p_id::bigint
-     and tokens is null;
+     and tokens is null and pending_until is not null;
   return found;
 end;
 $$;

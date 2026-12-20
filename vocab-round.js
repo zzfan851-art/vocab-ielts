@@ -10,6 +10,7 @@ export function recordWordError(state, word, now = Date.now()) {
     ...prev,
     wrong: (Number(prev.wrong) || 0) + 1,
     status: 'learning',
+    nextAt: now + RETRY_MS,
     lastAt: new Date(now).toISOString()
   };
   state.words ??= {};

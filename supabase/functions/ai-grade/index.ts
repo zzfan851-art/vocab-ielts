@@ -83,7 +83,12 @@ Deno.serve(async (req) => {
   if (!reservation?.reserved) return json({ error: `今天的 AI 批改次数已用完（每天 ${DAILY_LIMIT} 次），明天再来` }, 429);
   const reservationId = String(reservation.id);
   const release = async () => {
-    try { await admin.rpc("release_ai_usage", { p_id: reservationId }); } catch { /* 释放失败时保留预占，避免并发多算 */ }
+    try {
+      const { data, error } = await admin.rpc("release_ai_usage", { p_id: reservationId });
+      if (error || data !== true) console.warn("AI quota release unconfirmed");
+    } catch {
+      console.warn("AI quota release unavailable");
+    }
   };
 
   const system = kind === "speaking"
@@ -115,7 +120,9 @@ Deno.serve(async (req) => {
     await release();
     return json({ error: "AI 服务返回错误", detail: detail.slice(0, 200) }, 502);
   }
-  const completion = await apiResponse.json();
+  let completion;
+  try { completion = await apiResponse.json(); }
+  catch { await release(); return json({ error: "AI 返回格式异常，请重试" }, 502); }
   const content = completion?.choices?.[0]?.message?.content || "";
   let result: any;
   try { result = JSON.parse(content); } catch { await release(); return json({ error: "AI 返回格式异常，请重试" }, 502); }
@@ -123,11 +130,16 @@ Deno.serve(async (req) => {
   if (!check.ok) { await release(); return json({ error: "AI 返回格式异常，请重试" }, 502); }
 
   const tokenCount = Number(completion?.usage?.total_tokens);
-  const { error: finalizeError } = await admin.rpc("finalize_ai_usage", {
-    p_id: reservationId,
-    p_tokens: Number.isFinite(tokenCount) ? tokenCount : 0
-  });
-  if (finalizeError) { await release(); return json({ error: "配额记录失败，请重试" }, 500); }
+  try {
+    const { data, error } = await admin.rpc("finalize_ai_usage", {
+      p_id: reservationId,
+      p_tokens: Number.isSafeInteger(tokenCount) && tokenCount >= 0 ? tokenCount : 0
+    });
+    if (error || data !== true) throw new Error("AI quota settlement failed");
+  } catch {
+    await release();
+    return json({ error: "配额记录失败，请重试" }, 500);
+  }
   const remaining = Number.isFinite(Number(reservation.remaining))
     ? Number(reservation.remaining)
     : Math.max(0, DAILY_LIMIT - Number(reservation.used || DAILY_LIMIT));

@@ -1009,7 +1009,7 @@ function maybePromptProfile(){
  },600);
 }
 import {legacyKey,claimKey,eligible,progressOnly,commitRecovery} from './legacy-recovery.js';
-import {clearMergeBackup,describeMergeBackup,readMergeBackup,writeMergeBackup} from './recovery-backup.js';
+import {undoLocalMerge,describeMergeBackup,readMergeBackup,commitWithBackup} from './recovery-backup.js';
 function showLegacy(){
  const panel=$("#legacy-panel");
  panel.classList.add("hidden");
@@ -1028,21 +1028,26 @@ function showMergeBackup(){
  const note=$("#pre-merge-note");
  if(note)note.textContent=`已保存合并前备份：${describeMergeBackup(rec)}`;
 }
-function restorePreMerge(){
- const rec=readMergeBackup(localStorage,STORAGE_KEY);
+async function restorePreMerge(){
+ const key=STORAGE_KEY,id=currentUser?.id,target=id||"guest",epoch=accountEpoch,rev=localRevision;
+ const rec=readMergeBackup(localStorage,key);
  if(!rec)return toast("没有可恢复的合并前备份");
- const target=currentUser?.id||"guest";
- if(rec.targetId!==target)return toast("备份属于另一账号，请切回原账号后再恢复");
- if(!confirm(`将本机记录恢复到合并前（${describeMergeBackup(rec)}）。\n仅恢复本机；若合并结果已同步到云端，云端可能仍保留合并后的数据，自动同步将暂停。是否继续？`))return;
+ const safe=()=>!switching&&!deletingCloud&&!recoveryMode&&!editingExam()&&!studyClock&&!dataLoadCorrupt&&
+   key===STORAGE_KEY&&epoch===accountEpoch&&rev===localRevision&&id===currentUser?.id&&rec.targetId===target;
+ if(!safe())return toast("请结束学习并核对账号后再试");
+ if(!confirm(`撤销本机合并（${describeMergeBackup(rec)}）？若合并后已有新进度，将停止撤销。云端记录不会回滚，自动同步将暂停。`))return;
  try{
-   if(rec.before)localStorage.setItem(STORAGE_KEY,rec.before);
-   else localStorage.removeItem(STORAGE_KEY);
-   if(currentUser){try{localStorage.setItem(STORAGE_KEY+":cloud","paused");}catch{}}
-   clearMergeBackup(localStorage,STORAGE_KEY);
-   closeAccount();
-   toast("已恢复合并前本机记录，正在刷新");
-   setTimeout(()=>location.reload(),300);
- }catch{toast("恢复失败，请先导出当前备份并检查存储空间");}
+   const restore=()=>withAccountLock(id,()=>{
+     if(!safe())throw Error("账号或进度已变更，请刷新后再试");
+     const released=undoLocalMerge(localStorage,key,rec,target,claimKey);
+     clearTimeout(syncTimer);
+     switching=true;
+     toast(released?"已撤销，可切换账号后重新认领旧记录":"本机已恢复，云端记录未更改");
+     setTimeout(()=>location.reload(),600);
+   });
+   if(navigator.locks?.request)await navigator.locks.request(claimKey,restore);
+   else await restore();
+ }catch(error){toast(error.name==="Error"?error.message:"无法安全恢复，请检查存储空间并导出备份");}
 }
 async function recoverLegacy(){
  const id=currentUser?.id,epoch=accountEpoch,key=STORAGE_KEY,rev=localRevision;
@@ -1050,7 +1055,7 @@ async function recoverLegacy(){
     epoch===accountEpoch&&id===currentUser?.id&&key===storageKey(id)&&key===STORAGE_KEY&&rev===localRevision;
  const status=$("#legacy-status");
  if(!safe()){status.textContent="请结束学习并等待账号切换完成后再试";return;}
- const target=id?"账号 "+(currentUser.email||id)+"（同步时将上传到云端）":"本机游客（其他使用者也能查看。若要同步完整记录，请先取消并登录目标账号）";
+ const target=id?"账号 "+(currentUser.email||id)+"（恢复后暂停自动同步，核对后点击同步上传）":"本机游客（其他使用者也能查看。若要同步完整记录，请先取消并登录目标账号）";
  if(!confirm("旧版共用存储无法识别账号。请确认此设备的旧记录全部属于你。将合并到"+target+"，仅可认领一次。多人混用请取消。是否检查旧记录？"))return;
  try{
    const raw=localStorage.getItem(legacyKey),before=localStorage.getItem(key);
@@ -1066,15 +1071,25 @@ async function recoverLegacy(){
        next.lastStudy=progress.lastStudy;next.streak=progress.streak;
      }
      const targetInfo=mergeTarget();
-     writeMergeBackup(localStorage,key,{kind:"legacy",before:before||"",targetId:targetInfo.id,targetLabel:targetInfo.label});
-     commitRecovery(localStorage,key,raw,before,next);
+     if(!eligible(localStorage)||localStorage.getItem(legacyKey)!==raw||localStorage.getItem(key)!==before)throw Error("stale");
+     const claim="local:"+crypto.randomUUID();
+     const policy=syncPolicy();
+     if(id)setSyncPolicy("paused");
+     try{
+       commitWithBackup(localStorage,key,{
+         kind:"legacy",before:before||"",after:JSON.stringify(next),claim,targetId:targetInfo.id,targetLabel:targetInfo.label
+       },()=>commitRecovery(localStorage,key,raw,before,next,claim));
+     }catch(error){
+       if(id){if(policy===null)localStorage.removeItem(key+":cloud");else setSyncPolicy(policy);}
+       throw error;
+     }
      localRevision++;data=next;WORDS=[...BUILTIN_WORDS,...data.customWords];
    });
    if(navigator.locks?.request)await navigator.locks.request(claimKey,migrate);
    else await migrate();
  }catch{status.textContent="未完成恢复。请核对账号、旧记录格式和存储空间，刷新后再试。";return;}
  if(epoch!==accountEpoch||switching)return;
- showLegacy();showMergeBackup();scheduleCloudSync();closeAccount();renderAll();toast("旧记录已合并至本机，原件已保留；可撤销本机合并");
+ showLegacy();showMergeBackup();scheduleCloudSync();closeAccount();renderAll();toast(id?"旧记录已恢复至本机，核对账号后请点击同步":"旧记录已合并至本机，原件已保留；可撤销本机合并");
 }
 async function importGuest(full=false){
   const id=currentUser?.id;
@@ -1090,17 +1105,25 @@ async function importGuest(full=false){
     ? "完整导入将合并：词汇、收藏、学习记录、小测、模考与成绩、批注/纠错、四六级练习与错题、学习计划、AI 记录；不导入账号资料、偏好设置和未交卷草稿。"
     : "将合并：词汇、收藏、学习时长、小测和四六级词汇进度；不包含模考、批注、AI 记录或完整练习。";
   if(!confirm("请确认这些游客记录属于你。将把本机游客记录合并到 "+target+"。\n"+scope+
-     "\n合并前会保存本机备份，可在账号面板撤销；游客原件保留。是否继续？"))return;
+     "\n合并前会保存本机备份，在本机记录未变更时可撤销；游客原件保留。是否继续？"))return;
   try{
     await withAccountLock(id,async()=>{
       if(switching||currentUser?.id!==id||accountEpoch!==epoch||key!==STORAGE_KEY||localStorage.getItem(storageKey(null))!==raw||localStorage.getItem(key)!==accountBefore){
         const err=new Error("stale");err.stale=true;throw err;
       }
-      writeMergeBackup(localStorage,key,{kind:full?"guest-full":"guest",before:accountBefore||"",targetId:id,targetLabel:target});
       const combined=mergeCloudData(data,guest);
       const next={...data,updatedAt:new Date().toISOString()};
       for(const field of Object.keys(guest))next[field]=combined[field];
-      localStorage.setItem(key,JSON.stringify(next));
+      const after=JSON.stringify(next);
+      commitWithBackup(localStorage,key,{
+        kind:full?"guest-full":"guest",before:accountBefore||"",after,targetId:id,targetLabel:target
+      },()=>{
+        const guestBackup=readMergeBackup(localStorage,storageKey(null));
+        const seal=guestBackup?.claim&&localStorage.getItem(claimKey)===guestBackup.claim;
+        if(seal)localStorage.setItem(claimKey,"claimed");
+        try{localStorage.setItem(key,after);}
+        catch(error){if(seal)localStorage.setItem(claimKey,guestBackup.claim);throw error;}
+      });
       localRevision++;
       data=next;
       WORDS=[...BUILTIN_WORDS,...data.customWords];
@@ -1296,8 +1319,12 @@ function setSyncPolicy(value){
 function manualSync(){
   if(!currentUser||switching||deletingCloud)return;
   if(syncPolicy()==="paused"){
-    if(!confirm("恢复同步将把本机学习记录上传到当前账号，是否继续？"))return;
-    try{setSyncPolicy("create");}catch{toast("无法保存同步设置，请检查浏览器存储");return;}
+    if(!confirm("恢复同步将合并本机与云端进度。旧版记录上传后不能重新认领，请核对当前账号。是否继续？"))return;
+    try{
+      const rec=readMergeBackup(localStorage,STORAGE_KEY);
+      if(rec?.claim&&localStorage.getItem(claimKey)===rec.claim)localStorage.setItem(claimKey,"claimed");
+      setSyncPolicy("create");
+    }catch{toast("无法保存同步设置，请检查浏览器存储");return;}
   }
   return syncFromCloud();
 }

@@ -17,6 +17,45 @@ async function newPage(){const context=await browser.newContext({serviceWorkers:
 async function openAccount(page){await page.click('#account-button');await page.waitForSelector('#account-modal.open');}
 async function acceptDialog(page,fn){let msg='';page.once('dialog',d=>{msg=d.message();d.accept();});await fn();return msg;}
 try{
+ // 模拟跨日发生在拼写正确后的 450ms 内，验证旧卡关闭且可以重启。
+ for(const prefix of ['cet4','cet6']){
+   const {page,context,errors}=await newPage();
+   await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
+   await page.evaluate(p=>document.getElementById(p+'-start').click(),prefix);
+   const body=page.locator('#'+prefix+'-study-body');
+   const word=await body.locator('.card-prompt').first().textContent({timeout:6000});
+   await body.getByText('显示释义',{exact:true}).evaluate(el=>el.click());
+   await body.getByText('认识这个词',{exact:true}).evaluate(el=>el.click());
+   await body.locator('input').evaluate((input,text)=>{input.value=text;input.form.requestSubmit()},word);
+   if(!await body.locator('input').isDisabled())throw Error(prefix+' did not submit');
+   await page.clock.setFixedTime(new Date('2026-12-21T12:00:00Z'));
+   await page.waitForSelector('#'+prefix+'-study-modal.open',{state:'detached',timeout:3000});
+   await page.evaluate(p=>document.getElementById(p+'-start').click(),prefix);
+   await page.waitForSelector('#'+prefix+'-study-modal.open',{state:'attached',timeout:4000});
+   if(errors.length)throw Error(errors.join(';'));
+   console.log(prefix,'midnight close and restart passed');
+   await context.close();
+ }
+ // 实际账号面板恢复旧记录，等待自动同步周期后撤销。
+ {
+   const {page,context,errors}=await newPage();
+   const old='vocab-ielts-data-v2', key=old+':user:a';
+   await page.evaluate(k=>localStorage.setItem(k,JSON.stringify({words:{original:{seen:9}}})),old);
+   await openAccount(page);
+   const accept=d=>d.accept();
+   page.on('dialog',accept);
+   await page.click('#recover-legacy',{timeout:5000});
+   await page.waitForFunction(k=>JSON.parse(localStorage[k]).words.original?.seen===9,key,{timeout:4000});
+   await page.waitForTimeout(1200);
+   const paused=await page.evaluate(k=>localStorage[k+':cloud']==='paused'&&!JSON.parse(localStorage['sent:a']).words.original,key);
+   if(!paused)throw Error('unexpected legacy upload');
+   await openAccount(page);
+   await page.click('#restore-pre-merge');
+   await page.waitForFunction(k=>!localStorage[k+':migration-v1']&&!JSON.parse(localStorage[k+':user:a']).words.original,old,{timeout:2500});
+   if(errors.length)throw Error(errors.join(';'));
+   console.log('legacy local-only undo and claim release passed');
+   await context.close();
+ }
  // 完整游客导入、合并前备份、撤销、基础导入与存储不足
  {const {page,context,errors}=await newPage();await openAccount(page);await page.waitForSelector('#import-guest-full',{state:'visible'});const msg=await acceptDialog(page,()=>page.click('#import-guest-full'));console.log('dialog',msg.slice(0,120));if(!msg.includes('a@example.test')||!msg.includes('合并前会保存本机备份')||!msg.includes('完整导入'))throw Error('dialog text');await page.waitForFunction(()=>{const d=JSON.parse(localStorage['vocab-ielts-data-v2:user:a']);return d.examEntries&&d.examEntries.e1&&d.cet6?.words?.what;},null,{timeout:4000});const backup=await page.evaluate(()=>JSON.parse(localStorage['vocab-ielts-data-v2:user:a:pre-merge-backup']));console.log('backup',{kind:backup.kind,target:backup.targetId,hasBase:backup.before.includes('baseword')});if(backup.kind!=='guest-full'||backup.targetId!=='a'||!backup.before.includes('baseword'))throw Error('backup rec');await page.waitForSelector('#restore-pre-merge',{state:'visible'});const rmsg=await acceptDialog(page,()=>page.click('#restore-pre-merge'));console.log('restore dialog',rmsg.slice(0,100));await page.waitForNavigation({waitUntil:'load',timeout:6000});await page.waitForFunction(()=>typeof window.__vocabSpeak==='function',null,{timeout:10000});const after=await page.evaluate(()=>({data:JSON.parse(localStorage['vocab-ielts-data-v2:user:a']),backup:localStorage['vocab-ielts-data-v2:user:a:pre-merge-backup'],cloud:localStorage['vocab-ielts-data-v2:user:a:cloud']}));console.log('after restore',{hasExam:!!after.data.examEntries,hasBase:!!after.data.words.baseword,backup:after.backup,cloud:after.cloud});if(after.data.examEntries||!after.data.words.baseword||after.backup!=null||after.cloud!=='paused')throw Error('restore failed');if(errors.length)throw Error(errors.join(';'));await context.close();}
  // Standard import excludes full records

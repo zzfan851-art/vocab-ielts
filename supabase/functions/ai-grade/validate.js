@@ -6,7 +6,7 @@ const isObject = value => value !== null && typeof value === "object" && !Array.
 const isScore = value => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 9;
 const isBand = value => isScore(value) && Number.isInteger(value * 2);
 const isText = value => typeof value === "string" && value.trim().length > 0;
-const isTextList = value => Array.isArray(value) && value.every(item => typeof item === "string");
+const isTextList = value => Array.isArray(value) && value.every(isText);
 
 function criteriaValid(criteria, keys) {
   if (!isObject(criteria)) return false;
@@ -29,7 +29,7 @@ export function validateGrade(kind, result) {
   }
   if (!criteriaValid(result.criteria, WRITING_CRITERIA)) return { ok: false, reason: "写作分项不完整或越界" };
   if (!Array.isArray(result.corrections) || result.corrections.length < 1) return { ok: false, reason: "缺少 corrections" };
-  if (!result.corrections.every(item => isObject(item) && typeof item.original === "string" && typeof item.revised === "string" && typeof item.reason === "string" && item.original.trim() && item.revised.trim())) {
+  if (!result.corrections.every(item => isObject(item) && typeof item.original === "string" && typeof item.revised === "string" && isText(item.reason) && item.original.trim() && item.revised.trim())) {
     return { ok: false, reason: "corrections 字段不完整" };
   }
   return { ok: true };

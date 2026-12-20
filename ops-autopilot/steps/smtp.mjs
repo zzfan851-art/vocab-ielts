@@ -83,6 +83,11 @@ export async function stepSmtp({ env, log, sm, state, saveState, status, request
     }
   }
 
+  if (typeof s.initialConfirmEmail !== "boolean") {
+    status.notes = "无法确认原邮箱验证策略，未修改 SMTP 配置。";
+    return false;
+  }
+
   const restoreInitialPolicy = async () => {
     if (typeof s.initialConfirmEmail !== "boolean") return false;
     try {
@@ -162,11 +167,13 @@ export async function stepSmtp({ env, log, sm, state, saveState, status, request
     }
   }
 
-  // ---------- B. 写入 Supabase SMTP 配置（先保持邮箱验证关闭，避免打断注册） ----------
+  // ---------- B. 写入 Supabase SMTP 配置（不触碰现有邮箱验证策略） ----------
   if (!s.configApplied) {
     const current = await sm.getAuthConfig(ref);
     log.info(`当前 mailer_autoconfirm=${current.mailer_autoconfirm}`);
-    const patch = buildAuthPatch(env, { confirmEmail: false }); // 先关着，测通再开
+    if (typeof current.mailer_autoconfirm !== "boolean") return false;
+    const patch = buildAuthPatch(env, { confirmEmail: !current.mailer_autoconfirm });
+    delete patch.mailer_autoconfirm;
     await sm.patchAuthConfig(ref, patch);
     const after = await sm.getAuthConfig(ref);
     s.configApplied = true;
@@ -179,19 +186,24 @@ export async function stepSmtp({ env, log, sm, state, saveState, status, request
   if (!s.smtpTested) {
     const testTo = need(env, "TEST_EMAIL");
     const cfg = readRepoConfig();
-    const res = await request(
-      "POST",
-      `${cfg.url}/auth/v1/recover`,
-      {
-        headers: { apikey: cfg.anonKey, "Content-Type": "application/json" },
-        body: { email: testTo },
-        timeout: 20000,
-      }
-    );
+    let res;
+    try {
+      res = await request(
+        "POST",
+        `${cfg.url}/auth/v1/recover`,
+        {
+          headers: { apikey: cfg.anonKey, "Content-Type": "application/json" },
+          body: { email: testTo },
+          timeout: 20000,
+        }
+      );
+    } catch {
+      status.notes = "SMTP 测试请求超时或网络异常，未改动邮箱验证策略。";
+      return false;
+    }
     if (!res.ok) {
       log.error(`SMTP 冒烟测试失败（HTTP ${res.status}）：${String(res.text).slice(0, 300)}`);
-      const restored = await restoreInitialPolicy();
-      status.notes = `SMTP 测试失败（HTTP ${res.status}），已保留原邮箱验证策略${restored ? "" : "（恢复失败，请人工核对）"}。请检查 SMTP 账号/密钥。`;
+      status.notes = `SMTP 测试失败（HTTP ${res.status}），未改动邮箱验证策略。请检查 SMTP 账号/密钥。`;
       return false;
     }
     s.smtpTested = true;
@@ -202,9 +214,15 @@ export async function stepSmtp({ env, log, sm, state, saveState, status, request
 
   // ---------- D. 重新开启邮箱验证 ----------
   if (!s.confirmEnabled) {
-    const patch = buildAuthPatch(env, { confirmEmail: true });
-    await sm.patchAuthConfig(ref, patch);
-    const after = await sm.getAuthConfig(ref);
+    let after;
+    try {
+      await sm.patchAuthConfig(ref, { mailer_autoconfirm: false });
+      after = await sm.getAuthConfig(ref);
+    } catch {
+      const restored = await restoreInitialPolicy();
+      status.notes = restored ? "启用验证异常，已恢复原策略。" : "验证策略未知，请人工核对。";
+      return false;
+    }
     if (after.mailer_autoconfirm !== false) {
       log.error(`开启邮箱验证失败：mailer_autoconfirm=${after.mailer_autoconfirm}`);
       const restored = await restoreInitialPolicy();
