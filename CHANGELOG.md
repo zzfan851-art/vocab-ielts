@@ -1,3 +1,9 @@
+# Vocab IELTS · 1.3.3
+
+- 翻译查看修复：CSP 白名单与超时工具导入
+
+---
+
 # Vocab IELTS · 1.3.2
 
 - 翻译 API 加入 CSP 白名单

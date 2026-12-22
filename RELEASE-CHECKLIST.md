@@ -1,4 +1,4 @@
-# Beta acceptance checklist — 1.3.2
+# Beta acceptance checklist — 1.3.3
 
 ## 公开公告
 - [ ] 纯内部修复标记为 maintenance，标题统一为「解决了一些已知问题」，摘要留空、列表为空。细节仅写入 CHANGELOG.md。
