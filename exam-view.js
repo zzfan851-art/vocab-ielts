@@ -4,6 +4,7 @@ import {setupMock,renderMock,stopMock} from './mock-view.js';
 import {skills,examples,sources,validatePack,countWords,getRow,storeRows,listRealExams,realExamLabel} from './exam-library.js';
 import {analyzeWriting} from './grading.js';
 import {renderAiResult} from './ai-grading-ui.js';
+import {timeoutSignal} from './compat.js';
 const el=id=>document.getElementById('ex-'+id);
 let owner,entries,commit,item,version=0,urls=[],recorder,quote='';
 let realRows=[];

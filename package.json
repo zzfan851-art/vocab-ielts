@@ -16,7 +16,8 @@
     "test:e2e:mobile": "npm run build && node e2e/mobile.mjs",
     "test:ai-usage": "node e2e/ai-usage.mjs",
     "test:recovery": "node e2e/recovery.mjs",
-    "test:email-copy": "node e2e/email-copy.mjs"
+    "test:email-copy": "node e2e/email-copy.mjs",
+    "test:csp": "node e2e/csp.mjs"
   },
   "devDependencies": {
     "vite": "^6.1.0"
