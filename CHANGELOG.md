@@ -1,3 +1,9 @@
+# Vocab IELTS · 1.3.2
+
+- 翻译 API 加入 CSP 白名单
+
+---
+
 # Vocab IELTS · 1.3.1
 
 - 邮箱输入校验与登录提示文案修正
