@@ -44,7 +44,7 @@ export function workspace({papers,box,clock,subject,name,finish,exit,attempt,sav
  const done=!!q.input.value.trim();if(done)total++
  q.key.classList.toggle('answered',done);q.key.classList.toggle('marked',flags.has(i))
  q.key.setAttribute('aria-current',String(i===current));q.key.title='第 '+(i+1)+' 题'+(done?' 已答':' 未答')+(flags.has(i)?' 已标记':'')
- q.mark.setAttribute('aria-pressed',String(flags.has(i)));q.mark.textContent=flags.has(i)?'★ 已标记':'☆ 标记'
+ q.mark.setAttribute('aria-pressed',String(flags.has(i)));const caption=flags.has(i)?'★ 已标记':'☆ 标记';if(q.mark.textContent!==caption)q.mark.textContent=caption
  }
  qty.textContent=all.length?'已答 '+total+' / '+all.length+'　标记 '+flags.size:'口语录音'
  meter.style.width=(all.length?100*total/all.length:0)+'%'
@@ -101,8 +101,8 @@ export function workspace({papers,box,clock,subject,name,finish,exit,attempt,sav
  if(counter?.tagName==='SMALL')block.append(counter)
  pane.append(block);all.push({part,pane,block,input,key,mark})
  let filled=!!input.value.trim();input.addEventListener('input',()=>{if(filled!==!!input.value.trim()){filled=!filled;update()}})
- input.addEventListener('focus',()=>{current=i;update();key.scrollIntoView({block:'nearest',inline:'nearest'})})
- if(input.tagName==='INPUT')input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();go(i+1)}})
+ input.addEventListener('focus',()=>{if(current===i)return;current=i;update();key.scrollIntoView({block:'nearest',inline:'nearest'})})
+ if(input.tagName==='INPUT')input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(i+1<all.length)go(i+1);else confirmSubmit()}})
  }else if(child.parentNode===group)paper.append(child)
  }
  if(rec)pane.append(rec)

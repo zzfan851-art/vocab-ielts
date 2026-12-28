@@ -1,16 +1,19 @@
 import {lessons} from './lessons.js'
-let scope
+import {localDateKey as day} from './learning-engine.js'
+import {setNote,studyDay,reportFor,recordWord} from './studio-sync.js'
+let scope,cloud
+const uid=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+const clockId=uid()
 const $=(s,root=document)=>root.querySelector(s)
 const el=(tag,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x}
 const bt=(name,fn,cls='chip')=>{const x=el('button',name,cls);x.type='button';x.onclick=fn;return x}
 const row=(...children)=>{const r=el('div','','srow');r.append(...children);return r}
 const label={ielts:'IELTS',cet4:'CET-4',cet6:'CET-6'}
-const day=()=>new Date().toLocaleDateString('sv-SE')
+
 const active=()=>document.body.dataset.service
 function read(k,f){try{return JSON.parse(localStorage.getItem(scope+k))??f}catch{return f}}
 function write(k,v){try{localStorage.setItem(scope+k,JSON.stringify(v))}catch{alert('本机存储空间不足，本次更改未保存。')}}
-function today(m=active()){return read(m+day(),{ms:0,new:[],review:[],scores:[]})}
-function keep(d,m=active()){write(m+day(),d)}
+function today(m=active()){return reportFor(cloud.state(),m+day())}
 const calm=()=>document.body.classList.contains('calm')
 let modal,m,panel,tick,dict,lex,article=0
 window.audioCheck=()=>{const b=bt('耳机试听 · 左 / 右',async()=>{
@@ -25,7 +28,9 @@ window.audioCheck=()=>{const b=bt('耳机试听 · 左 / 右',async()=>{
  b.textContent='先左后右 · 未听见请检查音量';b.disabled=true;setTimeout(()=>{c.close();b.disabled=false},1500)
  }catch{b.textContent='无法播放，请检查声音权限'}
 });return b}
+function flushNotes(){modal?.querySelectorAll('.reader textarea').forEach(t=>t.flush?.())}
 function section(name,back){
+ flushNotes()
  clearInterval(tick)
  panel=el('div','','sbody')
  const top=row(back?bt('‹ 返回',back):el('small',label[m],'eyebrow'),el('strong',name),bt('关闭',()=>modal.close()))
@@ -33,11 +38,6 @@ function section(name,back){
  return panel
 }
 function open(fn){m=active();fn();if(!modal.open)modal.showModal()}
-function record(){
- const d=today(),seen=read(active()+'seen',{})
- return w=>{const col=seen[w]?'review':'new';if(!d.new.includes(w)&&!d.review.includes(w))d[col].push(w)
- seen[w]=1;write(active()+'seen',seen);keep(d)}
-}
 function focusTools(){
  const palettes=['默认','纯白','深黑','暖纸']
  for(const box of document.querySelectorAll('.modal-backdrop .study-modal')){
@@ -52,29 +52,40 @@ function focusTools(){
  }
  window.leaveWord=known=>{
  const old=$('.modal-backdrop.open .card-prompt')
- if(!old||calm())return
+ if(!old||calm()||!old.animate)return
  const rect=old.getBoundingClientRect(),st=getComputedStyle(old)
  const copy=el('div',old.textContent,'out-word')
  Object.assign(copy.style,{left:rect.x+'px',top:rect.y+'px',width:rect.width+'px',font:st.font,letterSpacing:st.letterSpacing,color:st.color})
  document.body.append(copy)
  copy.animate([{opacity:.75,transform:'translate(0,0)'},{opacity:0,transform:known?'translate(38px,-42px) scale(.87)':'translate(0,38px) scale(.96)'}],{duration:300,easing:'ease-out'}).onfinish=()=>copy.remove()
  }
- window.studyHit=w=>record()(w)
+ window.studyHit=w=>{
+   recordWord(cloud.state(),active(),day(),w)
+   cloud.persist()
+ }
  let last=performance.now(),touch=last,ms=0,track=active()
- function flush(){if(ms>0){const d=today(track);d.ms+=ms;keep(d,track);ms=0}}
+ let date=day()
+ function flush(){
+   if(ms>0&&label[track]){
+     const d=studyDay(cloud.state(),track+date)
+     d.clocks[clockId]=(d.clocks[clockId]||0)+ms
+     ms=0;cloud.persist()
+   }
+ }
  function sampleTime(){
  const now=performance.now()
+ if(date!==day()){flush();date=day()}
  if(!document.hidden&&document.hasFocus()&&now-touch<90000&&$('.modal-backdrop.open .study-modal .card-prompt')?.offsetWidth&&track===active())ms+=Math.min(1500,now-last)
  else flush()
  last=now;track=active()
- if(ms>=5000)flush()
+ if(ms>=30000)flush()
  }
  setInterval(sampleTime,1000)
  for(const e of ['keydown','pointerdown','input'])document.addEventListener(e,()=>{touch=performance.now()},{passive:true})
  for(const e of ['pagehide','blur','visibilitychange'])window.addEventListener(e,flush)
  for(const host of document.querySelectorAll('#study-complete,#cet4-study-body,#cet6-study-body')){
  const add=()=>{const end=host.id==='study-complete'?host:$('.cet4-study-done-actions',host)
- if(active()!=='cet6'&&end&&!$('.show-day',end))end.append(bt('今日学习报告',()=>{flush();open(report)},'chip show-day'))}
+ if(host.id!=='cet6-study-body'&&end&&!$('.show-day',end))end.append(bt('今日学习报告',()=>{flush();open(report)},'chip show-day'))}
  new MutationObserver(add).observe(host,{childList:true,attributes:true,attributeFilter:['class']});add()
  }
  return flush
@@ -95,7 +106,7 @@ function report(){
  c.setAttribute('aria-label',stats.flat().join(' '));c.className='day-poster'
  const save=()=>{const a=el('a');a.download=label[m]+'-'+day()+'.png';a.href=c.toDataURL();a.click()}
  const share=()=>c.toBlob(async b=>{try{const files=[new File([b],'Vocab.png',{type:'image/png'})];if(navigator.canShare?.({files}))await navigator.share({files});else save()}catch(e){if(e.name!=='AbortError')save()}})
- box.append(c,row(bt('保存图片',save,'solid'),bt('分享或下载',share)),el('p','仅统计本机完成三关的词和阅读测验。首次完成计新学，跨日再次完成计复习。离开窗口或闲置 90 秒暂停专注统计。','note'))
+ box.append(c,row(bt('保存图片',save,'solid'),bt('分享或下载',share)),el('p',cloud.status() + ' · 统计完成三关的词和阅读测验。首次完成计新学，跨日再次完成计复习。离开窗口或闲置 90 秒暂停专注统计。','note'))
 }
 function gloss(w){
  const lower=w.toLowerCase()
@@ -126,13 +137,33 @@ function reader(){
  box.append(tabs,el('h2',a[0]),tools,el('p','点按或长按单词查词，选中句子后点「译文」查看整句翻译。','note'),lookup,content,book)
  a.slice(2).forEach(([en,cn,key],i)=>{
  const block=el('section'),p=el('p'),t=el('p',cn,'cn'),id=m+'note'+article+i,mark=el('textarea')
- mark.placeholder='写下这句的批注，自动保存在本机';mark.value=read(id,'');mark.hidden=!mark.value
- mark.oninput=()=>{write(id,mark.value);block.classList.toggle('noted',!!mark.value)}
+ mark.placeholder='写下这句的批注 · '+cloud.status()
+ mark.value=cloud.state().notes[id]?.text||'';mark.hidden=!mark.value
+ mark.setAttribute('aria-label','第 '+(i+1)+' 句批注')
+ let pending
+ const commit=()=>{
+   if(!pending)return
+   clearTimeout(pending);pending=null
+   setNote(cloud.state(),id,mark.value);cloud.persist()
+ }
+ mark.oninput=()=>{
+   clearTimeout(pending);pending=setTimeout(commit,250)
+   block.classList.toggle('noted',!!mark.value)
+ }
+ mark.onblur=commit
+ mark.addEventListener('change',commit)
+ mark.flush=commit
+ mark.refresh=()=>{
+   if(pending||document.activeElement===mark)return
+   const text=cloud.state().notes[id]?.text||''
+   if(mark.value===text)return
+   mark.value=text;mark.hidden=!text;block.classList.toggle('noted',!!text)
+ }
  block.classList.toggle('noted',!!mark.value)
  for(const str of en.split(/([a-zA-Z]+(?:-[a-zA-Z]+)*)/)){
  if(!/[a-z]/i.test(str)){p.append(str);continue}
  const w=el('span',str,str.toLowerCase()===key.split(' ')[0]?'key':'')
- w.onclick=()=>{if(!getSelection().toString())detail(str,lookup)}
+ w.onclick=()=>{if(!getSelection()?.toString()||!getSelection().containsNode(w,true))detail(str,lookup)}
  let hold
  w.onpointerdown=()=>{hold=setTimeout(()=>detail(str,lookup),470)}
  w.onpointerup=w.onpointercancel=w.onpointermove=()=>clearTimeout(hold)
@@ -153,7 +184,7 @@ function start(kind,retry){
  const key=m+'draft'+kind,old=read(key,null),questions=items(kind)
  if(old)return exam(old,key)
  const ids=retry||questions.map((_,i)=>i)
- const draft={kind,ids,pos:0,answers:{},flags:[],end:Date.now()+60000*(retry?Math.max(3,ids.length*2):15)}
+ const draft={attemptId:uid(),kind,ids,pos:0,answers:{},flags:[],end:Date.now()+60000*(retry?Math.max(3,ids.length*2):15)}
  write(key,draft);exam(draft,key)
 }
 function exam(d,key){
@@ -163,10 +194,15 @@ function exam(d,key){
  const left=el('article','','source'),right=el('article','','choices')
  body.append(left,right)
  const done=()=>qs.filter((_,i)=>d.answers[i]!=null).length
+ let submitted=false
  const submit=()=>{
+ if(submitted)return
+ submitted=true
  clearInterval(tick)
  const correct=qs.filter((q,i)=>q.correct===d.answers[i]).length
- const r=today(m);r.scores.push([correct,total]);keep(r,m)
+ const r=studyDay(cloud.state(),m+day())
+ r.attempts[d.attemptId||('legacy_'+d.end)]=[correct,total]
+ cloud.persist()
  write(key,null);write(m+'last'+d.kind,d);results(d)
  }
  function confirm(){
@@ -204,7 +240,7 @@ function results(d){
  const b=section('阅读复盘',lobby),score=Math.round(100*(1-wrong.length/d.ids.length)),progress=el('div','','scoreline')
  progress.append(el('i'));b.append(el('small','READING   /   ACCURACY','eyebrow'),el('h2',score+'%　答对 '+(d.ids.length-wrong.length)+' / '+d.ids.length),progress)
  progress.firstChild.style.width=score+'%'
- if(!calm())progress.firstChild.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:430})
+ if(!calm())progress.firstChild.animate?.([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:430})
  if(wrong.length)b.append(bt('重做 '+wrong.length+' 道错题',()=>start(d.kind,wrong),'solid'))
  d.ids.forEach((id,i)=>{
  const q=pool[id],miss=q.correct!==d.answers[i],item=el('details'),evidence=el('div','','evidence')
@@ -227,10 +263,18 @@ function lobby(){
  card('short','阅读短测','原创双语精读配套 · 9 题 / 15 分钟')
  b.append(el('p','开始后持续计时，退出不暂停。离线关闭后下次打开结算。仅统计正确率。','note'),window.audioCheck())
 }
-export function studio(words,key){
+export function studio(words,key,adapter){
+ cloud=adapter
  scope=key+':studio:'
  lex=words;modal=el('dialog','','studio');document.body.append(modal)
- modal.onclose=()=>{clearInterval(tick);window.__vocabStopSpeech?.()}
+ document.addEventListener('studio-synced',()=>{
+   if(!modal.open)return
+   modal.querySelectorAll('.reader textarea').forEach(t=>t.refresh?.())
+   if(modal.querySelector('.day-poster'))report()
+ })
+ window.addEventListener('pagehide',flushNotes)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushNotes()})
+ modal.onclose=()=>{flushNotes();clearInterval(tick);window.__vocabStopSpeech?.()}
  const flush=focusTools()
  for(const id of ['ielts','cet4']){
  const band=row()

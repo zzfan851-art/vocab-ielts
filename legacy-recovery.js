@@ -1,3 +1,4 @@
+import {mergeStudio} from './studio-sync.js';
 import {normalizeSavedData} from './data-compat.js';
 export const legacyKey='vocab-ielts-data-v2';
 export const claimKey=legacyKey+':migration-v1';
@@ -7,7 +8,7 @@ export function eligible(store){
  return false;
 }
 // Do not transfer identity, diagnostics, preferences or deletion markers.
-export function progressOnly(raw){
+export function progressOnly(raw,includeStudio=false){
  const src=JSON.parse(raw);
  if(!src||typeof src!=='object'||Array.isArray(src))throw Error('旧记录格式异常');
  const n=normalizeSavedData(src),out={};
@@ -26,6 +27,10 @@ export function progressOnly(raw){
  }
  if(Object.keys(out).length&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(n.lastStudy)){
    out.lastStudy=n.lastStudy;out.streak=n.streak;
+ }
+ if(includeStudio){
+   const studio=mergeStudio(n.studio);
+   if(Object.keys(studio.days).length||Object.keys(studio.notes).length)out.studio=studio;
  }
  const plans=Object.entries(src.journey||{}).filter(([k,v])=>/^(ielts|cet4|cet6)-(plan|result)$/.test(k)&&Number.isFinite(v?.at)&&v.value);
  if(plans.length)out.journey=Object.fromEntries(plans);

@@ -15,6 +15,7 @@ function wordFlow(prompt){
  if(quiet||document.hidden||!/^[a-z][a-z ’'-]*$/i.test(word)||word.length>32){
    enter(prompt,{y:[5,0]},155);return
  }
+ stop(prompt)
  const card=prompt.closest('.flashcard')
  if(card){card.classList.add('glow');card.onanimationend=e=>{if(e.animationName==='softLight')card.classList.remove('glow')}}
  const letters=Array.from(word,char=>{
@@ -57,7 +58,7 @@ function ring(m,cls,colors){
  const art=wrap.firstChild
  art.style.setProperty('--gather',String(1.04-.13*level))
  art.style.setProperty('--colour',String(.84+.65*level))
- if(level===1&&!wasFull&&!quiet&&wrap.closest('.view.active'))wrap.animate([{transform:'scale(1)'},{transform:'scale(1.055)'},{transform:'scale(1)'}],{duration:620})
+ if(level===1&&!wasFull&&!quiet&&wrap.closest('.view.active'))wrap.animate?.([{transform:'scale(1)'},{transform:'scale(1.055)'},{transform:'scale(1)'}],{duration:620})
  wasFull=level===1
  wrap.querySelector('b').textContent=number
  wrap.querySelector('span').textContent='已学 / '+target+' 词'
@@ -67,16 +68,14 @@ function ring(m,cls,colors){
  for(const node of [n,goal])obs.observe(node,{subtree:true,childList:true,characterData:true})
  sync()
  const draw=()=>{if(!wrap.dataset.ready){paint(wrap.firstChild,colors,m);wrap.dataset.ready='1'}}
- if(document.body.dataset.service===m)draw()
- else if(window.requestIdleCallback)requestIdleCallback(draw,{timeout:1200})
- else setTimeout(draw,350)
+
  wrap.redraw=draw
 }
 function animatePage(){
  const view=$('.view.active');if(!view)return
  const ring=view.querySelector('.lab-ring')
  if(ring){
- ring.redraw()
+ if(!ring.dataset.ready)requestAnimationFrame(()=>{if(view.classList.contains("active"))ring.redraw?.()})
  enter(ring.firstChild,{rotate:[-26,0],scale:[.88,1],y:0},620)
  enter(view.querySelector('h1'),{},320)
  enter(view.querySelector('.hero-accent'),{delay:55},330)

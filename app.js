@@ -1,3 +1,4 @@
+import {mergeStudio,legacyStudio} from './studio-sync.js';
 import { trackVisits, sendActivity } from "./app-visits.js";
 import { setupPushSettings } from "./notification-settings.js";
 import {setupExams, setupArchive, renderExam, renderArchive, leaveExam, refreshExamArchive} from "./exam-view.js";
@@ -307,14 +308,12 @@ function renderAll(){renderCurrentView();try{refreshExamArchive();}catch{}}
 function todayStudyMs(){
  return Object.values(data.sessions||{}).filter(s=>s&&s.day===todayKey()).reduce((sum,s)=>sum+(Number(s.ms)||0),0);
 }
-function homeNextState(){
+function homeNextState(due=dueWords().length,pool=dailyPool().length){
  const draft=!studyClock&&readStudyDraft();
  if(draft)return {action:"resume",label:"继续学习",hint:"上次有效学习 "+timerText(draft.ms)+" · 第 "+(draft.index+1)+" / "+draft.ids.length+" 词"};
  const learned=(data.daily[todayKey()]||[]).length;
- const due=dueWords().length;
  const quiz=data.quizzes?.[todayKey()];
  const minutes=Math.floor(todayStudyMs()/60000);
- const pool=dailyPool().length;
  if(quiz){
   const answered=quiz.answers.length;
   return {action:"quiz",label:answered>=quiz.questions.length?"查看今日小测成绩":"继续今日小测",hint:`今日小测 ${answered}/${quiz.questions.length} 题 · 有效学习 ${minutes} 分钟`};
@@ -331,8 +330,9 @@ function homeNextState(){
  return {action:"learn",label:"继续背词",hint:`有效学习 ${minutes}/10 分钟 · 小测还需 ${Math.max(0,15-pool)} 个词`};
 }
 function startDailyStudy(){
- const fresh=WORDS.filter(w=>wordState(w).seen===0);
- openStudy(fresh.slice(0,10).length?fresh.slice(0,10):dueWords().slice(0,10));
+ const fresh=[];
+ for(const w of WORDS){if(wordState(w).seen===0)fresh.push(w);if(fresh.length===10)break;}
+ openStudy(fresh.length?fresh:dueWords().slice(0,10));
 }
 function runHomeAction(){
  const state=homeNextState();
@@ -342,7 +342,8 @@ function runHomeAction(){
  else startDailyStudy();
 }
 function renderHome(){
-  renderQuizEntry();
+  const poolSize=dailyPool().length;
+  renderQuizEntry(poolSize);
   const today=data.daily[todayKey()]||[],learned=today.length,mastered=WORDS.filter(w=>wordState(w).status==="mastered").length;
   $("#today-learned").textContent=learned;$("#goal-number").textContent=currentGoal();$("#today-progress").style.width=Math.min(100,learned/currentGoal()*100)+"%";
   $("#goal-hint").textContent=learned>=currentGoal()?"今日目标已达成":`距离今日目标还差 ${Math.max(0,currentGoal()-learned)} 个词`;
@@ -351,14 +352,14 @@ function renderHome(){
   const heroLearned=$("#hero-learned");if(heroLearned)heroLearned.textContent=learned;
   const ring=$("#hero-ring");
   if(ring){const circumference=2*Math.PI*86;ring.style.strokeDasharray=String(circumference);ring.style.strokeDashoffset=String(circumference*(1-Math.min(1,learned/Math.max(1,currentGoal()))));}
-  const next=homeNextState();
+  const next=homeNextState(dueCount,poolSize);
   const nextBtn=$("#start-learning");
   if(nextBtn){nextBtn.replaceChildren(next.label+" ",Object.assign(document.createElement("span"),{textContent:"→"}));nextBtn.dataset.action=next.action;}
   const hint=$("#home-next-hint");if(hint)hint.textContent=next.hint;
   const quickReview=$("#quick-review-count");if(quickReview)quickReview.textContent=dueCount;
   const recent=[];for(const id of data.history||[]){const word=WORDS.find(w=>w.id===id);if(word)recent.push(word);if(recent.length===4)break;}
   $("#recent-list").innerHTML=recent.length?recent.map(w=>{const s=statusClass(wordState(w).status);return `<div class="recent-row"><span class="recent-word">${escapeHtml(w.word)}</span><span class="recent-meaning">${escapeHtml(w.meaning)}</span><span class="status-chip ${s}">${statusText(s)}</span></div>`}).join(""):`<div class="empty-state">你的学习记录会显示在这里。先从今天的第一个单词开始吧。</div>`;
-  updateReviewBadge();
+  updateReviewBadge(dueCount);
 }
 function statusClass(s){return s==="mastered"||s==="learning"?s:"new";}
 function statusText(s){return s==="mastered"?"已掌握":s==="learning"?"学习中":"未学习";}
@@ -1103,12 +1104,12 @@ async function importGuest(full=false){
   const epoch=accountEpoch,key=STORAGE_KEY,raw=localStorage.getItem(storageKey(null)),accountBefore=localStorage.getItem(key);
   let guest;
   try{
-    guest=full?progressOnly(raw):guestProgress(raw);
+    guest=full?progressOnly(raw,true):guestProgress(raw);
   }catch{return toast("游客记录格式异常，未导入");}
   if(!guest)return toast(full?"没有可完整导入的游客记录":"没有可导入的游客学习记录");
   const target=currentUser.email||id;
   const scope=full
-    ? "完整导入将合并：词汇、收藏、学习记录、小测、模考与成绩、批注/纠错、四六级练习与错题、学习计划、AI 记录；不导入账号资料、偏好设置和未交卷草稿。"
+    ? "完整导入将合并：词汇、收藏、学习记录、小测、模考与成绩、精读批注、学习报告、纠错、四六级练习与错题、学习计划、AI 记录；不导入账号资料、偏好设置和未交卷草稿。"
     : "将合并：词汇、收藏、学习时长、小测和四六级词汇进度；不包含模考、批注、AI 记录或完整练习。";
   if(!confirm("请确认这些游客记录属于你。将把本机游客记录合并到 "+target+"。\n"+scope+
      "\n合并前会保存本机备份，在本机记录未变更时可撤销；游客原件保留。是否继续？"))return;
@@ -1149,7 +1150,7 @@ function refreshAccountUI(){
     const raw=localStorage.getItem(storageKey(null));
     if(currentUser&&!recoveryMode){
       if(importButton&&guestProgress(raw))importButton.hidden=false;
-      if(fullButton&&progressOnly(raw))fullButton.hidden=false;
+      if(fullButton&&progressOnly(raw,true))fullButton.hidden=false;
     }
   }catch{}
   const configured=!!supabaseClient;
@@ -1268,6 +1269,7 @@ function mergeCloudData(local,remote){
     merged.streak=Math.max(remote.streak||0,merged.streak||0);
     merged.lastStudy=remote.lastStudy||merged.lastStudy;
   }
+  merged.studio=mergeStudio(local.studio,remote.studio);
   merged.sessions={...remote.sessions,...local.sessions};
   merged.quizzes=mergeQuizzes(local.quizzes,remote.quizzes);
   const localProfile=normalizeProfile(local.profile),remoteProfile=normalizeProfile(remote.profile);
@@ -1375,6 +1377,7 @@ function syncFromCloud(){
       return;
     }
     data=saved;
+    document.dispatchEvent(new Event("studio-synced"));
     WORDS=[...BUILTIN_WORDS,...data.customWords];
     try{refreshExamArchive();}catch{}
     const persisted=saveData(false);
@@ -1600,6 +1603,7 @@ function trackFocus(){
 function dailyPool(){
   const yesterday=new Date();
   yesterday.setDate(yesterday.getDate()-1);
+  if(!data.daily[todayKey()]?.length&&!data.daily[localDateKey(yesterday)]?.length)return [];
   const ids=new Set(WORDS.map(word=>word.id));
   const studied=day=>(data.daily[day]||[]).filter(id=>ids.has(id));
   return quizPool(studied(todayKey()),studied(localDateKey(yesterday)));
@@ -1608,10 +1612,10 @@ function quizReady(){
   return Object.values(data.sessions||{}).some(s=>s.day===todayKey() && s.ms>=minimumMs)
     && (data.daily[todayKey()]||[]).length>=currentGoal();
 }
-function renderQuizEntry(){
+function renderQuizEntry(poolSize){
   const quiz=data.quizzes?.[todayKey()];
   const ready=quizReady();
-  const count=!quiz?dailyPool().length:0;
+  const count=!quiz?(poolSize??dailyPool().length):0;
   $("#quiz-hint").textContent=quiz ? (quiz.answers.length===quiz.questions.length?"已完成 · "+quiz.answers.filter(Boolean).length+" / "+quiz.questions.length:"已答 "+quiz.answers.length+" / "+quiz.questions.length)
     : !ready?"需完成今日目标、单次学习 10 分钟并备齐 15 个不同的词（当前 "+count+"/15）。"
     : count<15?"还需学习 "+(15-count)+" 个不同的新词才能组成 15 道题。":"共 15 题，优先复习昨日 5 词，昨日不足时由今日词补齐。";
@@ -1726,7 +1730,7 @@ const LEGAL = {
  privacy: {
   title: '隐私政策',
   body: `<h3>我们保存什么</h3>
-   <p>本应用默认把学习记录（单词进度、收藏、模考记录、批注）保存在你的浏览器本地。只有你主动登录并开启云端同步时，这些数据才会同步到云端。</p>
+   <p>本应用默认把学习记录（单词进度、收藏、模考记录、精读批注、学习报告等）保存在你的浏览器本地。学习报告包括完成的单词、专注时长和阅读测验成绩。登录并开启同步后，这些记录会同步到你的账号。游客记录仅在主动确认导入后才会合并到账号。</p>
    <p>为统计每日访问次数与活跃用户，正式站会记录访问时间、随机浏览器标识和登录账号标识。运营工作台只读取按日汇总的数字。</p><h3>云端与第三方</h3>
    <ul><li>登录与数据同步：Supabase（服务器位于新加坡），仅在登录后使用</li><li>邮件服务：Resend，用于注册验证与找回密码</li><li>听力原声：来自 ieltsactualtests.com 的 CDN，播放时会产生该站点的网络请求</li><li>错误诊断：页面异常会以匿名设备 ID 上报到我们自己的 Supabase 表，仅含错误类型、页面、浏览器信息，不含学习内容</li></ul>
    <h3>可选的 AI 评分</h3>
@@ -2113,7 +2117,7 @@ const ONBOARDING=[
  {eyebrow:'PRACTICE TESTS',title:'听说读写：433 套实考真题',paragraphs:['「听说读写」里收录了实考真题：阅读 221 篇、听力 51 套、写作 80 套、口语 81 套，按科目切换查看。'],bullets:['写作题点「随机换一题」可以换一套；听力和口语可以直接播放/录音','实考真题需要先点一次「导入内置实考真题」，导入后保存在本机']},
  {eyebrow:'MOCK EXAM',title:'模考 + 错题分析',paragraphs:['「学术类单科模考」会从真题库随机组卷，交卷后给出 Band、分篇/题型正确率、逐题错因和原文定位。'],bullets:['最近 3 次模考可以回看完整分析','听力/阅读错题会标出「原文定位」，点「查看原文」直接高亮答案句','写作模考交卷后可做 AI 批改']},
  {eyebrow:'AI FEEDBACK',title:'AI 批改（登录后可用）',paragraphs:['登录账号后，写作练习/模考可以点「AI 批改」，获得四项评分、逐句纠错和改写建议；口语有语音转写后也可以批改。'],bullets:['每天 20 次，结果会记入「学习统计 → AI 批改记录」','未登录也可以使用其他全部功能']},
- {eyebrow:'SYNC & INSTALL',title:'同步、安装和安全',paragraphs:['登录后，单词进度、收藏、模考记录会同步到云端，手机和电脑可以接着学。'],bullets:['点右上角「安装」查看此设备的安装方式，已加载过的内容支持离线使用','侧边栏「关于与条款」可查看隐私政策、用户协议；「支持开发」是自愿打赏','遇到问题可在账号面板「复制诊断信息」反馈']},
+ {eyebrow:'SYNC & INSTALL',title:'同步、安装和安全',paragraphs:['登录后，单词进度、收藏、模考记录、精读批注和学习报告会同步到云端，手机和电脑可以接着学。'],bullets:['点右上角「安装」查看此设备的安装方式，已加载过的内容支持离线使用','侧边栏「关于与条款」可查看隐私政策、用户协议；「支持开发」是自愿打赏','遇到问题可在账号面板「复制诊断信息」反馈']},
  {eyebrow:'READY',title:'开始吧',paragraphs:['建议节奏：每天 15–20 个新词，每周 1 次单科模考 + 1 篇写作 AI 批改。'],bullets:['先完成首页「开始今日学习」','再去「单词库」挑一个主题拓展词汇','最后用「听说读写」做一次真题练习']}
 ];
 let onboardingIndex=0,onboardingAutoTimer=null;
@@ -2336,6 +2340,12 @@ function init(){
     const idle=()=>typeof window.requestIdleCallback==="function"?window.requestIdleCallback(start,{timeout:1400}):setTimeout(start,250);
     if(document.readyState==="complete")idle();else window.addEventListener("load",idle,{once:true});
   }
+  let hiddenSince=0;
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){hiddenSince=Date.now();return;}
+    if(hiddenSince&&Date.now()-hiddenSince>=30000&&currentUser)scheduleCloudSync();
+    hiddenSince=0;
+  });
   window.addEventListener("online",()=>{flush(supabaseClient);if(!supabaseClient&&hasCloudConfig())startCloud();else if(currentUser)syncFromCloud();});
   window.addEventListener("offline",()=>{if(currentUser)setSyncStatus("当前离线 · 学习记录已保存在本机","muted");});
   const copyDiag=$("#copy-diagnostics");
@@ -2376,10 +2386,27 @@ async function boot(){
     }
   }
   data=loadData();
+  data.studio=mergeStudio(data.studio);
+  // Keep pre-upgrade local keys untouched. Only migrate within this account.
+  if(!dataLoadCorrupt)try{
+    const prefix=STORAGE_KEY+':studio:';
+    if(!localStorage.getItem(prefix+'migrated')){
+      const source=localStorage.getItem(prefix+'source')||crypto.randomUUID();
+      localStorage.setItem(prefix+'source',source);
+      const legacy=legacyStudio(localStorage,prefix,source);
+      const found=Object.keys(legacy.notes).length||Object.keys(legacy.days).length;
+      if(found)data.studio=mergeStudio(data.studio,legacy);
+      if(!found||saveData(false))localStorage.setItem(prefix+'migrated','1');
+    }
+  }catch{console.warn('Studio import deferred')}
   data.quizzes=mergeQuizzes(data.quizzes);
   WORDS=[...BUILTIN_WORDS,...data.customWords];
   init();
-  try {setupMotion(chooseService,()=>data,()=>dueWords().length,startReview);studio(()=>WORDS, STORAGE_KEY);} catch (error) {console.error('UI initialization',error)}
+  try {setupMotion(chooseService,()=>data,()=>dueWords().length,startReview);studio(()=>WORDS, STORAGE_KEY, {
+    state:()=>data.studio??=mergeStudio(),
+    persist:()=>saveData(),
+    status:()=>!currentUser?'游客模式，仅保存在本机':syncPolicy()==='paused'?'同步已暂停，仅保存在本机':'随账号同步'
+  });} catch (error) {console.error('UI initialization',error)}
   if(supabaseClient){
     startCloud();
     try{
