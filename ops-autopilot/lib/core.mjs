@@ -123,10 +123,29 @@ export async function httpJson(method, url, opts = {}) {
     clearTimeout(timer);
   }
 }
+const CURL_STATUS_MARKER = "\\n__VOCAB_HTTP_STATUS__:";
+
+// curl exits successfully for HTTP 4xx/5xx unless --fail is used. Parse the
+// status emitted by --write-out instead of treating every completed transfer
+// as HTTP 200. A transport error remains a failure even if a partial response
+// happened to include a 2xx status.
+export function parseCurlResponse(output, transportError = false) {
+  const raw = String(output ?? "");
+  const markerAt = raw.lastIndexOf(CURL_STATUS_MARKER);
+  if (markerAt < 0) return { ok: false, status: 0, data: raw, text: raw };
+  const text = raw.slice(0, markerAt);
+  const statusText = raw.slice(markerAt + CURL_STATUS_MARKER.length).trim();
+  const status = /^\\d{3}$/.test(statusText) ? Number(statusText) : 0;
+  let data = text;
+  try { data = JSON.parse(text); } catch {}
+  return { ok: !transportError && status >= 200 && status < 300, status, data, text };
+}
+
 function curlJson(method, url, { headers, body, timeout, proxy }) {
   const args = ["-sS", "--max-time", String(Math.ceil(timeout / 1000)), "-x", proxy, "-X", method];
   for (const [k, v] of Object.entries(headers)) args.push("-H", `${k}: ${v}`);
   if (body != null) args.push("--data-binary", "@-");
+  args.push("--write-out", `${CURL_STATUS_MARKER}%{http_code}`);
   let out = "";
   try {
     out = execFileSync("curl", [...args, url], {
@@ -135,12 +154,13 @@ function curlJson(method, url, { headers, body, timeout, proxy }) {
       timeout: timeout + 2000,
     });
   } catch (err) {
-    const txt = String(err.stdout || "") + String(err.stderr || "");
-    return { ok: false, status: 0, data: txt, text: txt };
+    const stdout = String(err.stdout || "");
+    const parsed = parseCurlResponse(stdout, true);
+    if (parsed.status !== 0) return parsed;
+    const detail = String(err.stderr || "") || stdout;
+    return { ok: false, status: 0, data: detail, text: detail };
   }
-  let data = out;
-  try { data = JSON.parse(out); } catch {}
-  return { ok: true, status: 200, data, text: out };
+  return parseCurlResponse(out);
 }
 
 /* ---------------- dns ---------------- */
