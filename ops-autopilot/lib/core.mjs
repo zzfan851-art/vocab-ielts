@@ -135,7 +135,7 @@ export function parseCurlResponse(output, transportError = false) {
   if (markerAt < 0) return { ok: false, status: 0, data: raw, text: raw };
   const text = raw.slice(0, markerAt);
   const statusText = raw.slice(markerAt + CURL_STATUS_MARKER.length).trim();
-  const status = /^\\d{3}$/.test(statusText) ? Number(statusText) : 0;
+  const status = /^\d{3}$/.test(statusText) ? Number(statusText) : 0;
   let data = text;
   try { data = JSON.parse(text); } catch {}
   return { ok: !transportError && status >= 200 && status < 300, status, data, text };
