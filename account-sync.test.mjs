@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {syncState} from './account-sync.js'
+import {mergeStudio,setNote} from './studio-sync.js'
 
 function concurrentClient(initial){
  let row=structuredClone(initial),firstReads=0,releaseReads
@@ -39,15 +40,35 @@ function concurrentClient(initial){
 test('two devices editing different notes concurrently retry and preserve both writes',async()=>{
  const client=concurrentClient({user_id:'u1',payload:{studio:{notes:{},days:{}}},updated_at:'2026-12-28T00:00:00.000Z'})
  const active=()=>true
- const edit=(key,text)=>syncState(client,'u1',active,remote=>{
-  const next=structuredClone(remote)
-  next.studio.notes[key]={text,at:100,device:key}
-  return next
- })
- await Promise.all([edit('ieltsnote00','phone'),edit('ieltsnote01','desktop')])
+ const edit=(key,text,device)=>{
+  const local=mergeStudio()
+  setNote(local,key,text,device,100)
+  return syncState(client,'u1',active,remote=>({
+   ...remote,
+   studio:mergeStudio(remote?.studio,local)
+  }))
+ }
+ await Promise.all([edit('ieltsnote00','phone','phone'),edit('ieltsnote01','desktop','desktop')])
  const saved=client.snapshot().payload.studio.notes
  assert.equal(saved.ieltsnote00.text,'phone')
  assert.equal(saved.ieltsnote01.text,'desktop')
+})
+
+test('same note edited simultaneously on two devices converges using stable device tie-break',async()=>{
+ const client=concurrentClient({user_id:'u1',payload:{studio:{notes:{},days:{}}},updated_at:'2026-12-28T00:00:00.000Z'})
+ const active=()=>true
+ const edit=(text,device)=>{
+  const local=mergeStudio()
+  setNote(local,'ieltsnote00',text,device,100)
+  return syncState(client,'u1',active,remote=>({
+   ...remote,
+   studio:mergeStudio(remote?.studio,local)
+  }))
+ }
+ await Promise.all([edit('phone edit','phone'),edit('desktop edit','desktop')])
+ const saved=client.snapshot().payload.studio.notes.ieltsnote00
+ assert.equal(saved.device,'phone')
+ assert.equal(saved.text,'phone edit')
 })
 
 test('stale cloud row cannot silently overwrite a newer version',async()=>{
