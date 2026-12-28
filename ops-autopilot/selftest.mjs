@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** 离线自检：不联网、不需要 .env，验证纯函数与配置生成逻辑 */
 import assert from "node:assert/strict";
-import { sqlQuoteJson, normalizeHost, randomPassword } from "./lib/core.mjs";
+import { sqlQuoteJson, normalizeHost, randomPassword, parseCurlResponse } from "./lib/core.mjs";
 import { buildAuthPatch } from "./steps/smtp.mjs";
 import { stepSmtp } from "./steps/smtp.mjs";
 import { watchOnce } from "./watch.mjs";
@@ -19,6 +19,23 @@ check("sqlQuoteJson 生成可解析的 dollar-quoted JSON", () => {
   const m = s.match(/^\$([a-z0-9]+)\$(.*)\$\1\$$/s);
   assert.ok(m, "dollar quote 结构");
   assert.deepEqual(JSON.parse(m[2]), obj);
+});
+
+check("代理 HTTP 状态码按真实响应解析，不把 4xx/5xx 当成功", () => {
+  const marker = "\\n__VOCAB_HTTP_STATUS__:";
+  for (const status of [200, 204]) {
+    const r = parseCurlResponse('{"ok":true}' + marker + status);
+    assert.equal(r.status, status);
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.data, { ok: true });
+  }
+  for (const status of [401, 403, 429, 500, 503]) {
+    const r = parseCurlResponse('{"error":"upstream"}' + marker + status);
+    assert.equal(r.status, status);
+    assert.equal(r.ok, false);
+  }
+  assert.equal(parseCurlResponse("curl: timeout").status, 0);
+  assert.equal(parseCurlResponse('{"ok":true}' + marker + "200", true).ok, false);
 });
 
 check("normalizeHost 处理根域名与前缀", () => {
