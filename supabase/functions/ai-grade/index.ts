@@ -99,9 +99,14 @@ Deno.serve(async (req) => {
     : writingPrompt(Number(body?.task) === 1 ? 1 : 2, String(body?.prompt || "").slice(0, 3000), text);
 
   let apiResponse: Response;
+  // Keep the reservation alive longer than this bounded upstream request.
+  // Once the request is dispatched, a timeout/network failure is ambiguous:
+  // DeepSeek may have completed and charged it, so do not release the quota.
+  const upstreamTimeout = AbortSignal.timeout(45_000);
   try {
     apiResponse = await fetch("https://api.deepseek.com/chat/completions", {
       method: "POST",
+      signal: upstreamTimeout,
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${DEEPSEEK_API_KEY}` },
       body: JSON.stringify({
         model: "deepseek-chat",
@@ -112,22 +117,23 @@ Deno.serve(async (req) => {
       })
     });
   } catch {
-    await release();
-    return json({ error: "AI 服务连接失败，请稍后再试" }, 502);
+    return json({
+      error: "AI 请求超时或连接中断，结果尚未确认；为避免重复计费，本次额度暂时保留，请稍后查看使用次数再重试"
+    }, 504);
   }
   if (!apiResponse.ok) {
-    const detail = await apiResponse.text().catch(() => "");
-    await release();
-    return json({ error: "AI 服务返回错误", detail: detail.slice(0, 200) }, 502);
+    // The provider has received the request. Retain the short-lived reservation
+    // rather than assuming a 5xx/429 response proves no billable work occurred.
+    return json({ error: "AI 服务暂时不可用，本次额度将在 10 分钟后自动释放" }, 502);
   }
   let completion;
   try { completion = await apiResponse.json(); }
-  catch { await release(); return json({ error: "AI 返回格式异常，请重试" }, 502); }
+  catch { return json({ error: "AI 返回格式异常，本次额度暂时保留，避免重复计费" }, 502); }
   const content = completion?.choices?.[0]?.message?.content || "";
   let result: any;
-  try { result = JSON.parse(content); } catch { await release(); return json({ error: "AI 返回格式异常，请重试" }, 502); }
+  try { result = JSON.parse(content); } catch { return json({ error: "AI 返回格式异常，本次额度暂时保留，避免重复计费" }, 502); }
   const check = validateGrade(kind, result);
-  if (!check.ok) { await release(); return json({ error: "AI 返回格式异常，请重试" }, 502); }
+  if (!check.ok) return json({ error: "AI 返回内容不符合评分格式，本次额度暂时保留" }, 502);
 
   const tokenCount = Number(completion?.usage?.total_tokens);
   try {
@@ -137,8 +143,8 @@ Deno.serve(async (req) => {
     });
     if (error || data !== true) throw new Error("AI quota settlement failed");
   } catch {
-    await release();
-    return json({ error: "配额记录失败，请重试" }, 500);
+    // Model work has completed; never release a reservation after billable work.
+    return json({ error: "评分已生成但配额结算暂时失败，请稍后重试查询" }, 500);
   }
   const remaining = Number.isFinite(Number(reservation.remaining))
     ? Number(reservation.remaining)
