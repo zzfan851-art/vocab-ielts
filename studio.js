@@ -4,6 +4,7 @@ import {setNote,studyDay,reportFor,recordWord} from './studio-sync.js'
 let scope,cloud
 const uid=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
 const clockId=uid()
+let noteDeviceId
 const $=(s,root=document)=>root.querySelector(s)
 const el=(tag,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x}
 const bt=(name,fn,cls='chip')=>{const x=el('button',name,cls);x.type='button';x.onclick=fn;return x}
@@ -144,7 +145,7 @@ function reader(){
  const commit=()=>{
    if(!pending)return
    clearTimeout(pending);pending=null
-   setNote(cloud.state(),id,mark.value);cloud.persist()
+   setNote(cloud.state(),id,mark.value,noteDeviceId);cloud.persist()
  }
  mark.oninput=()=>{
    clearTimeout(pending);pending=setTimeout(commit,250)
@@ -266,6 +267,10 @@ function lobby(){
 export function studio(words,key,adapter){
  cloud=adapter
  scope=key+':studio:'
+ try{
+  noteDeviceId=localStorage.getItem(scope+'source')||uid()
+  localStorage.setItem(scope+'source',noteDeviceId)
+ }catch{noteDeviceId=uid()}
  lex=words;modal=el('dialog','','studio');document.body.append(modal)
  document.addEventListener('studio-synced',()=>{
    if(!modal.open)return
