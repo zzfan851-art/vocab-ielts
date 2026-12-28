@@ -22,7 +22,7 @@ check("sqlQuoteJson 生成可解析的 dollar-quoted JSON", () => {
 });
 
 check("代理 HTTP 状态码按真实响应解析，不把 4xx/5xx 当成功", () => {
-  const marker = "\\n__VOCAB_HTTP_STATUS__:";
+  const marker = "\n__VOCAB_HTTP_STATUS__:";
   for (const status of [200, 204]) {
     const r = parseCurlResponse('{"ok":true}' + marker + status);
     assert.equal(r.status, status);
