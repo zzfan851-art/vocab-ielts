@@ -165,7 +165,7 @@ function renderStudyCard() {
     } else {
       const no = node('button', 'secondary-button', '还不熟');
       no.type = 'button';
-      no.addEventListener('click', () => { if (!activeCard()) return; session.revealed = true; session.wrong += 1; session.roundWrong += 1; recordWordError(state(), item.word); save(); updateCet6Home(); renderStudyCard(); });
+      no.addEventListener('click', () => { if (!activeCard()) return; window.leaveWord?.(false); session.revealed = true; session.wrong += 1; session.roundWrong += 1; recordWordError(state(), item.word); save(); updateCet6Home(); renderStudyCard(); });
       const yes = node('button', 'primary-button', '认识这个词');
       yes.type = 'button';
       yes.addEventListener('click', () => activeCard() && advanceCet6(item, 'recognition'));
@@ -227,6 +227,7 @@ function renderStudyCard() {
 
 function advanceCet6(item, mode) {
   const s = state();
+  if(mode==='recognition')window.leaveWord?.(true);
   const result = advanceWordRound(s, {
     word: item.word, mode, now: Date.now(), dayKey: todayKey(),
     round: { modes: session.roundModes || {}, wrong: session.roundWrong || 0 }
@@ -236,6 +237,7 @@ function advanceCet6(item, mode) {
   save();
   updateCet6Home();
   if (result.complete) {
+    window.studyHit?.(item.word);
     if (result.clean) session.known += 1;
     session.index += 1; session.mode = 0; session.revealed = false; session.attempts = 0;
     session.roundModes = {}; session.roundWrong = 0;

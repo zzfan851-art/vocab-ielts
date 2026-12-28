@@ -1,3 +1,4 @@
+import {lobby,brief,workspace} from './desk.js';
 import {speakingCoach} from './speaking-coach.js';
 import listening from './mock-listening.json';
 import {objectiveScore,writingScore,bandGap} from './mock-score.js';
@@ -106,13 +107,17 @@ function parseReadingPaper(items,ids){
   const row=items.find(r=>r.examId===id);
   if(!row)throw Error('阅读篇目缺失');
   const keys=row.key.split('\n').map(v=>v.replace(/^\d+\.\s*/,'')).filter(Boolean);
-  const start=pi===0?1:pi===1?14:27;
+  const start=Number(row.questions.match(/Questions?\s+(\d+)/i)?.[1])||(pi===0?1:pi===1?14:27);
   const detail=parseQuestionDetail(row.questions,keys.length,start);
-  return {title:row.title.split('（')[0],text:row.text+'\n\n'+row.questions,evidenceText:row.text,keys,prompts:detail.prompts,options:detail.options};
+  return {title:row.title.split('（')[0],text:row.text+'\n\n'+row.questions,originalStart:start,questionText:row.questions,evidenceText:row.text,keys,prompts:detail.prompts,options:detail.options};
  });
 }
 async function pickSelection(subj){
- if(subj==='reading'){const items=await loadBundle('reading');const picked=randomN(items,3);return {readingIds:picked.map(x=>x.examId)};}
+ if(subj==='reading'){const items=await loadBundle('reading');const picked=[1,14,27].map(start=>{
+   const pool=items.filter(row=>Number(row.questions?.match(/Questions?\s+(\d+)/i)?.[1])===start &&
+    String(row.key||'').split('\n').filter(x=>x.trim()).length===(start===27?14:13));
+   return randomN(pool,1)[0];
+  });return {readingIds:picked.map(x=>x.examId)};}
  if(subj==='writing'){const items=(await loadBundle('writing')).filter(x=>x.image);const picked=randomN(items,1);return {writingId:picked[0]?.examId||''};}
  if(subj==='listening'){const items=await loadBundle('listening');const picked=randomN(items,1);return {listeningId:picked[0]?.examId||''};}
  if(subj==='speaking'){const items=await loadBundle('speaking');const picked=randomN(items,1);return {speakingId:picked[0]?.examId||''};}
@@ -262,7 +267,7 @@ function renderObjectiveReport(box,subject,parts,keys,a,score){
  const analysis=analyzeAttempt({subject,parts,answers:a.answers,keys,played:a.played});
  const validTotal=score.validTotal??keys.length;const pct=validTotal?Math.round(score.raw/validTotal*100):0;
  const card=node('section');card.className='metric-card';
- card.append(node('h3',`${subjects[subject]}估分 Band ${score.band.toFixed(1)}`));
+ card.classList.add('result-report');card.append(node('h3',`${subjects[subject]}估分 Band ${score.band.toFixed(1)}`));
  line(card,`答对 ${score.raw} / ${validTotal}（${pct}%）${score.scaled?`，折算 ${score.scaledRaw}/40`:''}${score.missing?`（另有 ${score.missing} 题原题答案缺失，不计入）`:''}，错 ${analysis.wrong.length} 题。Band 按官方换算表估算，正式考试分界会随试卷变化。`);
  const target=score.band<6?6:score.band<7?6.5:7.5;
  const gap=bandGap(score,subject,target);
@@ -394,19 +399,17 @@ function renderWritingReport(box,a){
 }
 export async function renderMock(){
  stopMock();closeHistoryModal();closePassageModal();const ticket=revision,person=owner(),box=root();box.replaceChildren();
- const label=node('label','考试科目');const select=node('select');for(const [id,name] of Object.entries(subjects))select.add(new Option(name,id));select.value=subject;select.onchange=()=>{subject=select.value;renderMock();};label.append(select);box.append(label);
+ lobby(box,subject,subjects,id=>{subject=id;renderMock()});
  const minutes=subject==='listening'?30:subject==='writing'?60:subject==='speaking'?14:60;
- line(box,`${subjects[subject]} · ${minutes} 分钟 · ${subject==='writing'?'两项写作任务，建议分配 20 / 40 分钟':'题数以本次组卷为准，每题 1 分'}。`);
  const a=attempt();
- if(!a){renderRecentHistory(box);
- line(box,'本次从实考真题库随机组卷：阅读抽 3 篇 / 听力抽 1 套 / 写作抽 1 套 / 口语抽 1 套；交卷后生成评分与分析。');box.append(action('开始考试',async e=>{e.currentTarget.disabled=true;try{let sel=null,built=null;try{sel=await pickSelection(subject);built=sel?await buildPaper(subject,sel):null;}catch{}if(revision!==ticket||owner()!==person)return;save({end:Date.now()+minutes*60000,answers:[],done:false,played:[],paper:built?sel:null});renderMock();}catch{if(revision===ticket){renderMock();line(box,'试卷加载失败，请检查网络后重试。');}}}));return;}
+ if(!a){brief(box,subject,minutes,action('开始考试',async e=>{e.currentTarget.disabled=true;try{let sel=null,built=null;try{sel=await pickSelection(subject);built=sel?await buildPaper(subject,sel):null;}catch{}if(revision!==ticket||owner()!==person)return;save({end:Date.now()+minutes*60000,answers:[],done:false,played:[],paper:built?sel:null});renderMock();}catch{if(revision===ticket){renderMock();line(box,'试卷加载失败，请检查网络后重试。');}}}));renderRecentHistory(box);return;}
  let parts;try{parts=await paper();}catch{if(ticket===revision)box.append(action('加载失败，重新读取',renderMock));return;}if(ticket!==revision||owner()!==person)return;
  const keys=parts.flatMap(p=>p.keys||[]);
  if(a.done){
  if(subject==='writing'){renderWritingReport(box,a);renderRecentHistory(box);reviewWriting(box,a,parts);}
  else if(subject==='speaking'){await renderSpeakingReport(box,a,parts);if(ticket!==revision||person!==owner())return;renderRecentHistory(box);}
  else{const score=objectiveScore(a.answers,keys,subject);renderObjectiveReport(box,subject,parts,keys,a,score);renderRecentHistory(box);}
- box.append(action('重新作答',()=>{if(!window.confirm('重新作答将替换本次模考记录，继续吗？'))return;save({end:Date.now()+minutes*60000,done:false,answers:[],marks:null,band:null,speechTranscript:"",speakingDuration:0,speakingBand:null,speakingMarks:null,played:[]});renderMock();}));return;}
+ box.append(action('重新作答',()=>{if(!window.confirm('重新作答将替换本次模考记录，继续吗？'))return;save({end:Date.now()+minutes*60000,done:false,answers:[],flags:[],marks:null,band:null,speechTranscript:"",speakingDuration:0,speakingBand:null,speakingMarks:null,played:[]});renderMock();}));return;}
  const clock=node('strong');box.append(clock);
  let finishing=false,recordingDone=null;
  const finish=async()=>{
@@ -419,7 +422,7 @@ export async function renderMock(){
   }
   save({done:true});renderMock();
  };
- const tick=()=>{const seconds=Math.ceil((a.end-Date.now())/1000);if(seconds<=0){finish();return;}clock.textContent=`剩余 ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;};
+ const tick=()=>{const seconds=Math.ceil((a.end-Date.now())/1000);if(seconds<=0){finish();return;}clock.dataset.low=String(seconds<=300);clock.dataset.warn=String(seconds<=600);clock.textContent=`剩余 ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;};
  if(a.end<=Date.now()){finish();return;}tick();timer=setInterval(tick,1000);
  const RATE_KEY="vocab-ielts-listen-rate";
  const RATES=[0.5,0.6,0.75,0.9,1,1.25,1.5,1.75,2];
@@ -512,6 +515,9 @@ export async function renderMock(){
   });
   rec.append(record);box.append(rec);
  }
- const submit=action('交卷',()=>{submit.hidden=true;const confirm=action('确认交卷',finish);const cancel=action('继续作答',()=>{confirm.remove();cancel.remove();submit.hidden=false;});box.append(confirm,cancel);});box.append(submit);
- renderRecentHistory(box);
+ workspace({papers:parts,box,clock,subject,name:subjects[subject],finish,attempt:a,save,exit:()=>{
+   stopMock();box.replaceChildren();lobby(box,subject,subjects,id=>{subject=id;renderMock()});
+   const resume=action('继续模考',renderMock);resume.className='primary-button';
+   line(box,subjects[subject]+' · 已暂时退出，倒计时仍在继续。');box.append(resume);
+ }});
 }

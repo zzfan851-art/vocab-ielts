@@ -232,6 +232,7 @@ function renderTest() {
 
   let currentSection = Math.max(0, Math.min(SECTIONS.length - 1, Number(d.section) || 0));
   const renderSection = () => {
+    workspace.scrollTop=0;
     d.section = currentSection;
     buttons.forEach((button, index) => {
       const active = index === currentSection;
@@ -377,7 +378,7 @@ function renderTest() {
       current.remainingSec = remainingSeconds(current);
       const el = $('#cet4-mock-timer');
       if (el) {
-        el.textContent = fmtTime(current.remainingSec);
+        el.textContent = fmtTime(current.remainingSec);el.dataset.low=String(current.remainingSec<=300);
         el.parentElement?.classList.toggle('warning', current.remainingSec <= 600);
         el.parentElement?.classList.toggle('danger', current.remainingSec <= 300);
       }

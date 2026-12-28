@@ -30,7 +30,7 @@ export function renderCet4MockOverview(body, options) {
   start.type = 'button';
   start.id = 'cet4-mock-start';
   start.addEventListener('click', () => options.onStart?.());
-  actions.append(start);
+  actions.append(start,window.audioCheck());
   copy.append(actions);
   intro.append(copy);
   const facts = node('div', 'cet4-mock-facts');

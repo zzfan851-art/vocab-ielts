@@ -18,6 +18,8 @@ import {clearStore} from "./exam-library.js";
 import {record, flush, showOperations} from "./operations.js";
 import {createStudyClock, validDraft, minimumMs, quizPool} from "./study-session.js";
 import "./supabase-config.js";
+import {studio} from './studio.js';
+import {setupMotion} from "./lab.js";
 import "./vocabulary-extra.js";
 import {dailyWordsForPlan,minutesForDailyWords,modeOrderForPlan} from "./study-plan.js";
 import { quizWord, scheduleMiss, localDateKey, isAnswerCorrect, calculateNextReview, isDateDue, mergeTimestampedItems } from "./learning-engine.js";
@@ -354,7 +356,7 @@ function renderHome(){
   if(nextBtn){nextBtn.replaceChildren(next.label+" ",Object.assign(document.createElement("span"),{textContent:"→"}));nextBtn.dataset.action=next.action;}
   const hint=$("#home-next-hint");if(hint)hint.textContent=next.hint;
   const quickReview=$("#quick-review-count");if(quickReview)quickReview.textContent=dueCount;
-  const recent=(data.history||[]).map(id=>WORDS.find(w=>w.id===id)).filter(Boolean).slice(0,4);
+  const recent=[];for(const id of data.history||[]){const word=WORDS.find(w=>w.id===id);if(word)recent.push(word);if(recent.length===4)break;}
   $("#recent-list").innerHTML=recent.length?recent.map(w=>{const s=statusClass(wordState(w).status);return `<div class="recent-row"><span class="recent-word">${escapeHtml(w.word)}</span><span class="recent-meaning">${escapeHtml(w.meaning)}</span><span class="status-chip ${s}">${statusText(s)}</span></div>`}).join(""):`<div class="empty-state">你的学习记录会显示在这里。先从今天的第一个单词开始吧。</div>`;
   updateReviewBadge();
 }
@@ -612,7 +614,9 @@ function passCurrentMode(){
   answerCommitted=true;
   const generation=studyGeneration;
   const w=sessionWords[sessionIndex];
+  if(studyMode==='recognition')window.leaveWord?.(true)
   const complete=markModePass(w,studyMode);
+  if(complete)window.studyHit?.(w.word);
   advanceWord=complete;checkpoint(true);
   answerPending=true;
   if(complete){
@@ -653,7 +657,7 @@ function isIOSSpeech(){
  const ua=navigator.userAgent||"";
  return /iP(hone|ad|od)/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 }
-function resetSpeechQueue(){
+function resetSpeechQueue(){document.body.classList.remove('speaking-now');
  try{
   // iOS Safari 在无内容播放时 cancel 可能吞掉紧接着的 speak；只在确有队列时清空。
   if(speechSynthesis.speaking||speechSynthesis.pending) speechSynthesis.cancel();
@@ -735,8 +739,9 @@ function speakText(text,rate=.92,onend,onerror){
   resetSpeechQueue();
   try{
     const u=makeUtterance(text,rate);
-    u.onend=()=>{if(gen===speechGen)onend?.();};
-    u.onerror=event=>{if(gen===speechGen)onerror?.(event);};
+    u.onstart=()=>{if(gen===speechGen)document.body.classList.add('speaking-now')};
+    u.onend=()=>{if(gen===speechGen){document.body.classList.remove('speaking-now');onend?.()}};
+    u.onerror=event=>{if(gen===speechGen){document.body.classList.remove('speaking-now');onerror?.(event)}};
     speechSynthesis.speak(u);
     try{if(speechSynthesis.paused)speechSynthesis.resume();}catch{/* 忽略 */}
   }catch(error){onerror?.(error);}
@@ -2082,9 +2087,9 @@ function chooseService(mode){
  applyServiceMode(mode,true);
  const gate=document.getElementById("service-gate");
  if(gate){gate.dataset.required="0";gate.classList.remove("open");gate.setAttribute("aria-hidden","true");}
- if(mode==="cet4"){setView("cet4");updateCet4HomeMeta();updateCet4Home();toast("已进入大学英语四级分区");}
- else if(mode==="cet6"){setView("cet6");toast("已切换到六级");}
- else{setView("home");toast("已切换到雅思分区");}
+ if(mode==="cet4"){setView("cet4");updateCet4HomeMeta();updateCet4Home();}
+ else if(mode==="cet6"){setView("cet6");}
+ else{setView("home");}
  if(mode==="ielts"&&!onboardingSeen())setTimeout(()=>openOnboarding(),700);
 }
 function setupServiceGate(){
@@ -2242,7 +2247,7 @@ function init(){
   if(answerPending||answerCommitted||!canAnswerCard())return;
   const word=sessionWords[sessionIndex];
   if(!word)return;
-  markCardMiss(word);
+  window.leaveWord?.(false);markCardMiss(word);
   reveal();$("#answer-feedback").textContent="先看一遍释义，再点「认识这个词」进入下一关。";$("#answer-feedback").className="answer-feedback";});
   $("#switch-mode").addEventListener("click",()=>{toast("每个单词需要依次通过三个模式：看词记忆 → 听发音拼词 → 看意思拼单词");});
   $("#check-answer").addEventListener("click",()=>{
@@ -2374,6 +2379,7 @@ async function boot(){
   data.quizzes=mergeQuizzes(data.quizzes);
   WORDS=[...BUILTIN_WORDS,...data.customWords];
   init();
+  try {setupMotion(chooseService,()=>data,()=>dueWords().length,startReview);studio(()=>WORDS, STORAGE_KEY);} catch (error) {console.error('UI initialization',error)}
   if(supabaseClient){
     startCloud();
     try{

@@ -193,7 +193,7 @@ function renderStudyCard() {
       actions.append(show);
     } else {
       const no = node('button', 'secondary-button', '还不熟');
-      no.type = 'button'; no.addEventListener('click', () => { if (!activeCard()) return; session.revealed = true; session.wrong += 1; session.roundWrong += 1; recordWordError(state(), item.word); save(); updateCet4Home(); renderStudyCard(); });
+      no.type = 'button'; no.addEventListener('click', () => { if (!activeCard()) return; window.leaveWord?.(false); session.revealed = true; session.wrong += 1; session.roundWrong += 1; recordWordError(state(), item.word); save(); updateCet4Home(); renderStudyCard(); });
       const yes = node('button', 'primary-button', '认识这个词');
       yes.type = 'button'; yes.addEventListener('click', () => activeCard() && advanceCet4(item, 'recognition'));
       actions.append(no, yes);
@@ -254,6 +254,7 @@ function renderStudyCard() {
 
 function advanceCet4(item, mode) {
   const s = state();
+  if(mode==='recognition')window.leaveWord?.(true);
   const result = advanceWordRound(s, {
     word: item.word, mode, now: Date.now(), dayKey: todayKey(),
     round: { modes: session.roundModes || {}, wrong: session.roundWrong || 0 }
@@ -263,6 +264,7 @@ function advanceCet4(item, mode) {
   save();
   updateCet4Home();
   if (result.complete) {
+    window.studyHit?.(item.word);
     if (result.clean) session.known += 1;
     session.index += 1; session.mode = 0; session.revealed = false; session.attempts = 0;
     session.roundModes = {}; session.roundWrong = 0;
@@ -471,10 +473,28 @@ function renderMcqPractice(body, item, kind) {
   submit.type = 'submit';
   form.append(submit);
   body.append(form);
+  const strip=node('div','question-strip');
+  const summary=node('strong');
+  const fields=[...form.querySelectorAll('.cet4-question')];
+  const numbers=fields.map((field,i)=>{
+    const jump=node('button','num',String(i+1));jump.type='button';
+    jump.onclick=()=>field.scrollIntoView({block:'start'});
+    return jump;
+  });
+  strip.append(summary,...numbers);form.prepend(strip);
+  function countDone(){
+    let total=0;
+    fields.forEach((f,i)=>{const done=!!f.querySelector('input:checked');numbers[i].classList.toggle('answered',done);if(done)total++});
+    summary.textContent='已答 '+total+' / '+fields.length;
+    return total;
+  }
+  countDone();form.onchange=countDone;
   const resultBox = node('div', 'cet4-practice-result');
   body.append(resultBox);
   form.addEventListener('submit', e => {
     e.preventDefault();
+    const left=fields.length-countDone();
+    if(left&&!confirm('还有 '+left+' 题未答，仍要交卷吗？'))return;
     const answers = item.questions.map((q, qi) => {
       const picked = form.querySelector(`input[name="cet4-${item.id}-${qi}"]:checked`);
       return picked ? Number(picked.value) : null;

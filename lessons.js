@@ -1,0 +1,42 @@
+// Original bilingual practice texts. Each item links to one evidence sentence.
+export const lessons={
+ielts:[
+['A cooler city','城市降温',
+['Dark roofs absorb sunlight and release heat long after sunset.','深色屋顶吸收阳光，日落很久之后仍会释放热量。','absorb 吸收','When do dark roofs still release heat?','After sunset','Only at noon','Before sunrise only'],
+['To measure the effect of reflective paint, researchers compared two otherwise identical buildings.','为测量反光涂料的效果，研究人员比较了两座其他条件完全相同的建筑。','reflective 反光的','What was kept constant?','The design of the buildings','The roof coating','The indoor temperature'],
+['The painted roof stayed cooler, although the reduction was smaller on cloudy days.','刷过涂料的屋顶更凉爽，但阴天的降温幅度较小。','reduction 降低幅度','Which condition weakened the effect?','Cloud cover','Strong sunshine','Night lighting']],
+['Reading the ice','冰层档案',
+['Snowfall traps tiny air bubbles that preserve a sample of the atmosphere.','降雪会封存微小气泡，从而保留当时的大气样本。','preserve 保存','What contains ancient air?','Bubbles','Dust','Rock'],
+['Scientists drill deep into glaciers because older layers generally lie beneath younger ones.','科学家深入冰川钻探，因为古老的冰层通常位于较新的冰层之下。','glaciers 冰川','Why drill deeper?','To reach earlier periods','To avoid air','To collect fresh snow'],
+['However, movement near the base can distort the sequence and complicate dating.','然而，底部附近的运动可能扰乱层序，使年代测定更复杂。','distort 扭曲','What creates uncertainty?','Shifting ice','New equipment','A lack of snowfall']],
+['Returning to the reef','珊瑚礁修复',
+['Young fish often rely on sound to locate a healthy reef.','幼鱼常依靠声音寻找健康的珊瑚礁。','locate 定位','Which cue guides young fish?','Sound','Colour','Water depth'],
+['Researchers placed underwater speakers beside damaged coral and played recordings from thriving reefs.','研究人员将水下扬声器置于受损珊瑚旁，播放采自繁盛礁区的录音。','thriving 繁盛的','Where were the recordings made?','In healthy reefs','In a laboratory','Near damaged coral only'],
+['More fish arrived, but the team cautioned that sound alone cannot reverse ocean warming.','更多鱼群到来，但团队提醒，仅靠声音无法逆转海洋变暖。','reverse 逆转','What limitation was noted?','Warming remains a problem','No fish returned','Speakers cannot work underwater']]],
+cet4:[
+['A library after dark','夜间图书馆',
+['During exams, the campus library extended its opening hours until midnight.','考试期间，校园图书馆将开放时间延长到了午夜。','extended 延长了','When did the library close during exams?','At midnight','At six','At noon'],
+['Students could reserve a quiet desk online, but group rooms were available only before dinner.','学生可以在线预订安静的座位，但小组讨论室只在晚饭前开放。','reserve 预订','What could students book online?','A quiet desk','A meal','A night bus'],
+['A survey showed that most visitors valued the reliable internet connection above all else.','调查表明，多数访客最看重稳定的网络连接。','reliable 可靠的','Which feature mattered most?','Stable internet','Free food','More group rooms']],
+['The bicycle workshop','自行车工坊',
+['Every Friday, volunteers offer free bicycle repairs outside the student centre.','每周五，志愿者在学生活动中心外免费修理自行车。','volunteers 志愿者','How often is the service offered?','Weekly','Daily','Monthly'],
+['Visitors pay only for replacement parts and can borrow tools at no cost.','访客只需支付更换零件的费用，还能免费借工具。','replacement 替换的','What costs money?','New parts','Tools','Advice'],
+['The organisers hope that practical experience will make students more independent.','组织者希望实践经验能让学生更加独立。','independent 独立的','What is the main aim?','Greater independence','Higher sales','Faster bicycles']],
+['Lunch without waste','减少午餐浪费',
+['The dining hall introduced smaller portions after students complained about food waste.','在学生反映食物浪费后，食堂推出了小份餐。','portions 份量','Why did the menu change?','To reduce waste','To cut opening hours','To increase prices'],
+['Anyone who was still hungry could request a second serving for free.','没吃饱的人可以免费再要一份。','request 请求','What was free?','An extra serving','Breakfast','A drink'],
+['By June, the amount of discarded food had fallen by a third.','到六月，被丢弃的食物量已经减少了三分之一。','discarded 丢弃的','How much less food was wasted?','One third','One half','One quarter']]],
+cet6:[
+['The cost of interruption','注意力切换',
+['Although brief interruptions appear harmless, resuming a complex task requires reconstructing its mental context.','短暂打断看似无害，但恢复复杂任务需要重建思维情境。','resuming 恢复','What explains the hidden cost of interruptions?','Rebuilding context','Slow equipment','Longer messages'],
+['In a controlled trial, analysts who received notifications in batches made fewer errors than those alerted immediately.','在一项对照试验中，分批接收通知的分析师比即时接收者犯错更少。','batches 批次','Which practice improved accuracy?','Grouping alerts','Responding instantly','Removing breaks'],
+['The finding does not necessarily apply to emergency services, where delays may outweigh any cognitive benefit.','这一发现未必适用于应急服务，因为延误的代价可能超过认知收益。','outweigh 超过','Why qualify the finding?','Some work demands speed','The trial had no controls','All alerts are identical']],
+['Who owns the pavement?','街道空间',
+['Converting parking spaces into pedestrian areas initially provoked resistance from local retailers.','将停车位改为步行区起初引起了当地零售商的反对。','pedestrian 步行的','Who initially opposed the change?','Shop owners','Bus drivers','Tourists'],
+['Contrary to expectations, longer visits compensated for a modest decline in the number of shoppers.','出乎意料的是，顾客停留时间变长，弥补了客流量的小幅下降。','compensated 弥补','What offset lower footfall?','Longer visits','Higher rents','More parking'],
+['Since the scheme coincided with a festival, attributing the entire gain to street design would be premature.','由于该计划恰逢节庆，将全部收益归因于街道设计为时尚早。','premature 过早的','What complicates causal inference?','A concurrent festival','Unchanged streets','Missing retailers']],
+['Beyond the average','平均值之外',
+['An increase in average income may conceal substantial disparities between households.','平均收入的提高可能掩盖家庭间的巨大差距。','disparities 差距','What may an average obscure?','Unequal outcomes','Total population','Survey dates'],
+['A few exceptionally high salaries can inflate the mean even when most wages remain stagnant.','即使大多数工资停滞不前，少数极高的薪资也会拉高平均值。','stagnant 停滞的','What can raise the mean?','A few extreme values','Equal pay cuts','Unchanged salaries throughout'],
+['Reporting the median alongside the mean offers a more nuanced account of typical earnings.','在公布平均值的同时报告中位数，能更细致地反映典型收入。','nuanced 细致的','What does the author recommend?','Publishing both measures','Discarding the median','Ignoring high incomes']]]
+}

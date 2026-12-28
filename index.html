@@ -18,6 +18,7 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./redesign.css">
+  <link rel="stylesheet" href="./lab.css">
 </head>
 <body>
   <div class="app-shell">
@@ -98,7 +99,7 @@
         <div class="home-hero">
           <div class="hero-copy">
             <div class="eyebrow">TODAY'S FOCUS</div>
-            <h1>Hi，今天准备<br><span class="hero-accent">开始学习吗。</span></h1>
+            <h1>Hi，今天准备<br><span class="hero-accent">开始学习吗？</span></h1>
             <p class="subheading">循序渐进，建立真正属于你的雅思词汇量。</p>
             <div class="hero-actions">
               <button class="primary-button" id="start-learning">开始今日学习 <span>→</span></button>
@@ -254,13 +255,13 @@
           <span id="ex-bundle-wrap" hidden><button id="ex-import-bundle" class="text-button">导入内置实考真题（阅读 221 + 听力 51 + 写作 80 + 口语 81）</button></span>
         </div>
         <details class="exam-import"><summary>导入自己的材料</summary><p>结构化题包可批量导入。选择一个 JSON 清单及其引用的全部音频、PDF，材料保存在本机。也可选好册号、套题和科目后，直接导入 TXT、PDF 或音频。</p><button id="ex-template" class="text-button">下载题包模板</button> <input type="file" multiple id="ex-files" accept=".json,.txt,.pdf,audio/*"></details>
-        <p id="ex-status" role="status"></p><article id="ex-content" class="metric-card exam-card"><h2 id="ex-title"></h2><img id="ex-image" class="exam-image" alt="" hidden><div id="ex-media"></div><div id="ex-tts" hidden></div><div id="ex-text" tabindex="0"></div>
-        <div id="ex-questions" hidden></div>
+        <p id="ex-status" role="status"></p><article id="ex-content" class="metric-card exam-card"><div class="read-tools"><button type="button" id="read-large" aria-pressed="false">Aa　字号</button><button type="button" id="read-back">看材料</button><button type="button" id="read-jump">去作答</button></div><div class="work-columns"><div class="read-source"><h2 id="ex-title"></h2><img id="ex-image" class="exam-image" alt="" hidden><div id="ex-media"></div><div id="ex-tts" hidden></div><div id="ex-text" tabindex="0"></div>
+        </div><div class="read-response"><div id="ex-questions" hidden></div>
         <p id="ex-hint" hidden></p><div class="exam-answer-block" id="exam-answer-block"><label for="ex-answer" id="ex-prompt">我的作答</label><textarea id="ex-answer" rows="5"></textarea><small id="ex-count"></small></div><details id="ex-transcript" hidden><summary>显示听力原文</summary><p></p></details>
         <div id="ex-actions"><button class="secondary-button" id="ex-translate">查看译文</button> <button class="secondary-button" id="ex-note">添加批注</button></div><div id="ex-translation" aria-live="polite"></div><form id="ex-notepad" hidden><label for="ex-note-body">批注内容</label><blockquote id="ex-citation"></blockquote><textarea id="ex-note-body" required rows="3"></textarea><button class="secondary-button" type="submit">保存批注</button> <button class="text-button" type="button" id="ex-cancel-note">取消</button></form><div id="ex-notes"></div>
-        <div id="ex-grading" hidden></div><div id="ex-speaking"></div><details id="ex-key"><summary>核对参考答案</summary><p></p></details></article></div></section>
+        <div id="ex-grading" hidden></div><div id="ex-speaking"></div><details id="ex-key"><summary>核对参考答案</summary><p></p></details></div></div></article></div></section>
       <section class="view" id="view-mock">
-        <div class="page-intro"><div class="eyebrow">SINGLE-SUBJECT MOCK</div><h1>单科模考</h1><p class="subheading">从实考真题库随机组卷，限时作答；交卷后生成 Band 评分、题型正确率和错题分析。</p></div>
+        <div class="page-intro"><div class="eyebrow">SINGLE-SUBJECT MOCK</div><h1>单科模考</h1><p class="subheading">选一个科目，按考试时间练习。作答保存在当前浏览器。</p></div>
         <div class="module-tabs" role="tablist" aria-label="真题模块">
           <button class="module-tab" data-go="practice" role="tab">真题练习</button>
           <button class="module-tab active" data-go="mock" role="tab">单科模考</button>
@@ -296,8 +297,8 @@
         <div class="cet4-hero">
           <div class="cet4-hero-copy">
             <div class="eyebrow">CET-4 PREP</div>
-            <h1>大学英语四级<br><span class="hero-accent">备考专区</span></h1>
-            <p class="subheading">四级词汇、原创听力/阅读/写作/翻译、全真模考与冲刺复盘已全部上线；历年四级真题与官方听力音频涉及版权，不随应用分发。</p>
+            <h1>大学英语四级<br><span class="hero-accent">稳步冲刺。</span></h1>
+            <p class="subheading">从词汇到听读写译，今天也往前一步。</p>
             <div class="hero-actions">
               <button class="primary-button" id="cet4-start">开始背四级词 <span>→</span></button>
               <button class="secondary-button hidden" id="cet4-extra-review">复习到期词</button>
@@ -399,7 +400,7 @@
         <div class="cet6-hero">
           <div class="cet6-hero-copy">
             <div class="eyebrow">CET-6 PREP</div>
-            <h1>大学英语六级<br><span class="hero-accent">词汇与计划</span></h1>
+            <h1>大学英语六级<br><span class="hero-accent">进阶学习。</span></h1>
             <p class="subheading" id="cet6-plan-summary">先完成能力测试或直接制定计划，今天的六级词会按默认目标安排。</p>
             <div class="cet6-hero-actions">
               <button class="primary-button" id="cet6-start">开始背六级词 <span>→</span></button>

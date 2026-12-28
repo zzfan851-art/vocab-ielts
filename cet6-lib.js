@@ -58,7 +58,14 @@ export async function updateCet6HomeMeta() {
   } catch { /* 资料库缺失时静默降级 */ }
 }
 
+let lastRows, lastQuery, lastFilter, filterTimer, lastChip;
 function filtered(words) {
+  if (lastRows && lastQuery === state.query && lastFilter === state.filter) return lastRows;
+  lastQuery = state.query;
+  lastFilter = state.filter;
+  return lastRows = calculateRows(words);
+}
+function calculateRows(words) {
   const q = state.query.trim().toLowerCase();
   const rows = words.filter(item => {
     if (state.filter === 'high' && !(item.frq > 0 && item.frq <= 800)) return false;
@@ -196,18 +203,24 @@ export async function renderCet6Vocab() {
     document.getElementById('cet6-lib-search')?.addEventListener('input', event => {
       state.query = event.target.value.trim();
       state.page = 0;
-      renderCet6Vocab();
+      clearTimeout(filterTimer);
+      filterTimer = setTimeout(renderCet6Vocab, 85);
     });
     document.getElementById('cet6-lib-prev')?.addEventListener('click', () => { state.page = Math.max(0, state.page - 1); renderCet6Vocab(); });
     document.getElementById('cet6-lib-next')?.addEventListener('click', () => { state.page += 1; renderCet6Vocab(); });
   }
-  list.replaceChildren(node('p', 'partner-loading', '正在加载六级词汇资料库…'));
+  if (!libraryPromise) list.replaceChildren(node('p', 'partner-loading', '正在加载六级词汇资料库…'));
   try {
     const { manifest, words } = await loadCet6Library();
-    renderStats(manifest, words);
-    renderFilters(manifest, words);
-    renderMeta(manifest, words);
-    updateCet6HomeMeta();
+    if (lastChip === undefined) {
+      renderStats(manifest, words);
+      renderMeta(manifest, words);
+      updateCet6HomeMeta();
+    }
+    if (lastChip !== state.filter) {
+      lastChip = state.filter;
+      renderFilters(manifest, words);
+    }
     const rows = filtered(words);
     const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
     state.page = Math.min(state.page, totalPages - 1);
