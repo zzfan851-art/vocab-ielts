@@ -123,7 +123,7 @@ export async function httpJson(method, url, opts = {}) {
     clearTimeout(timer);
   }
 }
-const CURL_STATUS_MARKER = "\\n__VOCAB_HTTP_STATUS__:";
+const CURL_STATUS_MARKER = "\n__VOCAB_HTTP_STATUS__:";
 
 // curl exits successfully for HTTP 4xx/5xx unless --fail is used. Parse the
 // status emitted by --write-out instead of treating every completed transfer
