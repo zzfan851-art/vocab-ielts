@@ -1,5 +1,6 @@
-// Notes retain empty edits as tombstones. Course/day reports use independent
-// monotonic clocks per page and stable attempt IDs, never summed snapshots.
+// Notes retain empty edits as tombstones. Their hybrid logical timestamp
+// advances beyond the last observed edit; a stable device ID breaks concurrent
+// ties. Course/day reports use independent clocks and stable attempt IDs.
 const noteKey=/^(ielts|cet4)note\d{2}$/;
 const reportKey=/^(ielts|cet4|cet6)\d{4}-\d\d-\d\d$/;
 const safeId=/^[a-zA-Z0-9_-]{1,100}$/;
@@ -23,8 +24,11 @@ export function mergeStudio(a,b){
  for(const src of [a,b]){
   for(const [key,n] of Object.entries(src?.notes||{})){
    if(!noteKey.test(key)||typeof n?.text!=='string'||!Number.isSafeInteger(n.at)||n.at<0)continue;
+   const device=typeof n.device==='string'&&safeId.test(n.device)?n.device:'';
    const old=out.notes[key];
-   if(!old||n.at>old.at||(n.at===old.at&&n.text<old.text))out.notes[key]={text:n.text,at:n.at};
+   const oldDevice=old?.device||'';
+   if(!old||n.at>old.at||(n.at===old.at&&(device>oldDevice||(device===oldDevice&&n.text<old.text))))
+    out.notes[key]={text:n.text,at:n.at,...(device?{device}:{})};
   }
   for(const [key,d] of Object.entries(src?.days||{})){
    if(reportKey.test(key))addDay(out.days[key]??=emptyDay(),d);
@@ -32,8 +36,13 @@ export function mergeStudio(a,b){
  }
  return out;
 }
-export function setNote(state,key,text){
- if(noteKey.test(key))state.notes[key]={text,at:Math.max(Date.now(),(state.notes[key]?.at||0)+1)};
+export function setNote(state,key,text,deviceId='local',now=Date.now()){
+ if(!noteKey.test(key)||typeof text!=='string')return;
+ const previous=state.notes[key]?.at||0;
+ const wallClock=Number.isSafeInteger(now)&&now>=0?now:Date.now();
+ const at=Math.max(wallClock,previous+1);
+ const device=typeof deviceId==='string'&&safeId.test(deviceId)?deviceId:'local';
+ state.notes[key]={text,at,device};
 }
 export function reportFor(state,key){
  const d=state.days[key]||emptyDay();
